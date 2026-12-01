@@ -24,7 +24,7 @@ SI_SETUP,setup_lnd_client_alpha_cs_data,ETL,SQL,,warehouse,lnd,client_alpha_cs_d
 SI_CLIENT_ALPHA,alpha_source_to_lnd,INGESTION,PYTHON,,warehouse,lnd,client_alpha_cs_data,Y,Y
 SI_SETUP,setup_prs_client_alpha_cs_data,ETL,SQL,,warehouse,prs,client_alpha_cs_data,Y,Y
 SI_SETUP,setup_cdc_client_alpha_cs_data,ETL,SQL,,warehouse,cdc,client_alpha_cs_data,Y,Y
-SI_CLIENT_ALPHA,alpha_lnd_to_prs,ETL,SQL,alpha_source_to_lnd.HAS_DATA,warehouse,prs,client_alpha_cs_data,Y,Y
+SI_CLIENT_ALPHA,alpha_lnd_to_prs,ETL,SQL,alpha_source_to_lnd.SUCCESS,warehouse,prs,client_alpha_cs_data,Y,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,ETL,SQL,alpha_lnd_to_prs.SUCCESS,warehouse,cdc,client_alpha_cs_data,Y,Y
 SI_CLIENT_ALPHA,alpha_preods_delete,ETL,SQL,alpha_prs_to_cdc.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y
 SI_CLIENT_ALPHA,alpha_cdc_to_preods,ETL,SQL,alpha_preods_delete.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y
@@ -38,7 +38,7 @@ SI_SETUP,setup_lnd_client_beta_cs_data,ETL,SQL,,warehouse,lnd,client_beta_cs_dat
 SI_CLIENT_BETA,beta_source_to_lnd,INGESTION,PYTHON,,warehouse,lnd,client_beta_cs_data,Y,Y
 SI_SETUP,setup_prs_client_beta_cs_data,ETL,SQL,,warehouse,prs,client_beta_cs_data,Y,Y
 SI_SETUP,setup_cdc_client_beta_cs_data,ETL,SQL,,warehouse,cdc,client_beta_cs_data,Y,Y
-SI_CLIENT_BETA,beta_lnd_to_prs,ETL,SQL,beta_source_to_lnd.HAS_DATA,warehouse,prs,client_beta_cs_data,Y,Y
+SI_CLIENT_BETA,beta_lnd_to_prs,ETL,SQL,beta_source_to_lnd.SUCCESS,warehouse,prs,client_beta_cs_data,Y,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,ETL,SQL,beta_lnd_to_prs.SUCCESS,warehouse,cdc,client_beta_cs_data,Y,Y
 SI_CLIENT_BETA,beta_preods_delete,ETL,SQL,beta_prs_to_cdc.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y
 SI_CLIENT_BETA,beta_cdc_to_preods,ETL,SQL,beta_preods_delete.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y
@@ -53,7 +53,7 @@ SI_CLIENT_GAMMA,gamma_source_to_lnd,INGESTION,PYTHON,gamma_wait_objects.SUCCESS,
 SI_CLIENT_GAMMA,gamma_wait_objects,ETL,EVENT_WAIT,,,,,Y,Y
 SI_SETUP,setup_prs_client_gamma_cs_data,ETL,SQL,,warehouse,prs,client_gamma_cs_data,Y,Y
 SI_SETUP,setup_cdc_client_gamma_cs_data,ETL,SQL,,warehouse,cdc,client_gamma_cs_data,Y,Y
-SI_CLIENT_GAMMA,gamma_lnd_to_prs,ETL,SQL,gamma_source_to_lnd.HAS_DATA,warehouse,prs,client_gamma_cs_data,Y,Y
+SI_CLIENT_GAMMA,gamma_lnd_to_prs,ETL,SQL,gamma_source_to_lnd.SUCCESS,warehouse,prs,client_gamma_cs_data,Y,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,ETL,SQL,gamma_lnd_to_prs.SUCCESS,warehouse,cdc,client_gamma_cs_data,Y,Y
 SI_CLIENT_GAMMA,gamma_preods_delete,ETL,SQL,gamma_prs_to_cdc.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y
 SI_CLIENT_GAMMA,gamma_cdc_to_preods,ETL,SQL,gamma_preods_delete.SUCCESS,warehouse,pre_ods,customer_support_stage,Y,Y

@@ -264,7 +264,7 @@ warehouse,aud_mirror,aud_task_attempts,last_error_error_class,VARCHAR,46,Y,Y
 warehouse,aud_mirror,aud_task_attempts,last_error_exit_code,VARCHAR,47,Y,Y
 warehouse,aud_mirror,aud_task_attempts,last_error_failure_class,VARCHAR,48,Y,Y
 warehouse,aud_mirror,aud_task_attempts,peak_rss_bytes,BIGINT,49,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cpu_seconds,DOUBLE,50,Y,Y
+warehouse,aud_mirror,aud_task_attempts,cpu_seconds,"DECIMAL(38,10)",50,Y,Y
 warehouse,aud_mirror,aud_task_attempts,retry_on,VARCHAR,51,Y,Y
 warehouse,aud_mirror,aud_task_attempts,pool,VARCHAR,52,Y,Y
 warehouse,aud_mirror,aud_task_attempts,slot_kind,VARCHAR,53,Y,Y
@@ -453,10 +453,10 @@ warehouse,dwh,ds_support_areas,description,VARCHAR,4,,Y
 warehouse,dwh,ds_support_areas,is_active,BOOLEAN,5,,Y
 warehouse,dwh,ds_support_areas,upload_id,BIGINT,6,,Y
 warehouse,dwh,info_data_dictionary,source_id,INTEGER,1,,Y
-warehouse,dwh,info_data_dictionary,field_name,VARCHAR(100),2,,Y
-warehouse,dwh,info_data_dictionary,values_allowed,VARCHAR(255),3,,Y
-warehouse,dwh,info_data_dictionary,description,VARCHAR(255),4,,Y
-warehouse,dwh,info_data_dictionary,example,VARCHAR(255),5,,Y
+warehouse,dwh,info_data_dictionary,field_name,VARCHAR,2,,Y
+warehouse,dwh,info_data_dictionary,values_allowed,VARCHAR,3,,Y
+warehouse,dwh,info_data_dictionary,description,VARCHAR,4,,Y
+warehouse,dwh,info_data_dictionary,example,VARCHAR,5,,Y
 warehouse,ods,agents,agent_id,BIGINT,1,,Y
 warehouse,ods,agents,first_name,VARCHAR,2,,Y
 warehouse,ods,agents,middle_name,VARCHAR,3,,Y
