@@ -7,9 +7,9 @@ resources:
 images:
 - name: etl-craft-project
   newName: support-insights-project
-  newTag: 2cd3ac6fa00cf0b69e3fdc35df886f286141fafb
+  newTag: b61fd3f4a924c6fd11f19446b30a723587126433
 - name: support-insights-generator
-  newTag: 2cd3ac6fa00cf0b69e3fdc35df886f286141fafb
+  newTag: b61fd3f4a924c6fd11f19446b30a723587126433
 patches:
 - target:
     kind: Deployment
@@ -31,7 +31,7 @@ patches:
   patch: |
     - op: replace
       path: /spec/template/spec/containers/0/image
-      value: support-insights-ingestion:2cd3ac6fa00cf0b69e3fdc35df886f286141fafb
+      value: support-insights-ingestion:b61fd3f4a924c6fd11f19446b30a723587126433
     - op: replace
       path: /spec/template/spec/containers/0/args
       value:
@@ -118,7 +118,7 @@ patches:
       path: /spec/template/spec/initContainers
       value:
       - name: upload-directories
-        image: support-insights-project:2cd3ac6fa00cf0b69e3fdc35df886f286141fafb
+        image: support-insights-project:b61fd3f4a924c6fd11f19446b30a723587126433
         command: ["/bin/sh", "-c", "mkdir -p /shared/uploads /shared/processed_uploads"]
         securityContext:
           allowPrivilegeEscalation: false

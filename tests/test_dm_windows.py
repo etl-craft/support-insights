@@ -172,7 +172,4 @@ class DMMetadata(unittest.TestCase):
             )
         self.assertEqual(dm["RUN_SCHEDULE"], "0 */6 * * *")
         self.assertEqual(dm["SCHEDULE_TIMEZONE"], "UTC")
-        with (root / "pipeline_dependencies.csv").open() as stream:
-            self.assertFalse(
-                any(row["PIPELINE_CODE"] == "SI_DM" for row in csv.DictReader(stream))
-            )
+        self.assertFalse(dm.get("START_CONDITION"))

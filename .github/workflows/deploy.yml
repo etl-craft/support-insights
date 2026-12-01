@@ -38,7 +38,7 @@ jobs:
           $cli deploy --plan --project-dir project
           $cli deploy --project-dir project
           $cli validate
-          $cli lineage --refresh
+          $cli lineage --re-parse
           $cli generate-docs --with-warehouse
           $cli run --pipeline-code SI_REFERENCE \
             --reason "GitHub deployment ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

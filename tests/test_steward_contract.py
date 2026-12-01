@@ -23,19 +23,14 @@ class StewardContract(unittest.TestCase):
                 ]
                 for r in csv.DictReader(stream)
             }
-        with (ROOT / "config/task_dependencies.csv").open() as stream:
-            edges = list(csv.DictReader(stream))
+        with (ROOT / "config/tasks.csv").open() as stream:
+            conditions = {
+                (r["PIPELINE_CODE"], r["TASK_CODE"]): r["RUN_CONDITION"]
+                for r in csv.DictReader(stream)
+            }
         for pipeline in pipelines:
             self.assertEqual(params[pipeline, "validate_file", "REQUIRE_UPLOADS"], "Y")
-            downstream = [
-                r
-                for r in edges
-                if r["PIPELINE_CODE"] == pipeline
-                and r["DEPENDS_ON_TASK_CODE"] == "validate_file"
-                and r["TASK_CODE"] == "steward_to_lnd"
-            ]
-            self.assertTrue(downstream)
-            self.assertTrue(all(r["DEPENDENCY_TYPE"] == "HAS_DATA" for r in downstream))
+            self.assertEqual(conditions[pipeline, "steward_to_lnd"], "validate_file.HAS_DATA")
         for name in [
             "steward_lnd_to_prs",
             "steward_prs_to_cdc",

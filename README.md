@@ -179,7 +179,7 @@ requests; access grants use the package's admin commands outside config CI; reti
 - **`deploy.yml`** runs after approved changes reach `main` or through **Run workflow**, in the
   reviewed `production` environment on the self-hosted runner labelled `support-insights`.
   Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,
-  `lineage --refresh`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
+  `lineage --re-parse`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
   `--api`. The reference run records the GitHub Actions run URL as its reason.
   [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
 
