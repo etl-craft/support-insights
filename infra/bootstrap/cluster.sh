@@ -4,6 +4,14 @@ k3d cluster create support-insights --image rancher/k3s:v1.35.5-k3s1 \
   --servers 1 --agents 0 --port '127.0.0.1:8080:80@loadbalancer' \
   --volume "$(pwd)/infra/kubernetes/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/90-swap.conf@server:*" \
   --wait --timeout 120s
+# A new cluster has a new Engine DB: tokens issued by the old one would be baked into secrets and
+# refused. Set them aside; enroll.sh issues new ones.
+old=$(ls .state/host-token .state/agent-*-token 2>/dev/null || true)
+if [ -n "$old" ]; then
+  keep=".state/old-tokens-$(date +%Y%m%d%H%M%S)"
+  mkdir -m 700 "$keep"
+  mv $old "$keep"/
+fi
 kubectl apply --dry-run=server -f infra/kubernetes/system-resources.yml
 kubectl apply -f infra/kubernetes/system-resources.yml
 kubectl create namespace cnpg-system
