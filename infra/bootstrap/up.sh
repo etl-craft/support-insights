@@ -37,7 +37,7 @@ cli="etl-craft --api $api --project support_insights --yes"
 export ETL_CRAFT_CLI="$cli"
 # Start one run with an exact key and wait for it to end SUCCESS; anything else stops the bootstrap.
 finish() {
-  id=$($cli run --pipeline-code "$1" --init-only --run-key "$2" --reason 'Demo bootstrap' |
+  id=$($cli run --pipeline-code "$1" --init-only --run-key "$2" --reason 'Demo bootstrap' 2>&1 |
     sed -n 's/^run_id=\([0-9]*\).*/\1/p')
   [ -n "$id" ] || { echo "$1: no run id for run key $2" >&2; exit 1; }
   python3 ci/await_run.py "$1" --run-id "$id"
@@ -61,5 +61,8 @@ kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.y
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 kubectl rollout status deployment/etl-craft-controller --timeout=300s
 kubectl rollout status deployment/etl-craft-ui --timeout=300s
+# Gamma has no schedule: each run starts the next (AUTO_RESTART_CONDITION), so start the first.
+$cli run --pipeline-code SI_CLIENT_GAMMA --init-only --run-key bootstrap-gamma \
+  --reason 'Demo bootstrap: Gamma restarts itself from here'
 kubectl exec craft-admin -- etl-craft logout
 kubectl delete pod craft-admin

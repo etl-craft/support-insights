@@ -15,5 +15,5 @@ for pipeline in SI_CLIENT_ALPHA SI_CLIENT_BETA SI_CLIENT_GAMMA; do
   python3 ci/await_run.py "$pipeline" --after "$since"
 done
 id=$($ETL_CRAFT_CLI run --pipeline-code SI_DM --init-only --run-key "e2e-dm-${GITHUB_RUN_ID:-local}" \
-  --reason 'Full-stack acceptance' | sed -n 's/^run_id=\([0-9]*\).*/\1/p')
+  --reason 'Full-stack acceptance' 2>&1 | sed -n 's/^run_id=\([0-9]*\).*/\1/p')
 python3 ci/await_run.py SI_DM --run-id "$id"
