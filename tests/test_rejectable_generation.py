@@ -41,7 +41,8 @@ class RejectableBatch(unittest.TestCase):
                     contract = [
                         column
                         for column in csv.DictReader(stream)
-                        if column["TABLE_NAME"] == f"client_{client}_cs_data"
+                        if column["SCHEMA_NAME"] == "lnd"
+                        and column["TABLE_NAME"] == f"client_{client}_cs_data"
                         and column["COLUMN_NAME"] == duration_column
                     ]
                 self.assertEqual(len(contract), 1)

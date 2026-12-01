@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `e2e.yml` (manual) recreates the demo from a candidate wheel given by link and SHA-256, delivers
+  fixed batches, waits for the client runs and SI_DM, runs the acceptance checks, uploads logs and
+  the catalog, and writes the release results manifest. `infra/bootstrap/up.sh` runs the whole
+  bootstrap without prompts; `build.sh` takes `ETL_CRAFT_WHEEL`; `cluster.sh` sets the previous
+  Engine DB's tokens aside; `deploy-token.sh` issues the deploy token again; `runner.sh` replaces
+  the runner with a host runner that drives Docker.
+
 - The twelve SQL scripts that read one run's rows filter with `$$pipeline_run_id_filter`, which
   is `1=1` on a full refresh, instead of `pipeline_run_id = $$pipeline_run_id`. A full refresh now
   rebuilds CDC from PRS history and reads every landed row. Their tasks set

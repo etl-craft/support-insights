@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+import logging
 from types import SimpleNamespace
 
 ROOT = Path(__file__).parents[1]
@@ -127,6 +128,7 @@ class StewardValidation(unittest.TestCase):
             )
             task = SimpleNamespace(
                 uploads=[upload],
+                logger=logging.getLogger("steward_to_lnd"),
                 replace_landing=lambda rows: received.extend(rows) or len(received),
             )
             module.run(task)

@@ -11,7 +11,12 @@ git -C .state/etl-craft fetch origin main
 git -C .state/etl-craft checkout --detach "$commit"
 docker build --target base --label "org.opencontainers.image.revision=$commit" -t "support-insights-etl:$commit" .state/etl-craft
 docker build --target ui --label "org.opencontainers.image.revision=$commit" -t "support-insights-etl:$commit-ui" .state/etl-craft
-uv build --directory .state/etl-craft --wheel --out-dir "$image_context/wheels"
+# A candidate wheel (ETL_CRAFT_WHEEL) is installed as given; otherwise build one at the pin.
+if [ -n "${ETL_CRAFT_WHEEL:-}" ]; then
+  cp -p "$ETL_CRAFT_WHEEL" "$image_context/wheels/"
+else
+  uv build --directory .state/etl-craft --wheel --out-dir "$image_context/wheels"
+fi
 cp .state/etl-craft/docs/deploying/Dockerfile "$image_context/Dockerfile"
 cp -R project "$image_context/project"
 set -- "$image_context"/wheels/etl_craft-*-py3-none-any.whl

@@ -7,8 +7,8 @@ Iceberg maintenance.
 Execution order,
 schedules and actions live in `project/config/`; managed SQL remains read-only SELECTs.
 The configuration workflows are described under [Configuration through CI](#configuration-through-ci);
-the candidate-image workflow and the self-hosted runner's container remain S8.E, and full acceptance
-checks and the mixed-quality matrix remain S8.F/H.
+[Full-stack acceptance](#full-stack-acceptance) covers the candidate workflow and its runner; the
+acceptance checks and the mixed-quality matrix remain S8.F/H.
 
 Only business-rule **REJECT** flags exclude rows from ODS. INCOMPLETE and REPORT rows remain
 eligible. Each generator accepts `--rejectable` to produce bounded, parseable negative-duration
@@ -37,12 +37,17 @@ The controller and notification listeners connect directly to `engine-rw`.
 Pinned package commit: the one in `ci/PACKAGE_COMMIT`. The validation job, `infra/bootstrap/build.sh` and every image tag in `infra/` use it.
 The measured memory/disk figures are recorded below.
 Images are built locally with that commit's S7.F Dockerfiles and imported with `k3d image import`.
-Nothing is pushed to a registry. S8.E will switch to gated candidate images and wheel evidence.
+Nothing is pushed to a registry. A release candidate's acceptance builds the same images around the
+candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
 
 ## Start the stack
 
 Run from this repository. Stop the package development services first. Keep test temporary
 files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
+
+`sh infra/bootstrap/up.sh` runs every step below and in [Bootstrap the project](#bootstrap-the-project)
+without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_WHEEL=path` installs a
+candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
 
 ```sh
 sh infra/bootstrap/cluster.sh
@@ -76,7 +81,7 @@ kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo w
 
 Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
 reuses the private credentials under ignored `.state/` for this preserved Engine DB;
-remove those credentials before enrolling against a newly recreated Engine DB.
+`cluster.sh` moves them to `.state/old-tokens-<time>/` when it creates a new cluster.
 Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
 A shared token cannot be scaled across multiple agent processes.
 
@@ -163,7 +168,7 @@ kubectl delete pod craft-admin
 Source credentials live
 in the FILE provider mounted on controller/API pods only. The controller/API host configuration resides on the project PVC, so uploads and processed
 uploads share one mount across both UI copies and the controller. The project guide covers
-maintenance pauses and source policies. The in-cluster runner and full-stack workflow are S8.E.
+maintenance pauses and source policies.
 
 ## Configuration through CI
 
@@ -188,11 +193,51 @@ contract and creates the `support_team` alert channel. Follow the admin steps un
 [Bootstrap the project](#bootstrap-the-project), including the `alert-channel set` command.
 Manage channels and grants outside config CI.
 
+A recreated cluster has a new Engine DB, so the deploy token must be issued again:
+
+```sh
+sh infra/bootstrap/deploy-token.sh
+gh secret set ETL_CRAFT_DEVELOPER_TOKEN --env production < .state/github-deploy-token
+```
+
 Create the `production` environment with required reviewers. Set its `ETL_CRAFT_API` variable to
 the cluster API address reachable from the self-hosted runner. Set its
 `ETL_CRAFT_DEVELOPER_TOKEN` secret to a developer service token with the needed project and
 pipeline grants. The workflow passes it through `ETL_CRAFT_TOKEN`. Require `Validate` before
 merging a pull request.
+
+## Full-stack acceptance
+
+**`e2e.yml`** is the release candidate's acceptance run. Start it with **Run workflow**, giving the
+candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a production reviewer
+approves it, the self-hosted runner:
+
+1. verifies the wheel's SHA-256;
+2. deletes the demo cluster and recreates it with `up.sh` and that wheel, so it replaces the running
+   demo;
+3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
+   and then SI_DM to end SUCCESS;
+4. runs the acceptance checks; S8.F and S8.H add theirs, each writing `results/checks/<id>.json`
+   or `results/scenarios/<id>.json` with `outcome` and `counts`;
+5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
+6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
+   as the package's `release/README.md` describes.
+
+Issue the deploy token again afterwards, as above.
+
+The runner recreates the cluster through this host's Docker, so it runs on the host, not in the
+cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
+kubectl) and replaces `si-runner`:
+
+```sh
+gh api -X POST repos/etl-craft/support-insights/actions/runners/registration-token --jq .token |
+  sh infra/bootstrap/runner.sh
+```
+
+The Docker socket makes it root on this machine; it runs only `deploy.yml` and `e2e.yml`, which
+never run on `pull_request` and wait for a production reviewer. It mounts this checkout's `.state/`
+at the same path, so your CLI, tokens and passwords follow a recreated cluster. Merge its
+kubeconfig afterwards with `k3d kubeconfig merge support-insights --kubeconfig-merge-default`.
 
 ## Views
 
@@ -611,7 +656,7 @@ admission, with no repair. Scheduled clients and DM use `--then wait`; unschedul
 reference/setup/steward pipelines do not use `--then`. An admitted Gamma event wait keeps its
 original 55-minute deadline and can finish during the window; its downstream tasks wait for
 resume. If the deadline passes first, the wait ends SKIPPED without a failure alert.
-The workflow/runner that automates this procedure remains S8.E.
+This procedure is run by hand; no workflow runs it.
 
 Run `tests/test_maintenance_contract.py` for the explicit table/routine inventory and retry
 policy. The live `tests/test_maintenance_rows.py` takes SI_MAINTENANCE_INPUTS containing the
