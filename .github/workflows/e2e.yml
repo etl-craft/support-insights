@@ -1,0 +1,91 @@
+# Full-stack acceptance for a release candidate. It recreates the demo from nothing with the
+# candidate wheel (replacing the running demo), delivers fixed source batches, waits for the
+# scheduled client runs and SI_DM, runs the acceptance checks, uploads logs and the catalog, and
+# writes the release results manifest. Manual only; it never runs on pull_request. After it, issue
+# the deploy token again (infra/bootstrap/deploy-token.sh): the Engine DB is new.
+name: E2E
+on:
+  workflow_dispatch:
+    inputs:
+      wheel_url:
+        description: HTTPS link to the candidate etl_craft wheel (its GitHub release asset)
+        required: true
+      wheel_sha256:
+        description: The candidate wheel's SHA-256
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  e2e:
+    name: recreate the demo with the candidate and accept it
+    runs-on: [self-hosted, support-insights]
+    environment: production
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Fetch and verify the candidate wheel
+        env:
+          WHEEL_URL: ${{ inputs.wheel_url }}
+          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
+        run: |
+          case $WHEEL_URL in https://*) ;; *) echo "wheel_url must be an https:// link, got $WHEEL_URL" >&2; exit 1 ;; esac
+          name=$(basename "${WHEEL_URL%%\?*}")
+          case $name in etl_craft-*-py3-none-any.whl) ;; *) echo "wheel_url must name an etl_craft wheel, got $name" >&2; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/wheel"
+          curl -fsSL -o "$RUNNER_TEMP/wheel/$name" "$WHEEL_URL"
+          echo "$WHEEL_SHA256  $RUNNER_TEMP/wheel/$name" | sha256sum -c -
+          echo "ETL_CRAFT_WHEEL=$RUNNER_TEMP/wheel/$name" >> "$GITHUB_ENV"
+          echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Recreate the demo from nothing
+        run: |
+          [ -n "${SI_STATE:-}" ] || { echo 'SI_STATE is unset; start the runner with infra/bootstrap/runner.sh' >&2; exit 1; }
+          ln -sfn "$SI_STATE" .state
+          k3d cluster delete support-insights
+          sh infra/bootstrap/up.sh
+      - name: Deliver fixed batches and wait for the client runs and SI_DM
+        run: sh ci/e2e-batches.sh
+      - name: Acceptance checks
+        run: |
+          mkdir -p results/checks results/scenarios results/logs
+          docker run --rm --entrypoint python \
+            -v "$PWD/tests:/app/tests:ro" -v "$PWD/project:/app/project:ro" \
+            -v "$PWD/reference:/app/reference:ro" -v "$PWD/results/logs:/app/logs" \
+            "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" -m unittest discover -s tests
+      - name: Collect the catalog and run logs
+        if: always()
+        run: |
+          mkdir -p results/catalog results/logs
+          kubectl exec deploy/etl-craft-controller -c controller -- \
+            etl-craft --project support_insights generate-docs --with-warehouse --output /tmp/e2e-catalog
+          kubectl exec deploy/etl-craft-controller -c controller -- tar czf - -C /tmp e2e-catalog |
+            tar xzf - -C results/catalog
+          PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
+            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
+            python3 ci/collect_logs.py results/logs
+      - name: Upload the evidence
+        id: evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-evidence
+          path: results/
+          retention-days: 90
+      - name: Write the results manifest
+        env:
+          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
+          EVIDENCE: ${{ steps.evidence.outputs.artifact-url }}
+        run: python3 ci/manifest.py results --wheel-sha256 "$WHEEL_SHA256" --started-at "$STARTED_AT" --evidence "$EVIDENCE" --out example-support-insights.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: example-support-insights
+          path: example-support-insights.json
+          retention-days: 90
+      - name: Hand the credentials back to the workstation owner
+        if: always()
+        run: chown -R "$SI_OWNER" "$SI_STATE"
