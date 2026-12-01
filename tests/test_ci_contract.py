@@ -57,7 +57,7 @@ class ConfigurationCi(unittest.TestCase):
             "deploy --plan --project-dir project",
             "deploy --project-dir project",
             "validate",
-            "lineage --refresh",
+            "lineage --re-parse",
             "generate-docs --with-warehouse",
             "run --pipeline-code SI_REFERENCE",
         ]

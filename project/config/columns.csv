@@ -17,11 +17,6 @@ warehouse,lnd,client_alpha_cs_data,rating,VARCHAR,15,Y,Y
 warehouse,lnd,client_alpha_cs_data,serial_number,BIGINT,16,Y,Y
 warehouse,lnd,client_alpha_cs_data,landing_task_id,BIGINT,17,Y,Y
 warehouse,lnd,client_alpha_cs_data,item_key,VARCHAR,18,Y,Y
-warehouse,lnd,client_alpha_cs_data,row_id,BIGINT,19,Y,Y
-warehouse,lnd,client_alpha_cs_data,pipeline_id,BIGINT,20,Y,Y
-warehouse,lnd,client_alpha_cs_data,pipeline_run_id,BIGINT,21,Y,Y
-warehouse,lnd,client_alpha_cs_data,task_run_id,BIGINT,22,Y,Y
-warehouse,lnd,client_alpha_cs_data,create_date,TIMESTAMP(6) WITH TIME ZONE,23,Y,Y
 warehouse,lnd,client_beta_cs_data,source_system_identifier,VARCHAR,1,Y,Y
 warehouse,lnd,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,Y,Y
 warehouse,lnd,client_beta_cs_data,support_identifier,VARCHAR,3,Y,Y
@@ -42,11 +37,6 @@ warehouse,lnd,client_beta_cs_data,source_partition,BIGINT,17,Y,Y
 warehouse,lnd,client_beta_cs_data,source_offset,BIGINT,18,Y,Y
 warehouse,lnd,client_beta_cs_data,landing_task_id,BIGINT,19,Y,Y
 warehouse,lnd,client_beta_cs_data,item_key,VARCHAR,20,Y,Y
-warehouse,lnd,client_beta_cs_data,row_id,BIGINT,21,Y,Y
-warehouse,lnd,client_beta_cs_data,pipeline_id,BIGINT,22,Y,Y
-warehouse,lnd,client_beta_cs_data,pipeline_run_id,BIGINT,23,Y,Y
-warehouse,lnd,client_beta_cs_data,task_run_id,BIGINT,24,Y,Y
-warehouse,lnd,client_beta_cs_data,create_date,TIMESTAMP(6) WITH TIME ZONE,25,Y,Y
 warehouse,lnd,client_gamma_cs_data,source_system_identifier,VARCHAR,1,Y,Y
 warehouse,lnd,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,Y,Y
 warehouse,lnd,client_gamma_cs_data,ticket_identifier,VARCHAR,3,Y,Y
@@ -67,11 +57,6 @@ warehouse,lnd,client_gamma_cs_data,source_etag,VARCHAR,17,Y,Y
 warehouse,lnd,client_gamma_cs_data,source_row,BIGINT,18,Y,Y
 warehouse,lnd,client_gamma_cs_data,landing_task_id,BIGINT,19,Y,Y
 warehouse,lnd,client_gamma_cs_data,item_key,VARCHAR,20,Y,Y
-warehouse,lnd,client_gamma_cs_data,row_id,BIGINT,21,Y,Y
-warehouse,lnd,client_gamma_cs_data,pipeline_id,BIGINT,22,Y,Y
-warehouse,lnd,client_gamma_cs_data,pipeline_run_id,BIGINT,23,Y,Y
-warehouse,lnd,client_gamma_cs_data,task_run_id,BIGINT,24,Y,Y
-warehouse,lnd,client_gamma_cs_data,create_date,TIMESTAMP(6) WITH TIME ZONE,25,Y,Y
 warehouse,lnd,steward_ds_agents,agent_id,BIGINT,1,Y,Y
 warehouse,lnd,steward_ds_agents,first_name,VARCHAR,2,Y,Y
 warehouse,lnd,steward_ds_agents,middle_name,VARCHAR,3,Y,Y
@@ -83,11 +68,6 @@ warehouse,lnd,steward_ds_agents,upload_id,BIGINT,8,Y,Y
 warehouse,lnd,steward_ds_agents,locked,BOOLEAN,9,Y,Y
 warehouse,lnd,steward_ds_agents,landing_task_id,BIGINT,10,Y,Y
 warehouse,lnd,steward_ds_agents,item_key,VARCHAR,11,Y,Y
-warehouse,lnd,steward_ds_agents,row_id,BIGINT,12,Y,Y
-warehouse,lnd,steward_ds_agents,pipeline_id,BIGINT,13,Y,Y
-warehouse,lnd,steward_ds_agents,pipeline_run_id,BIGINT,14,Y,Y
-warehouse,lnd,steward_ds_agents,task_run_id,BIGINT,15,Y,Y
-warehouse,lnd,steward_ds_agents,create_date,TIMESTAMP(6) WITH TIME ZONE,16,Y,Y
 warehouse,lnd,steward_ds_customer_types,customer_type_id,BIGINT,1,Y,Y
 warehouse,lnd,steward_ds_customer_types,customer_type_name,VARCHAR,2,Y,Y
 warehouse,lnd,steward_ds_customer_types,source_id,BIGINT,3,Y,Y
@@ -97,11 +77,6 @@ warehouse,lnd,steward_ds_customer_types,upload_id,BIGINT,6,Y,Y
 warehouse,lnd,steward_ds_customer_types,locked,BOOLEAN,7,Y,Y
 warehouse,lnd,steward_ds_customer_types,landing_task_id,BIGINT,8,Y,Y
 warehouse,lnd,steward_ds_customer_types,item_key,VARCHAR,9,Y,Y
-warehouse,lnd,steward_ds_customer_types,row_id,BIGINT,10,Y,Y
-warehouse,lnd,steward_ds_customer_types,pipeline_id,BIGINT,11,Y,Y
-warehouse,lnd,steward_ds_customer_types,pipeline_run_id,BIGINT,12,Y,Y
-warehouse,lnd,steward_ds_customer_types,task_run_id,BIGINT,13,Y,Y
-warehouse,lnd,steward_ds_customer_types,create_date,TIMESTAMP(6) WITH TIME ZONE,14,Y,Y
 warehouse,lnd,steward_ds_support_areas,support_area_id,BIGINT,1,Y,Y
 warehouse,lnd,steward_ds_support_areas,support_area_name,VARCHAR,2,Y,Y
 warehouse,lnd,steward_ds_support_areas,source_id,BIGINT,3,Y,Y
@@ -111,11 +86,6 @@ warehouse,lnd,steward_ds_support_areas,upload_id,BIGINT,6,Y,Y
 warehouse,lnd,steward_ds_support_areas,locked,BOOLEAN,7,Y,Y
 warehouse,lnd,steward_ds_support_areas,landing_task_id,BIGINT,8,Y,Y
 warehouse,lnd,steward_ds_support_areas,item_key,VARCHAR,9,Y,Y
-warehouse,lnd,steward_ds_support_areas,row_id,BIGINT,10,Y,Y
-warehouse,lnd,steward_ds_support_areas,pipeline_id,BIGINT,11,Y,Y
-warehouse,lnd,steward_ds_support_areas,pipeline_run_id,BIGINT,12,Y,Y
-warehouse,lnd,steward_ds_support_areas,task_run_id,BIGINT,13,Y,Y
-warehouse,lnd,steward_ds_support_areas,create_date,TIMESTAMP(6) WITH TIME ZONE,14,Y,Y
 warehouse,lnd,steward_cs_data,source_id,BIGINT,1,Y,Y
 warehouse,lnd,steward_cs_data,source_system_identifier,VARCHAR,2,Y,Y
 warehouse,lnd,steward_cs_data,agent_id,BIGINT,3,Y,Y
@@ -134,11 +104,6 @@ warehouse,lnd,steward_cs_data,upload_id,BIGINT,15,Y,Y
 warehouse,lnd,steward_cs_data,locked,BOOLEAN,16,Y,Y
 warehouse,lnd,steward_cs_data,landing_task_id,BIGINT,17,Y,Y
 warehouse,lnd,steward_cs_data,item_key,VARCHAR,18,Y,Y
-warehouse,lnd,steward_cs_data,row_id,BIGINT,19,Y,Y
-warehouse,lnd,steward_cs_data,pipeline_id,BIGINT,20,Y,Y
-warehouse,lnd,steward_cs_data,pipeline_run_id,BIGINT,21,Y,Y
-warehouse,lnd,steward_cs_data,task_run_id,BIGINT,22,Y,Y
-warehouse,lnd,steward_cs_data,create_date,TIMESTAMP(6) WITH TIME ZONE,23,Y,Y
 warehouse,aud_mirror,aud_business_rules_results,business_rule_result_id,BIGINT,1,Y,Y
 warehouse,aud_mirror,aud_business_rules_results,business_rule_run_id,BIGINT,2,Y,Y
 warehouse,aud_mirror,aud_business_rules_results,business_rule_id,BIGINT,3,Y,Y
@@ -191,11 +156,13 @@ warehouse,aud_mirror,aud_cfg_pipelines_history,max_parallel_tasks,BIGINT,27,Y,Y
 warehouse,aud_mirror,aud_cfg_pipelines_history,priority,BIGINT,28,Y,Y
 warehouse,aud_mirror,aud_cfg_pipelines_history,project_id,BIGINT,29,Y,Y
 warehouse,aud_mirror,aud_cfg_pipelines_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,30,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,block_on_refresh_error,VARCHAR,31,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,calendar_id,BIGINT,32,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,non_business_day,VARCHAR,33,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,stewardable_flag,VARCHAR,34,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,auto_restart_condition,VARCHAR,35,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,block_on_reparse_error,VARCHAR,31,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,start_condition,VARCHAR,32,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,consume_repairs,VARCHAR,33,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,calendar_id,BIGINT,34,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,non_business_day,VARCHAR,35,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,stewardable_flag,VARCHAR,36,Y,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,auto_restart_condition,VARCHAR,37,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,change_id,BIGINT,1,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,Y
@@ -210,15 +177,14 @@ warehouse,aud_mirror,aud_cfg_tasks_history,task_type,VARCHAR,11,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,pipeline_id,BIGINT,12,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,handler,VARCHAR,13,Y,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,run_condition,VARCHAR,14,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,run_condition_count,BIGINT,15,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,active_flag,VARCHAR,16,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,created_by,VARCHAR,17,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,create_date,TIMESTAMP(6) WITH TIME ZONE,18,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_by,VARCHAR,19,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,20,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,target_table_id,BIGINT,21,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,target_active_flag,VARCHAR,22,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,23,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,active_flag,VARCHAR,15,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,created_by,VARCHAR,16,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,create_date,TIMESTAMP(6) WITH TIME ZONE,17,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_by,VARCHAR,18,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,19,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,target_table_id,BIGINT,20,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,target_active_flag,VARCHAR,21,Y,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,22,Y,Y
 warehouse,aud_mirror,aud_pipelines_run_log,pipeline_run_id,BIGINT,1,Y,Y
 warehouse,aud_mirror,aud_pipelines_run_log,pipeline_id,BIGINT,2,Y,Y
 warehouse,aud_mirror,aud_pipelines_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,3,Y,Y
@@ -283,20 +249,36 @@ warehouse,aud_mirror,aud_task_attempts,watermark_to,VARCHAR,31,Y,Y
 warehouse,aud_mirror,aud_task_attempts,failure_class,VARCHAR,32,Y,Y
 warehouse,aud_mirror,aud_task_attempts,failure_source,VARCHAR,33,Y,Y
 warehouse,aud_mirror,aud_task_attempts,failure_code,VARCHAR,34,Y,Y
-warehouse,aud_mirror,aud_task_attempts,retry_on,VARCHAR,35,Y,Y
-warehouse,aud_mirror,aud_task_attempts,pool,VARCHAR,36,Y,Y
-warehouse,aud_mirror,aud_task_attempts,slot_kind,VARCHAR,37,Y,Y
-warehouse,aud_mirror,aud_task_attempts,priority,BIGINT,38,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cancel_requested_at,TIMESTAMP(6) WITH TIME ZONE,39,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cancel_acknowledged_at,TIMESTAMP(6) WITH TIME ZONE,40,Y,Y
-warehouse,aud_mirror,aud_task_attempts,force_flag,VARCHAR,41,Y,Y
-warehouse,aud_mirror,aud_task_attempts,rerun_flag,VARCHAR,42,Y,Y
-warehouse,aud_mirror,aud_task_attempts,reserved_cpu,"DECIMAL(38,10)",43,Y,Y
-warehouse,aud_mirror,aud_task_attempts,reserved_memory_mb,BIGINT,44,Y,Y
-warehouse,aud_mirror,aud_task_attempts,log_removed_at,TIMESTAMP(6) WITH TIME ZONE,45,Y,Y
-warehouse,aud_mirror,aud_task_attempts,updated_at,TIMESTAMP(6) WITH TIME ZONE,46,Y,Y
-warehouse,aud_mirror,aud_task_attempts,duplicate_count,BIGINT,47,Y,Y
-warehouse,aud_mirror,aud_task_attempts,agent_instance_id,VARCHAR,48,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_sequence,BIGINT,35,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_offset,BIGINT,36,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_line,BIGINT,37,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_step,VARCHAR,38,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_error_class,VARCHAR,39,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_exit_code,VARCHAR,40,Y,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_failure_class,VARCHAR,41,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_sequence,BIGINT,42,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_offset,BIGINT,43,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_line,BIGINT,44,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_step,VARCHAR,45,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_error_class,VARCHAR,46,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_exit_code,VARCHAR,47,Y,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_failure_class,VARCHAR,48,Y,Y
+warehouse,aud_mirror,aud_task_attempts,peak_rss_bytes,BIGINT,49,Y,Y
+warehouse,aud_mirror,aud_task_attempts,cpu_seconds,DOUBLE,50,Y,Y
+warehouse,aud_mirror,aud_task_attempts,retry_on,VARCHAR,51,Y,Y
+warehouse,aud_mirror,aud_task_attempts,pool,VARCHAR,52,Y,Y
+warehouse,aud_mirror,aud_task_attempts,slot_kind,VARCHAR,53,Y,Y
+warehouse,aud_mirror,aud_task_attempts,priority,BIGINT,54,Y,Y
+warehouse,aud_mirror,aud_task_attempts,cancel_requested_at,TIMESTAMP(6) WITH TIME ZONE,55,Y,Y
+warehouse,aud_mirror,aud_task_attempts,cancel_acknowledged_at,TIMESTAMP(6) WITH TIME ZONE,56,Y,Y
+warehouse,aud_mirror,aud_task_attempts,force_flag,VARCHAR,57,Y,Y
+warehouse,aud_mirror,aud_task_attempts,rerun_flag,VARCHAR,58,Y,Y
+warehouse,aud_mirror,aud_task_attempts,reserved_cpu,"DECIMAL(38,10)",59,Y,Y
+warehouse,aud_mirror,aud_task_attempts,reserved_memory_mb,BIGINT,60,Y,Y
+warehouse,aud_mirror,aud_task_attempts,log_removed_at,TIMESTAMP(6) WITH TIME ZONE,61,Y,Y
+warehouse,aud_mirror,aud_task_attempts,updated_at,TIMESTAMP(6) WITH TIME ZONE,62,Y,Y
+warehouse,aud_mirror,aud_task_attempts,duplicate_count,BIGINT,63,Y,Y
+warehouse,aud_mirror,aud_task_attempts,agent_instance_id,VARCHAR,64,Y,Y
 warehouse,aud_mirror,aud_task_run_log,task_run_id,BIGINT,1,Y,Y
 warehouse,aud_mirror,aud_task_run_log,task_id,BIGINT,2,Y,Y
 warehouse,aud_mirror,aud_task_run_log,pipeline_run_id,BIGINT,3,Y,Y
@@ -355,3 +337,257 @@ warehouse,info,data_dictionary,pipeline_run_id,BIGINT,6,Y,Y
 warehouse,info,data_dictionary,pipeline_id,BIGINT,7,Y,Y
 warehouse,info,data_dictionary,task_run_id,BIGINT,8,Y,Y
 warehouse,info,data_dictionary,row_id,BIGINT,9,,Y
+warehouse,cdc,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,cdc,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,cdc,client_alpha_cs_data,interaction_id,VARCHAR,3,,Y
+warehouse,cdc,client_alpha_cs_data,support_category,VARCHAR,4,,Y
+warehouse,cdc,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Y
+warehouse,cdc,client_alpha_cs_data,contact_date,VARCHAR,6,,Y
+warehouse,cdc,client_alpha_cs_data,interaction_status,VARCHAR,7,,Y
+warehouse,cdc,client_alpha_cs_data,interaction_type,VARCHAR,8,,Y
+warehouse,cdc,client_alpha_cs_data,type_of_customer,VARCHAR,9,,Y
+warehouse,cdc,client_alpha_cs_data,interaction_duration,VARCHAR,10,,Y
+warehouse,cdc,client_alpha_cs_data,total_time,VARCHAR,11,,Y
+warehouse,cdc,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Y
+warehouse,cdc,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
+warehouse,cdc,client_alpha_cs_data,solution_type,VARCHAR,14,,Y
+warehouse,cdc,client_alpha_cs_data,rating,VARCHAR,15,,Y
+warehouse,cdc,client_alpha_cs_data,serial_number,BIGINT,16,,Y
+warehouse,cdc,client_beta_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,cdc,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,cdc,client_beta_cs_data,support_identifier,VARCHAR,3,,Y
+warehouse,cdc,client_beta_cs_data,contact_regarding,VARCHAR,4,,Y
+warehouse,cdc,client_beta_cs_data,agent_code,VARCHAR,5,,Y
+warehouse,cdc,client_beta_cs_data,date_of_interaction,VARCHAR,6,,Y
+warehouse,cdc,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Y
+warehouse,cdc,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Y
+warehouse,cdc,client_beta_cs_data,customer_type,VARCHAR,9,,Y
+warehouse,cdc,client_beta_cs_data,contact_duration,VARCHAR,10,,Y
+warehouse,cdc,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,Y
+warehouse,cdc,client_beta_cs_data,incident_status,VARCHAR,12,,Y
+warehouse,cdc,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Y
+warehouse,cdc,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Y
+warehouse,cdc,client_beta_cs_data,support_rating,VARCHAR,15,,Y
+warehouse,cdc,client_beta_cs_data,time_stamp,VARCHAR,16,,Y
+warehouse,cdc,client_beta_cs_data,source_partition,BIGINT,17,,Y
+warehouse,cdc,client_beta_cs_data,source_offset,BIGINT,18,,Y
+warehouse,cdc,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,cdc,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,cdc,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Y
+warehouse,cdc,client_gamma_cs_data,support_category,VARCHAR,4,,Y
+warehouse,cdc,client_gamma_cs_data,agent_name,VARCHAR,5,,Y
+warehouse,cdc,client_gamma_cs_data,date_of_call,VARCHAR,6,,Y
+warehouse,cdc,client_gamma_cs_data,call_status,VARCHAR,7,,Y
+warehouse,cdc,client_gamma_cs_data,call_type,VARCHAR,8,,Y
+warehouse,cdc,client_gamma_cs_data,type_of_customer,VARCHAR,9,,Y
+warehouse,cdc,client_gamma_cs_data,duration,VARCHAR,10,,Y
+warehouse,cdc,client_gamma_cs_data,work_time,VARCHAR,11,,Y
+warehouse,cdc,client_gamma_cs_data,ticket_status,VARCHAR,12,,Y
+warehouse,cdc,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
+warehouse,cdc,client_gamma_cs_data,resolution_category,VARCHAR,14,,Y
+warehouse,cdc,client_gamma_cs_data,rating,VARCHAR,15,,Y
+warehouse,cdc,client_gamma_cs_data,source_object,VARCHAR,16,,Y
+warehouse,cdc,client_gamma_cs_data,source_etag,VARCHAR,17,,Y
+warehouse,cdc,client_gamma_cs_data,source_row,BIGINT,18,,Y
+warehouse,cdc,steward_cs_data,source_id,BIGINT,1,,Y
+warehouse,cdc,steward_cs_data,source_system_identifier,VARCHAR,2,,Y
+warehouse,cdc,steward_cs_data,agent_id,BIGINT,3,,Y
+warehouse,cdc,steward_cs_data,interaction_date,TIMESTAMP(6),4,,Y
+warehouse,cdc,steward_cs_data,support_area_id,BIGINT,5,,Y
+warehouse,cdc,steward_cs_data,interaction_status,VARCHAR,6,,Y
+warehouse,cdc,steward_cs_data,interaction_type,VARCHAR,7,,Y
+warehouse,cdc,steward_cs_data,customer_type_id,BIGINT,8,,Y
+warehouse,cdc,steward_cs_data,handle_time,BIGINT,9,,Y
+warehouse,cdc,steward_cs_data,work_time,BIGINT,10,,Y
+warehouse,cdc,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Y
+warehouse,cdc,steward_cs_data,query_status,VARCHAR,12,,Y
+warehouse,cdc,steward_cs_data,solution_type,VARCHAR,13,,Y
+warehouse,cdc,steward_cs_data,customer_rating,BIGINT,14,,Y
+warehouse,cdc,steward_cs_data,upload_id,BIGINT,15,,Y
+warehouse,cdc,steward_cs_data,locked,BOOLEAN,16,,Y
+warehouse,dm,customer_support_fact,source_id,BIGINT,1,,Y
+warehouse,dm,customer_support_fact,source_system_identifier,VARCHAR,2,,Y
+warehouse,dm,customer_support_fact,agent_id,BIGINT,3,,Y
+warehouse,dm,customer_support_fact,interaction_date,TIMESTAMP(6),4,,Y
+warehouse,dm,customer_support_fact,support_area_id,BIGINT,5,,Y
+warehouse,dm,customer_support_fact,interaction_status,VARCHAR,6,,Y
+warehouse,dm,customer_support_fact,interaction_type,VARCHAR,7,,Y
+warehouse,dm,customer_support_fact,customer_type_id,BIGINT,8,,Y
+warehouse,dm,customer_support_fact,handle_time,BIGINT,9,,Y
+warehouse,dm,customer_support_fact,work_time,BIGINT,10,,Y
+warehouse,dm,customer_support_fact,first_contact_resolution,BOOLEAN,11,,Y
+warehouse,dm,customer_support_fact,query_status,VARCHAR,12,,Y
+warehouse,dm,customer_support_fact,solution_type,VARCHAR,13,,Y
+warehouse,dm,customer_support_fact,customer_rating,BIGINT,14,,Y
+warehouse,dm,customer_support_fact,agent_name,VARCHAR,15,,Y
+warehouse,dm,customer_support_fact,support_area_name,VARCHAR,16,,Y
+warehouse,dm,customer_support_fact,customer_type_name,VARCHAR,17,,Y
+warehouse,dm,customer_support_fact,source_record_id,BIGINT,18,,Y
+warehouse,dm,customer_support_fact,source_pipeline_run_id,BIGINT,19,,Y
+warehouse,dm,customer_support_fact,source_task_run_id,BIGINT,20,,Y
+warehouse,dm,customer_support_fact,ods_changed_at,TIMESTAMP(6) WITH TIME ZONE,21,,Y
+warehouse,dwh,ds_agents,agent_id,BIGINT,1,,Y
+warehouse,dwh,ds_agents,first_name,VARCHAR,2,,Y
+warehouse,dwh,ds_agents,middle_name,VARCHAR,3,,Y
+warehouse,dwh,ds_agents,last_name,VARCHAR,4,,Y
+warehouse,dwh,ds_agents,pseudo_code,VARCHAR,5,,Y
+warehouse,dwh,ds_agents,source_id,BIGINT,6,,Y
+warehouse,dwh,ds_agents,is_active,BOOLEAN,7,,Y
+warehouse,dwh,ds_agents,upload_id,BIGINT,8,,Y
+warehouse,dwh,ds_customer_types,customer_type_id,BIGINT,1,,Y
+warehouse,dwh,ds_customer_types,customer_type_name,VARCHAR,2,,Y
+warehouse,dwh,ds_customer_types,source_id,BIGINT,3,,Y
+warehouse,dwh,ds_customer_types,description,VARCHAR,4,,Y
+warehouse,dwh,ds_customer_types,is_active,BOOLEAN,5,,Y
+warehouse,dwh,ds_customer_types,upload_id,BIGINT,6,,Y
+warehouse,dwh,ds_sources,source_id,BIGINT,1,,Y
+warehouse,dwh,ds_sources,source_name,VARCHAR,2,,Y
+warehouse,dwh,ds_sources,source_file_type,VARCHAR,3,,Y
+warehouse,dwh,ds_sources,data_nature,VARCHAR,4,,Y
+warehouse,dwh,ds_sources,description,VARCHAR,5,,Y
+warehouse,dwh,ds_sources,is_active,BOOLEAN,6,,Y
+warehouse,dwh,ds_support_areas,support_area_id,BIGINT,1,,Y
+warehouse,dwh,ds_support_areas,support_area_name,VARCHAR,2,,Y
+warehouse,dwh,ds_support_areas,source_id,BIGINT,3,,Y
+warehouse,dwh,ds_support_areas,description,VARCHAR,4,,Y
+warehouse,dwh,ds_support_areas,is_active,BOOLEAN,5,,Y
+warehouse,dwh,ds_support_areas,upload_id,BIGINT,6,,Y
+warehouse,dwh,info_data_dictionary,source_id,INTEGER,1,,Y
+warehouse,dwh,info_data_dictionary,field_name,VARCHAR(100),2,,Y
+warehouse,dwh,info_data_dictionary,values_allowed,VARCHAR(255),3,,Y
+warehouse,dwh,info_data_dictionary,description,VARCHAR(255),4,,Y
+warehouse,dwh,info_data_dictionary,example,VARCHAR(255),5,,Y
+warehouse,ods,agents,agent_id,BIGINT,1,,Y
+warehouse,ods,agents,first_name,VARCHAR,2,,Y
+warehouse,ods,agents,middle_name,VARCHAR,3,,Y
+warehouse,ods,agents,last_name,VARCHAR,4,,Y
+warehouse,ods,agents,pseudo_code,VARCHAR,5,,Y
+warehouse,ods,agents,source_id,BIGINT,6,,Y
+warehouse,ods,agents,is_active,BOOLEAN,7,,Y
+warehouse,ods,agents,upload_id,BIGINT,8,,Y
+warehouse,ods,agents,source_record_id,BIGINT,9,,Y
+warehouse,ods,agents,source_pipeline_run_id,BIGINT,10,,Y
+warehouse,ods,agents,source_task_run_id,BIGINT,11,,Y
+warehouse,ods,customer_types,customer_type_id,BIGINT,1,,Y
+warehouse,ods,customer_types,customer_type_name,VARCHAR,2,,Y
+warehouse,ods,customer_types,source_id,BIGINT,3,,Y
+warehouse,ods,customer_types,description,VARCHAR,4,,Y
+warehouse,ods,customer_types,is_active,BOOLEAN,5,,Y
+warehouse,ods,customer_types,upload_id,BIGINT,6,,Y
+warehouse,ods,customer_types,source_record_id,BIGINT,7,,Y
+warehouse,ods,customer_types,source_pipeline_run_id,BIGINT,8,,Y
+warehouse,ods,customer_types,source_task_run_id,BIGINT,9,,Y
+warehouse,ods,interactions,source_id,BIGINT,1,,Y
+warehouse,ods,interactions,source_system_identifier,VARCHAR,2,,Y
+warehouse,ods,interactions,agent_id,BIGINT,3,,Y
+warehouse,ods,interactions,interaction_date,TIMESTAMP(6),4,,Y
+warehouse,ods,interactions,support_area_id,BIGINT,5,,Y
+warehouse,ods,interactions,interaction_status,VARCHAR,6,,Y
+warehouse,ods,interactions,interaction_type,VARCHAR,7,,Y
+warehouse,ods,interactions,customer_type_id,BIGINT,8,,Y
+warehouse,ods,interactions,handle_time,BIGINT,9,,Y
+warehouse,ods,interactions,work_time,BIGINT,10,,Y
+warehouse,ods,interactions,first_contact_resolution,BOOLEAN,11,,Y
+warehouse,ods,interactions,query_status,VARCHAR,12,,Y
+warehouse,ods,interactions,solution_type,VARCHAR,13,,Y
+warehouse,ods,interactions,customer_rating,BIGINT,14,,Y
+warehouse,ods,interactions,upload_id,BIGINT,15,,Y
+warehouse,ods,interactions,source_record_id,BIGINT,16,,Y
+warehouse,ods,interactions,source_pipeline_run_id,BIGINT,17,,Y
+warehouse,ods,interactions,source_task_run_id,BIGINT,18,,Y
+warehouse,ods,support_areas,support_area_id,BIGINT,1,,Y
+warehouse,ods,support_areas,support_area_name,VARCHAR,2,,Y
+warehouse,ods,support_areas,source_id,BIGINT,3,,Y
+warehouse,ods,support_areas,description,VARCHAR,4,,Y
+warehouse,ods,support_areas,is_active,BOOLEAN,5,,Y
+warehouse,ods,support_areas,upload_id,BIGINT,6,,Y
+warehouse,ods,support_areas,source_record_id,BIGINT,7,,Y
+warehouse,ods,support_areas,source_pipeline_run_id,BIGINT,8,,Y
+warehouse,ods,support_areas,source_task_run_id,BIGINT,9,,Y
+warehouse,pre_ods,customer_support_stage,source_id,BIGINT,1,,Y
+warehouse,pre_ods,customer_support_stage,source_system_identifier,VARCHAR,2,,Y
+warehouse,pre_ods,customer_support_stage,agent_id,BIGINT,3,,Y
+warehouse,pre_ods,customer_support_stage,interaction_date,TIMESTAMP(6),4,,Y
+warehouse,pre_ods,customer_support_stage,support_area_id,BIGINT,5,,Y
+warehouse,pre_ods,customer_support_stage,interaction_status,VARCHAR,6,,Y
+warehouse,pre_ods,customer_support_stage,interaction_type,VARCHAR,7,,Y
+warehouse,pre_ods,customer_support_stage,customer_type_id,BIGINT,8,,Y
+warehouse,pre_ods,customer_support_stage,handle_time,BIGINT,9,,Y
+warehouse,pre_ods,customer_support_stage,work_time,BIGINT,10,,Y
+warehouse,pre_ods,customer_support_stage,first_contact_resolution,BOOLEAN,11,,Y
+warehouse,pre_ods,customer_support_stage,query_status,VARCHAR,12,,Y
+warehouse,pre_ods,customer_support_stage,solution_type,VARCHAR,13,,Y
+warehouse,pre_ods,customer_support_stage,customer_rating,BIGINT,14,,Y
+warehouse,pre_ods,customer_support_stage,load_source,VARCHAR,15,,Y
+warehouse,pre_ods,customer_support_stage,source_record_id,BIGINT,16,,Y
+warehouse,pre_ods,customer_support_stage,source_pipeline_run_id,BIGINT,17,,Y
+warehouse,pre_ods,customer_support_stage,source_task_run_id,BIGINT,18,,Y
+warehouse,pre_ods,customer_support_stage,upload_id,BIGINT,19,,Y
+warehouse,pre_ods,customer_support_stage,locked,BOOLEAN,20,,Y
+warehouse,prs,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,prs,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,prs,client_alpha_cs_data,interaction_id,VARCHAR,3,,Y
+warehouse,prs,client_alpha_cs_data,support_category,VARCHAR,4,,Y
+warehouse,prs,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Y
+warehouse,prs,client_alpha_cs_data,contact_date,VARCHAR,6,,Y
+warehouse,prs,client_alpha_cs_data,interaction_status,VARCHAR,7,,Y
+warehouse,prs,client_alpha_cs_data,interaction_type,VARCHAR,8,,Y
+warehouse,prs,client_alpha_cs_data,type_of_customer,VARCHAR,9,,Y
+warehouse,prs,client_alpha_cs_data,interaction_duration,VARCHAR,10,,Y
+warehouse,prs,client_alpha_cs_data,total_time,VARCHAR,11,,Y
+warehouse,prs,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Y
+warehouse,prs,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
+warehouse,prs,client_alpha_cs_data,solution_type,VARCHAR,14,,Y
+warehouse,prs,client_alpha_cs_data,rating,VARCHAR,15,,Y
+warehouse,prs,client_alpha_cs_data,serial_number,BIGINT,16,,Y
+warehouse,prs,client_beta_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,prs,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,prs,client_beta_cs_data,support_identifier,VARCHAR,3,,Y
+warehouse,prs,client_beta_cs_data,contact_regarding,VARCHAR,4,,Y
+warehouse,prs,client_beta_cs_data,agent_code,VARCHAR,5,,Y
+warehouse,prs,client_beta_cs_data,date_of_interaction,VARCHAR,6,,Y
+warehouse,prs,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Y
+warehouse,prs,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Y
+warehouse,prs,client_beta_cs_data,customer_type,VARCHAR,9,,Y
+warehouse,prs,client_beta_cs_data,contact_duration,VARCHAR,10,,Y
+warehouse,prs,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,Y
+warehouse,prs,client_beta_cs_data,incident_status,VARCHAR,12,,Y
+warehouse,prs,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Y
+warehouse,prs,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Y
+warehouse,prs,client_beta_cs_data,support_rating,VARCHAR,15,,Y
+warehouse,prs,client_beta_cs_data,time_stamp,VARCHAR,16,,Y
+warehouse,prs,client_beta_cs_data,source_partition,BIGINT,17,,Y
+warehouse,prs,client_beta_cs_data,source_offset,BIGINT,18,,Y
+warehouse,prs,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,Y
+warehouse,prs,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
+warehouse,prs,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Y
+warehouse,prs,client_gamma_cs_data,support_category,VARCHAR,4,,Y
+warehouse,prs,client_gamma_cs_data,agent_name,VARCHAR,5,,Y
+warehouse,prs,client_gamma_cs_data,date_of_call,VARCHAR,6,,Y
+warehouse,prs,client_gamma_cs_data,call_status,VARCHAR,7,,Y
+warehouse,prs,client_gamma_cs_data,call_type,VARCHAR,8,,Y
+warehouse,prs,client_gamma_cs_data,type_of_customer,VARCHAR,9,,Y
+warehouse,prs,client_gamma_cs_data,duration,VARCHAR,10,,Y
+warehouse,prs,client_gamma_cs_data,work_time,VARCHAR,11,,Y
+warehouse,prs,client_gamma_cs_data,ticket_status,VARCHAR,12,,Y
+warehouse,prs,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
+warehouse,prs,client_gamma_cs_data,resolution_category,VARCHAR,14,,Y
+warehouse,prs,client_gamma_cs_data,rating,VARCHAR,15,,Y
+warehouse,prs,client_gamma_cs_data,source_object,VARCHAR,16,,Y
+warehouse,prs,client_gamma_cs_data,source_etag,VARCHAR,17,,Y
+warehouse,prs,client_gamma_cs_data,source_row,BIGINT,18,,Y
+warehouse,prs,steward_cs_data,source_id,BIGINT,1,,Y
+warehouse,prs,steward_cs_data,source_system_identifier,VARCHAR,2,,Y
+warehouse,prs,steward_cs_data,agent_id,BIGINT,3,,Y
+warehouse,prs,steward_cs_data,interaction_date,TIMESTAMP(6),4,,Y
+warehouse,prs,steward_cs_data,support_area_id,BIGINT,5,,Y
+warehouse,prs,steward_cs_data,interaction_status,VARCHAR,6,,Y
+warehouse,prs,steward_cs_data,interaction_type,VARCHAR,7,,Y
+warehouse,prs,steward_cs_data,customer_type_id,BIGINT,8,,Y
+warehouse,prs,steward_cs_data,handle_time,BIGINT,9,,Y
+warehouse,prs,steward_cs_data,work_time,BIGINT,10,,Y
+warehouse,prs,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Y
+warehouse,prs,steward_cs_data,query_status,VARCHAR,12,,Y
+warehouse,prs,steward_cs_data,solution_type,VARCHAR,13,,Y
+warehouse,prs,steward_cs_data,customer_rating,BIGINT,14,,Y
+warehouse,prs,steward_cs_data,upload_id,BIGINT,15,,Y
