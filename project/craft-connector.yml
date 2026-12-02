@@ -7,6 +7,9 @@ Orchestration:
   Project: support_insights  # value
   Api_address: 0.0.0.0:8730  # value
   Log_dir: /state/logs  # value
+  # One retry rides out a passing outage (the API restarting behind its proxy); RETRY_ON stays
+  # TRANSIENT, so a refused record or bad SQL still fails at once.
+  Retries: 1  # value
   Email:
     Host: mailpit  # value
     Port: 1025  # value

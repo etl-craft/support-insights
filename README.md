@@ -114,7 +114,9 @@ Production separates the warehouse from the Engine DB and supplies managed crede
 `infra/bootstrap/update.sh [CHECKOUT]` re-installs the etl-craft package from a local checkout
 (default `../etl-craft`) on top of the pinned project image, re-imports the images under their pinned
 tags, stops the etl-craft processes, migrates the Engine DB from a fresh admin pod and restarts them. It
-keeps the cluster, the Engine DB and every token; runs in flight are lost (they can be recovered). The images no longer match their pinned commit afterwards, so it is a
+keeps the cluster, the Engine DB and every token; runs in flight are lost (they can be recovered).
+It also updates the host command line in `.state/cli` and rebuilds lineage and the catalog with the new
+package. The images no longer match their pinned commit afterwards, so it is a
 development loop: release with a new pin and `build.sh`.
 
 Check the Engine DB's compatibility before using this update path. The current package requires
@@ -161,6 +163,9 @@ kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.y
   --from-file=ui.yml=.state/ui.yml --from-file=agent.yml=.state/agent.yml \
   --from-literal=api-url=https://traefik.kube-system.svc --dry-run=client -o yaml | kubectl apply -f -
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
+# A new deployment has no catalog: build it once the warehouse tables exist.
+etl-craft --api http://localhost:8080 --project support_insights lineage --re-parse
+etl-craft --api http://localhost:8080 --project support_insights generate-docs --with-warehouse
 kubectl exec craft-admin -- etl-craft logout
 kubectl delete pod craft-admin
 ```
@@ -183,7 +188,8 @@ requests; access grants use the package's admin commands outside config CI; reti
   The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
   refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
   run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
-- **`deploy.yml`** runs after approved changes reach `main` or through **Run workflow**, in the
+- **`deploy.yml`** runs after approved changes to `project/` or `ci/PACKAGE_COMMIT` reach `main`,
+  or through **Run workflow**, in the
   reviewed `production` environment on the self-hosted runner labelled `support-insights`.
   Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,
   `lineage --re-parse`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
@@ -225,11 +231,19 @@ approves it, the self-hosted runner:
      SI_VIEWS succeeded at least once;
    - `s8f-incremental`: a second batch per client is read from the stored offsets, and no PRS key
      has two active versions;
+   - `s8f-reconcile`: a fresh batch per client reconciles landing, history (read = inserted +
+     updated + unchanged + duplicates), this run's changes, the stage and ODS; REJECT-flagged
+     keys stay out of ODS and count once however many rules flag them;
    - `s8f-views`: both views hold every client's rows and match the live reference queries in
      `tests/test_views.py`;
    - `s8f-catalog`: the DM's lineage reaches each client's landing table only through SI_DM,
      SI_REFERENCE traces its five copies, every SQL task outside maintenance is traced, and the
-     catalog builds.
+     catalog builds;
+   - `s8f-partitions`: a record Beta refuses, put in partition 2, fails that partition alone; after
+     `mark --offset` past it, `run --recover` reads only partition 2 again, and every landed row
+     carries its partition's item key;
+   - `s8f-events`: each new Gamma object signals once with its ETag and size, and a repeated
+     signal is consumed (`AUD_EVENT_KEYS`) and loaded once.
    S8.F's remaining checks and S8.H's scenarios (`results/scenarios/<id>.json`) follow;
 5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,

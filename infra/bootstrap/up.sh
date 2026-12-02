@@ -61,6 +61,10 @@ kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.y
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 kubectl rollout status deployment/etl-craft-controller --timeout=300s
 kubectl rollout status deployment/etl-craft-ui --timeout=300s
+# The catalog shows its last build, and a new deployment has none: build it now that SI_SETUP and
+# SI_REFERENCE created the warehouse tables, as the deploy workflow does after every change.
+$cli lineage --re-parse > /dev/null
+$cli generate-docs --with-warehouse
 # Gamma has no schedule: each run starts the next (AUTO_RESTART_CONDITION), so start the first.
 $cli run --pipeline-code SI_CLIENT_GAMMA --init-only --run-key bootstrap-gamma \
   --reason 'Demo bootstrap: Gamma restarts itself from here'

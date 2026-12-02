@@ -1,4 +1,5 @@
-# Project or deployment-workflow changes on main apply to the running deployment. The
+# Project, package-pin or deployment-workflow changes on main apply to the running deployment and
+# rebuild its catalog, so a new package's lineage and pages replace the old ones. The
 # self-hosted support-insights runner uses the developer token after a required reviewer approves
 # the production environment. An admin bootstraps alert routing separately. This workflow
 # never runs on pull_request.
@@ -9,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "project/**"
+      - "ci/PACKAGE_COMMIT"
       - ".github/workflows/deploy.yml"
 permissions:
   contents: read
