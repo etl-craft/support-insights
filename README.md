@@ -180,7 +180,9 @@ requests; access grants use the package's admin commands outside config CI; reti
   Run the same local walkthrough with Git and `uv` by invoking `ci/validate.sh`. It builds the
   wheel at `ci/PACKAGE_COMMIT`, initializes SQLite and DuckDB, creates the admin, project, pools
   and email channel, then runs `deploy --plan`, `deploy` and `validate` on a scratch project.
-  The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder.
+  The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
+  refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
+  run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
 - **`deploy.yml`** runs after approved changes reach `main` or through **Run workflow**, in the
   reviewed `production` environment on the self-hosted runner labelled `support-insights`.
   Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,

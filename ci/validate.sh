@@ -13,6 +13,8 @@ if [ -z "$work" ]; then
   trap 'rm -rf "$work"' EXIT
 fi
 mkdir -p "$work"
+# Every SQL line fits in 100 characters; only a lone string literal may run longer.
+(cd "$root" && python3 ci/sql_layout.py check)
 EXTRAS=duckdb "$root/ci/install.sh" "$work"
 PATH="$work/venv/bin:$PATH"
 

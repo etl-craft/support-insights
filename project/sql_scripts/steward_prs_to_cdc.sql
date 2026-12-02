@@ -19,7 +19,8 @@ FROM prs.steward_cs_data AS p
 JOIN (
     SELECT
         r.*,
-        ROW_NUMBER() OVER (PARTITION BY source_id, source_system_identifier ORDER BY upload_id DESC) AS receipt_order
+        ROW_NUMBER() OVER (PARTITION BY source_id, source_system_identifier
+        ORDER BY upload_id DESC) AS receipt_order
     FROM lnd.steward_cs_data AS r
     WHERE
         $$pipeline_run_id_filter
