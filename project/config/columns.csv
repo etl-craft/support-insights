@@ -231,7 +231,6 @@ warehouse,aud_mirror,aud_task_attempts,pid,BIGINT,13,Y,Y
 warehouse,aud_mirror,aud_task_attempts,process_start,VARCHAR,14,Y,Y
 warehouse,aud_mirror,aud_task_attempts,exit_code,BIGINT,15,Y,Y
 warehouse,aud_mirror,aud_task_attempts,source_count,BIGINT,16,Y,Y
-warehouse,aud_mirror,aud_task_attempts,target_count,BIGINT,17,Y,Y
 warehouse,aud_mirror,aud_task_attempts,insert_count,BIGINT,18,Y,Y
 warehouse,aud_mirror,aud_task_attempts,update_count,BIGINT,19,Y,Y
 warehouse,aud_mirror,aud_task_attempts,delete_count,BIGINT,20,Y,Y
@@ -286,7 +285,6 @@ warehouse,aud_mirror,aud_task_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,4,Y
 warehouse,aud_mirror,aud_task_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,5,Y,Y
 warehouse,aud_mirror,aud_task_run_log,status,VARCHAR,6,Y,Y
 warehouse,aud_mirror,aud_task_run_log,source_count,BIGINT,7,Y,Y
-warehouse,aud_mirror,aud_task_run_log,target_count,BIGINT,8,Y,Y
 warehouse,aud_mirror,aud_task_run_log,insert_count,BIGINT,9,Y,Y
 warehouse,aud_mirror,aud_task_run_log,update_count,BIGINT,10,Y,Y
 warehouse,aud_mirror,aud_task_run_log,delete_count,BIGINT,11,Y,Y
