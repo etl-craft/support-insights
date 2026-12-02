@@ -53,10 +53,9 @@ jobs:
       - name: Acceptance checks
         run: |
           mkdir -p results/checks results/scenarios results/logs
-          docker run --rm --entrypoint python \
-            -v "$PWD/tests:/app/tests:ro" -v "$PWD/project:/app/project:ro" \
-            -v "$PWD/reference:/app/reference:ro" -v "$PWD/results/logs:/app/logs" \
-            "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" -m unittest discover -s tests
+          PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
+            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
+            python3 ci/acceptance.py results --since "$STARTED_AT"
       - name: Collect the catalog and run logs
         if: always()
         run: |

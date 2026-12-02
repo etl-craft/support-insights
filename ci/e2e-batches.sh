@@ -11,9 +11,16 @@ for client in alpha beta gamma; do
 done
 # Runs that start once every batch is delivered read them all.
 since=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)
-for pipeline in SI_CLIENT_ALPHA SI_CLIENT_BETA SI_CLIENT_GAMMA; do
+for pipeline in SI_CLIENT_ALPHA SI_CLIENT_BETA; do
   python3 ci/await_run.py "$pipeline" --after "$since"
 done
+# Gamma always has a run waiting for the next delivery; the one that consumes this batch ends after it.
+python3 ci/await_run.py SI_CLIENT_GAMMA --ended-after "$since"
 id=$($ETL_CRAFT_CLI run --pipeline-code SI_DM --init-only --run-key "e2e-dm-${GITHUB_RUN_ID:-local}" \
   --reason 'Full-stack acceptance' 2>&1 | sed -n 's/^run_id=\([0-9]*\).*/\1/p')
 python3 ci/await_run.py SI_DM --run-id "$id"
+# The views read the mirrored audit tables: clone them, then publish the views.
+$ETL_CRAFT_CLI clone > /dev/null
+id=$($ETL_CRAFT_CLI run --pipeline-code SI_VIEWS --init-only --run-key "e2e-views-${GITHUB_RUN_ID:-local}" \
+  --reason 'Full-stack acceptance' 2>&1 | sed -n 's/^run_id=\([0-9]*\).*/\1/p')
+python3 ci/await_run.py SI_VIEWS --run-id "$id"

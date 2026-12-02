@@ -216,9 +216,19 @@ approves it, the self-hosted runner:
 2. deletes the demo cluster and recreates it with `up.sh` and that wheel, so it replaces the running
    demo;
 3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
-   and then SI_DM to end SUCCESS;
-4. runs the acceptance checks; S8.F and S8.H add theirs, each writing `results/checks/<id>.json`
-   or `results/scenarios/<id>.json` with `outcome` and `counts`;
+   and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
+4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
+   `outcome` and `counts`, or the reason it failed:
+   - `s8f-runs`: every run since the start ended well, and each client, SI_DM, SI_REFERENCE and
+     SI_VIEWS succeeded at least once;
+   - `s8f-incremental`: a second batch per client is read from the stored offsets, and no PRS key
+     has two active versions;
+   - `s8f-views`: both views hold every client's rows and match the live reference queries in
+     `tests/test_views.py`;
+   - `s8f-catalog`: the DM's lineage reaches each client's landing table only through SI_DM,
+     SI_REFERENCE traces its five copies, every SQL task outside maintenance is traced, and the
+     catalog builds.
+   S8.F's remaining checks and S8.H's scenarios (`results/scenarios/<id>.json`) follow;
 5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
    as the package's `release/README.md` describes.
