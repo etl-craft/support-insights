@@ -54,12 +54,16 @@ CREATE INDEX IF NOT EXISTS idx_sources_is_active ON ds.sources(is_active) WHERE 
 -- Indexes for ds.customer_types
 CREATE INDEX IF NOT EXISTS idx_customer_types_source_id ON ds.customer_types(source_id);
 CREATE INDEX IF NOT EXISTS idx_customer_types_name ON ds.customer_types(customer_type_name);
-CREATE INDEX IF NOT EXISTS idx_customer_types_is_active ON ds.customer_types(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_customer_types_is_active
+ON ds.customer_types(is_active)
+WHERE is_active = TRUE;
 
 -- Indexes for ds.support_areas
 CREATE INDEX IF NOT EXISTS idx_support_areas_source_id ON ds.support_areas(source_id);
 CREATE INDEX IF NOT EXISTS idx_support_areas_name ON ds.support_areas(support_area_name);
-CREATE INDEX IF NOT EXISTS idx_support_areas_is_active ON ds.support_areas(is_active) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_support_areas_is_active
+ON ds.support_areas(is_active)
+WHERE is_active = TRUE;
 
 -- Indexes for ds.agents
 CREATE INDEX IF NOT EXISTS idx_agents_source_id ON ds.agents(source_id);

@@ -10,5 +10,6 @@ CREATE SCHEMA IF NOT EXISTS warehouse.info WITH (location = 's3://warehouse/info
 CREATE SCHEMA IF NOT EXISTS warehouse.vw WITH (location = 's3://warehouse/vw/');
 CREATE SCHEMA IF NOT EXISTS warehouse.aud_mirror WITH (location = 's3://warehouse/aud_mirror/');
 CREATE TABLE IF NOT EXISTS warehouse.lnd.gamma_object_events (
-    event_key varchar, object_key varchar, etag varchar, size bigint, event_time timestamp(6) with time zone
+    event_key varchar, object_key varchar, etag varchar, size bigint, event_time timestamp(6)
+    with time zone
 );

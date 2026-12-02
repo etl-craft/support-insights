@@ -118,7 +118,8 @@ SELECT
     COALESCE(staged.stage_count, 0) - COALESCE(rejected.rejected_count, 0) AS valid_count,
     CAST(100 AS DOUBLE)
         * (COALESCE(staged.stage_count, 0) - COALESCE(rejected.rejected_count, 0))
-        / NULLIF(COALESCE(staged.stage_count, 0) + COALESCE(staged.load_reject_count, 0), 0) AS data_quality_score,
+        / NULLIF(COALESCE(staged.stage_count, 0) + COALESCE(staged.load_reject_count, 0),
+            0) AS data_quality_score,
     COALESCE(runs.run_duration_sec, 0.0) AS run_duration_sec
 FROM runs
 LEFT JOIN ingestion
