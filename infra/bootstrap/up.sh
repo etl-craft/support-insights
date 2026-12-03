@@ -68,5 +68,8 @@ $cli generate-docs --with-warehouse
 # Gamma has no schedule: each run starts the next (AUTO_RESTART_CONDITION), so start the first.
 $cli run --pipeline-code SI_CLIENT_GAMMA --init-only --run-key bootstrap-gamma \
   --reason 'Demo bootstrap: Gamma restarts itself from here'
+# Credentials outlive the cluster: the saved deploy token and the recorded demo users come back.
+[ ! -s .state/github-deploy-token ] || sh infra/bootstrap/deploy-token.sh
+sh infra/bootstrap/demo-users.sh
 kubectl exec craft-admin -- etl-craft logout
 kubectl delete pod craft-admin

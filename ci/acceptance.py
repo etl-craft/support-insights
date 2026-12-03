@@ -261,9 +261,18 @@ ODS_VALUES = ("agent_id", "interaction_date", "support_area_id", "interaction_st
 UNPROTECTED = "o.etl_protection LIKE '{\"cells\":{},%'"
 
 
+# Landing keeps each client's own id; history keys it as CLIENT_<NAME>-<id>.
+NATIVE_ID = {"alpha": "interaction_id", "beta": "support_identifier", "gamma": "ticket_identifier"}
+
+
+def business_key(client: str) -> str:
+    return f"'CLIENT_{client.upper()}-' || {NATIVE_ID[client]}"
+
+
 def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]]:
     """Landing against history: read = landed rows, duplicates = extra copies, one active version a key."""
-    landed = trino(f"SELECT count(*) AS n, count(DISTINCT source_system_identifier) AS k "
+    key = business_key(client)
+    landed = trino(f"SELECT count(*) AS n, count(DISTINCT {key}) AS k "
                    f"FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]
     rows, keys = int(landed["n"]), int(landed["k"])
     if not rows:
@@ -278,7 +287,8 @@ def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]
         problems.append(f"{client}_lnd_to_prs inserted {inserted} and updated {updated} of {keys} landed key(s)")
     not_one = trino(
         f"SELECT count(*) AS n FROM (SELECT l.source_system_identifier FROM "
-        f"(SELECT DISTINCT source_system_identifier FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}) l "
+        f"(SELECT DISTINCT {key} AS source_system_identifier FROM warehouse.lnd.client_{client}_cs_data "
+        f"WHERE pipeline_run_id = {run_id}) l "
         f"LEFT JOIN warehouse.prs.client_{client}_cs_data p ON p.source_system_identifier = l.source_system_identifier "
         "AND p.active_flag = 'Y' GROUP BY l.source_system_identifier HAVING count(p.row_id) <> 1)")[0]["n"]
     if int(not_one):

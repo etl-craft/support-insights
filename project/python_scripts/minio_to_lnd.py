@@ -50,7 +50,6 @@ def run(task):
                     row = raw("gamma", data)
                     stamp = event["event_time"]
                     yield row | {
-                        "source_system_identifier": row["ticket_identifier"],
                         "source_timestamp": datetime.fromisoformat(stamp)
                         if isinstance(stamp, str)
                         else stamp,

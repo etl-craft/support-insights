@@ -80,8 +80,8 @@ kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo w
 ```
 
 Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
-reuses the private credentials under ignored `.state/` for this preserved Engine DB;
-`cluster.sh` moves them to `.state/old-tokens-<time>/` when it creates a new cluster.
+keeps the private credentials under ignored `.state/`: a new cluster's Engine DB registers the
+saved values again (`token create --token-stdin`), so they outlive the cluster.
 Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
 A shared token cannot be scaled across multiple agent processes.
 
@@ -201,7 +201,11 @@ contract and creates the `support_team` alert channel. Follow the admin steps un
 [Bootstrap the project](#bootstrap-the-project), including the `alert-channel set` command.
 Manage channels and grants outside config CI.
 
-A recreated cluster has a new Engine DB, so the deploy token must be issued again:
+A recreated cluster has a new Engine DB, which knows no earlier token. `up.sh` registers the saved
+tokens again (`token create --token-stdin`): the host and agent tokens, and the deploy token in
+`.state/github-deploy-token`, so the GitHub secret keeps working. It also recreates the demo USER
+accounts recorded in `.env.demo-users` with their passwords and steward access. Only the first
+cluster, with no saved deploy token, needs the secret set once:
 
 ```sh
 sh infra/bootstrap/deploy-token.sh
@@ -260,7 +264,7 @@ approves it, the self-hosted runner:
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
    as the package's `release/README.md` describes.
 
-Issue the deploy token again afterwards, as above.
+The saved credentials are registered again by `up.sh`, as above.
 
 The runner recreates the cluster through this host's Docker, so it runs on the host, not in the
 cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
@@ -624,7 +628,8 @@ accounts with project CAN_VIEW and CAN_UPLOAD on only these four pipelines.
 Upload `tests/fixtures/steward/agents.csv`, `customer_types.csv` and `support_areas.csv` to
 their respective SI_STEWARD_DS pipelines. Each changes an original reference key and ends
 with a detached SI_REFERENCE run; wait for its exact child run ID too. The business files
-correct the existing Alpha and Beta key 9000, preserving source identities:
+correct the existing Alpha and Beta keys CLIENT_ALPHA-9000 and CLIENT_BETA-9000, preserving
+source identities:
 
 ```sh
 env -u ETL_CRAFT_TOKEN XDG_CONFIG_HOME="$PWD/.state/steward-a-config" \

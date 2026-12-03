@@ -1,5 +1,6 @@
 SELECT
-    source_system_identifier,
+    -- The business key names its client, as the original Support Insights did: CLIENT_ALPHA-<id>.
+    'CLIENT_ALPHA-' || interaction_id AS source_system_identifier,
     source_timestamp,
     interaction_id,
     support_category,

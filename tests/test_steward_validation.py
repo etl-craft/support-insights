@@ -86,7 +86,7 @@ class StewardValidation(unittest.TestCase):
         ]
         row = [
             "1",
-            "9000",
+            "CLIENT_ALPHA-9000",
             "1",
             "not-a-date",
             "1",

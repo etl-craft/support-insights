@@ -107,7 +107,6 @@ def run(task):
                     position = message.offset() + 1
                     seen += 1
                     yield row | {
-                        "source_system_identifier": row["support_identifier"],
                         "source_timestamp": datetime.fromtimestamp(
                             message.timestamp()[1] / 1000, UTC
                         ),

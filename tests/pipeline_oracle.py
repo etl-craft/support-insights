@@ -83,7 +83,7 @@ def expected(client, data):
     )
     return {
         "source_id": {"alpha": 1, "beta": 2, "gamma": 3}[client],
-        "source_system_identifier": str(data[identity]),
+        "source_system_identifier": f"CLIENT_{client.upper()}-{data[identity]}",
         "agent_id": lookup("agents", "pseudo_code", "agent_id", source_id).get(
             data[agent]
         ),

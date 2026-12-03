@@ -34,7 +34,6 @@ def run(task):
                 last = document["serial_number"]
                 row = raw("alpha", document)
                 yield row | {
-                    "source_system_identifier": row["interaction_id"],
                     "source_timestamp": document["created_at"],
                     "serial_number": last,
                 }
