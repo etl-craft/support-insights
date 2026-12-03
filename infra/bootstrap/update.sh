@@ -44,6 +44,9 @@ docker build -f infra/ingestion.Dockerfile --build-arg "PROJECT_IMAGE=$base" \
   -t "support-insights-ingestion:$commit" .
 docker rmi "support-insights-project:before-update" > /dev/null
 k3d image import --mode direct -c support-insights "$base" "support-insights-ingestion:$commit"
+# The host command line from up.sh must speak the same API as the processes it drives.
+[ ! -d .state/cli/venv ] ||
+  VIRTUAL_ENV=.state/cli/venv uv pip install --quiet --reinstall-package etl-craft "etl-craft @ file://$work/wheels/$wheel"
 # The new package refuses an Engine DB it has not migrated, and a migration cannot take its locks
 # while the controller, UI and agents hold them: stop them, migrate from a fresh admin pod, restart.
 processes=$(kubectl get deployment -o name | grep -E 'etl-craft-|agent-')
@@ -58,4 +61,10 @@ for deployment in $processes; do kubectl rollout restart "$deployment"; done
 for deployment in $(kubectl get deployment -o name); do
   kubectl rollout status "$deployment" --timeout=300s
 done
+# The catalog shows its last build: re-parse lineage and rebuild it with the new package.
+if [ -d .state/cli/venv ]; then
+  cli=".state/cli/venv/bin/etl-craft --api http://localhost:8080 --project support_insights"
+  ETL_CRAFT_TOKEN=$(cat .state/host-token) $cli lineage --re-parse > /dev/null
+  ETL_CRAFT_TOKEN=$(cat .state/host-token) $cli generate-docs --with-warehouse
+fi
 echo "etl-craft from $src ($revision) is running, the Engine DB is migrated and craft-admin runs it"

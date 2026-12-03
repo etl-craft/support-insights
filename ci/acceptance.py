@@ -204,11 +204,323 @@ def check_catalog(since: datetime) -> dict:
     return {"upstream_tables": len(upstream), "reference_copies": len(copies), "catalog_pages": pages}
 
 
+def generate(client: str, rows: int = 1000) -> None:
+    """Deliver one batch of ``rows`` source records."""
+    subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
+                    f"generators/client_{client}_data_generator.py", str(rows)], check=True, capture_output=True)
+
+
+def generator_python(code: str) -> dict:
+    """Run ``code`` in the generator pod, which holds the source credentials; it prints one JSON line."""
+    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python", "-c", code],
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise CheckFailed(f"generator snippet failed: {done.stderr.strip()[-400:]}")
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def tasks_of(pipeline: str, run_id: int) -> dict[str, dict]:
+    """Each task's summary in a run: status, counts and task_run_id."""
+    tasks = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))["tasks"]
+    return {t["task_code"]: (t["explanation"] or {}).get("task") or {"status": t["status"]} for t in tasks}
+
+
+def await_mirror(sql: str, ready: Callable[[list[dict]], bool], what: str, minutes: int = 15) -> list[dict]:
+    """Query aud_mirror until ``ready``: the Engine DB is cloned into it every five minutes."""
+    deadline = time.monotonic() + minutes * 60
+    while True:
+        rows = trino(sql)
+        if ready(rows):
+            return rows
+        if time.monotonic() > deadline:
+            raise CheckFailed(f"aud_mirror did not show {what} within {minutes} minutes")
+        time.sleep(30)
+
+
+def await_end(pipeline: str, run_id: int, minutes: int = 30) -> dict:
+    deadline = time.monotonic() + minutes * 60
+    while True:
+        entries = cli("history", "--pipeline-code", pipeline, "--all", "--limit", "100")["entries"]
+        run = next(r for r in entries if r["pipeline_run_id"] == run_id)
+        if run["status"] in ("SUCCESS", "SKIPPED", *ENDED_BADLY):
+            return run
+        if time.monotonic() > deadline:
+            raise CheckFailed(f"{pipeline} run {run_id} did not end within {minutes} minutes")
+        time.sleep(10)
+
+
+# The ODS business columns a client's stage row carries. A steward-protected ODS row keeps human
+# values, so it is compared for presence only.
+ODS_VALUES = ("agent_id", "interaction_date", "support_area_id", "interaction_status", "interaction_type",
+              "customer_type_id", "handle_time", "work_time", "first_contact_resolution", "query_status",
+              "solution_type", "customer_rating")
+UNPROTECTED = "o.etl_protection LIKE '{\"cells\":{},%'"
+
+
+def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]]:
+    """Landing against history: read = landed rows, duplicates = extra copies, one active version a key."""
+    landed = trino(f"SELECT count(*) AS n, count(DISTINCT source_system_identifier) AS k "
+                   f"FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]
+    rows, keys = int(landed["n"]), int(landed["k"])
+    if not rows:
+        raise CheckFailed(f"lnd.client_{client}_cs_data holds no rows of run {run_id}; a newer batch replaced it")
+    inserted, updated = prs.get("insert_count") or 0, prs.get("update_count") or 0
+    problems = []
+    if prs.get("source_count") != rows:
+        problems.append(f"{client}_lnd_to_prs read {prs.get('source_count')}; landing holds {rows}")
+    if (prs.get("duplicate_count") or 0) != rows - keys:
+        problems.append(f"{client}_lnd_to_prs dropped {prs.get('duplicate_count')} duplicate(s); landing has {rows - keys}")
+    if keys - inserted - updated < 0:
+        problems.append(f"{client}_lnd_to_prs inserted {inserted} and updated {updated} of {keys} landed key(s)")
+    not_one = trino(
+        f"SELECT count(*) AS n FROM (SELECT l.source_system_identifier FROM "
+        f"(SELECT DISTINCT source_system_identifier FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}) l "
+        f"LEFT JOIN warehouse.prs.client_{client}_cs_data p ON p.source_system_identifier = l.source_system_identifier "
+        "AND p.active_flag = 'Y' GROUP BY l.source_system_identifier HAVING count(p.row_id) <> 1)")[0]["n"]
+    if int(not_one):
+        problems.append(f"{not_one} landed key(s) do not have exactly one active history version")
+    return {"landed": rows, "duplicates": rows - keys, "inserted": inserted, "updated": updated,
+            "unchanged": keys - inserted - updated}, problems
+
+
+def ods_outcome(client: str, run_id: int, rules_run: int, changes: int) -> tuple[dict, list[str]]:
+    """This run's staged changes: REJECT-flagged rows stay out of ODS, every other row is in it."""
+    stage = (f"warehouse.pre_ods.customer_support_stage s WHERE s.load_source = '{client.upper()}' "
+             f"AND s.source_pipeline_run_id = {run_id}")
+    staged = int(trino(f"SELECT count(*) AS n FROM {stage}")[0]["n"])
+    flags = await_mirror(
+        "SELECT r.status, count(DISTINCT r.business_rule_key) AS keys, count(r.business_rule_key) AS flags "
+        "FROM warehouse.aud_mirror.aud_business_rules_run_log l LEFT JOIN warehouse.aud_mirror.aud_business_rules_results r "
+        f"ON r.business_rule_run_id = l.business_rule_run_id WHERE l.task_run_id = {rules_run} GROUP BY r.status",
+        bool, f"the rule results of {client}_rules (task run {rules_run})")
+    by_status = {row["status"]: (int(row["keys"]), int(row["flags"])) for row in flags if row["status"]}
+    rejected = ("CAST(s.row_id AS VARCHAR) IN (SELECT r.business_rule_key FROM warehouse.aud_mirror.aud_business_rules_results r "
+                "JOIN warehouse.aud_mirror.aud_business_rules_run_log l ON l.business_rule_run_id = r.business_rule_run_id "
+                f"WHERE l.task_run_id = {rules_run} AND r.status = 'REJECT')")
+    same = " AND ".join(f"o.{c} IS NOT DISTINCT FROM s.{c}" for c in ODS_VALUES)
+    in_ods = ("EXISTS (SELECT 1 FROM warehouse.ods.interactions o WHERE o.source_id = s.source_id "
+              "AND o.source_system_identifier = s.source_system_identifier AND o.active_flag = 'Y' "
+              f"AND (NOT {UNPROTECTED} OR ({same})))")
+    outcome = trino(f"SELECT sum(CASE WHEN {rejected} THEN 1 ELSE 0 END) AS rejected, "
+                    f"sum(CASE WHEN NOT {rejected} AND NOT {in_ods} THEN 1 ELSE 0 END) AS missing, "
+                    f"sum(CASE WHEN {rejected} AND {in_ods} THEN 1 ELSE 0 END) AS leaked FROM {stage}")[0]
+    reject_keys = int(outcome["rejected"] or 0)
+    problems = []
+    if staged != changes:
+        problems.append(f"the stage holds {staged} row(s) of run {run_id}; cdc holds {changes}")
+    if reject_keys != by_status.get("REJECT", (0, 0))[0]:
+        problems.append(f"{reject_keys} staged row(s) are rejected; the rules flagged {by_status.get('REJECT', (0, 0))[0]} key(s)")
+    if int(outcome["missing"] or 0):
+        problems.append(f"{outcome['missing']} accepted staged row(s) are not in ods.interactions")
+    if int(outcome["leaked"] or 0):
+        problems.append(f"{outcome['leaked']} rejected staged row(s) reached ods.interactions")
+    # A key several rules flag counts once in *_keys; *_flags counts every rule that flagged it.
+    return {"staged": staged, **{f"{s.lower()}_keys": k for s, (k, _) in by_status.items()},
+            **{f"{s.lower()}_flags": f for s, (_, f) in by_status.items()}}, problems
+
+
+def reconcile(client: str, run_id: int) -> dict:
+    """Landing -> history -> this run's changes -> stage -> ODS, for one client run."""
+    tasks = tasks_of(CLIENTS[client], run_id)
+    counts, problems = history_counts(client, run_id, tasks[f"{client}_lnd_to_prs"])
+    changes = int(trino(f"SELECT count(*) AS n FROM warehouse.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
+    if changes != counts["inserted"] + counts["updated"]:
+        problems.append(f"cdc holds {changes} change(s); history inserted {counts['inserted']} and updated {counts['updated']}")
+    outcome, more = ods_outcome(client, run_id, tasks[f"{client}_rules"]["task_run_id"], changes)
+    doubled = trino("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM warehouse.ods.interactions "
+                    "WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"]
+    if int(doubled):
+        more.append(f"ods.interactions: {doubled} key(s) have two active rows")
+    if problems + more:
+        raise CheckFailed(f"{CLIENTS[client]} run {run_id}: " + "; ".join(problems + more))
+    return {"run": run_id, **counts, "changes": changes, **outcome}
+
+
+def check_reconcile(since: datetime) -> dict:
+    """Check 2: a fresh batch of each client reconciles from landing through history to ODS."""
+    del since
+    for client in CLIENTS:
+        generate(client)
+    delivered = datetime.now(UTC)
+    counts, problems = {}, []
+    for client, pipeline in CLIENTS.items():
+        run = await_run(pipeline, delivered)
+        try:
+            if run["status"] != "SUCCESS":
+                raise CheckFailed(f"{pipeline} run {run['pipeline_run_id']} ended {run['status']}")
+            counts |= {f"{client}_{name}": value for name, value in reconcile(client, run["pipeline_run_id"]).items()}
+        except CheckFailed as error:
+            problems.append(str(error))
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return counts
+
+
+POISON = """
+import json, os
+from confluent_kafka import Producer
+seen = {}
+producer = Producer({"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP_SERVERS"]})
+producer.produce("client-beta", b"<!DOCTYPE x><RECORD/>", partition=2,
+                 callback=lambda error, message: seen.update(error=str(error) if error else None, offset=message.offset()))
+producer.flush(30)
+print(json.dumps(seen))
+"""
+
+
+def beta_items(run_id: int) -> list[dict]:
+    return cli("items", "list", "--pipeline-code", CLIENTS["beta"], "--task-code", "beta_source_to_lnd",
+               "--run-id", str(run_id))["records"]
+
+
+def poison_partition() -> tuple[dict, int, dict]:
+    """Put a refused record at partition 2's committed position, deliver a batch, return the failed run."""
+    pipeline, task = CLIENTS["beta"], "beta_source_to_lnd"
+    before = json.loads(cli("offset", "--pipeline-code", pipeline, "--task-code", task)["offset_value"])
+    poison = generator_python(POISON)
+    if poison.get("error") or poison.get("offset") != before.get("2"):
+        raise CheckFailed(f"partition 2: the injected record went to {poison}; expected the committed position "
+                          f"{before.get('2')} (the reset past it would skip an unread backlog)")
+    generate("beta")
+    failed = await_run(pipeline, datetime.now(UTC))
+    items = {i["key"]: i for i in beta_items(failed["pipeline_run_id"])}
+    first = {key: item["status"] for key, item in items.items()}
+    if failed["status"] != "FAILED" or first != {"0": "SUCCESS", "1": "SUCCESS", "2": "FAILED", "3": "SUCCESS"}:
+        raise CheckFailed(f"{pipeline} run {failed['pipeline_run_id']} ended {failed['status']} with items {first}; "
+                          "expected FAILED with only partition 2 failed")
+    if "XML declarations are forbidden" not in (items["2"]["error"] or ""):
+        raise CheckFailed(f"partition 2 failed with {items['2']['error']!r}; expected the XML declaration refusal")
+    return before, poison["offset"], failed
+
+
+def recovered_items(run_id: int, first: dict[str, dict]) -> dict[str, dict]:
+    """After recovery, partition 2 ran again and the others kept their first rows and positions."""
+    final = {i["key"]: i for i in beta_items(run_id)}
+    shape = {key: (item["status"], item["number"]) for key, item in final.items()}
+    if shape != {"0": ("SKIPPED", 1), "1": ("SKIPPED", 1), "2": ("SUCCESS", 2), "3": ("SKIPPED", 1)}:
+        raise CheckFailed(f"the recovered attempt's items are {shape}; expected only partition 2 run again "
+                          "and the others kept from the first attempt")
+    kept = [key for key in ("0", "1", "3")
+            if (final[key]["row_count"], final[key]["offset_position"]) != (first[key]["row_count"], first[key]["offset_position"])]
+    if kept:
+        raise CheckFailed(f"partitions {kept} changed rows or positions on recovery; expected them reused")
+    return final
+
+
+def check_partitions(since: datetime) -> dict:
+    """Check 9 (Beta): one poisoned partition fails alone; recovery reads only that partition again."""
+    del since
+    pipeline, task = CLIENTS["beta"], "beta_source_to_lnd"
+    before, poisoned, failed = poison_partition()
+    run_id = failed["pipeline_run_id"]
+    first = {i["key"]: i for i in beta_items(run_id)}
+    cli("mark", "--pipeline-code", pipeline, "--task-code", task, "--run-id", str(run_id),
+        "--offset", json.dumps({"2": poisoned + 1}), "--reason", "S8.F check 9: skip the injected record")
+    cli("run", "--pipeline-code", pipeline, "--run-id", str(run_id), "--recover", "--request-key",
+        f"s8f-check9-{run_id}", "--reason", "S8.F check 9: recover after the reset")
+    run = await_end(pipeline, run_id)
+    if run["status"] != "SUCCESS":
+        raise CheckFailed(f"{pipeline} run {run_id} ended {run['status']} after the reset and recovery")
+    final = recovered_items(run_id, first)
+    after = json.loads(cli("offset", "--pipeline-code", pipeline, "--task-code", task)["offset_value"])
+    landing = trino(f"SELECT item_key, count(*) AS n, count(DISTINCT source_offset) AS offsets, "
+                    f"min(CASE WHEN source_partition = 2 THEN source_offset END) AS first_offset "
+                    f"FROM warehouse.lnd.client_beta_cs_data WHERE pipeline_run_id = {run_id} GROUP BY item_key")
+    problems = [f"landing item {row['item_key']!r}: {row['n']} row(s), {row['offsets']} distinct offset(s); "
+                f"expected {final.get(row['item_key'], {}).get('row_count')} distinct"
+                for row in landing
+                if row["item_key"] not in final or int(row["n"]) != int(row["offsets"])
+                or int(row["n"]) != final[row["item_key"]]["row_count"]]
+    second = next((row for row in landing if row["item_key"] == "2"), None)
+    if second is None or int(second["first_offset"]) != poisoned + 1:
+        problems.append(f"partition 2 landed from {second and second['first_offset']}; expected {poisoned + 1}, past the injected record")
+    problems += [f"partition {key}: committed {position}; the run reached {final[key]['offset_position']} from {before.get(key)}"
+                 for key, position in after.items() if position != final[key]["offset_position"]]
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return {"run": run_id, "poisoned_offset": poisoned, "partitions_read_again": 1,
+            **{f"partition_{row['item_key']}_rows": int(row["n"]) for row in landing}}
+
+
+OBJECTS = """
+import json, os, boto3
+s3 = boto3.client("s3", endpoint_url=f"http://{os.environ['MINIO_HOST']}:{os.environ['MINIO_PORT']}",
+                  aws_access_key_id=os.environ["MINIO_USER"], aws_secret_access_key=os.environ["MINIO_PASSWORD"])
+found = {}
+for page in s3.get_paginator("list_objects_v2").paginate(Bucket=os.environ["MINIO_CLIENT_GAMMA_STORAGE_BUCKET"]):
+    for item in page.get("Contents", []):
+        found[item["Key"]] = {"etag": item["ETag"].strip('"'), "size": item["Size"]}
+print(json.dumps(found))
+"""
+
+
+def new_signals(before: dict) -> tuple[dict, list[dict], datetime]:
+    """Deliver Gamma objects and wait for their signal rows; return them and the delivery time."""
+    delivered = datetime.now(UTC)
+    generate("gamma")
+    objects = {key: value for key, value in generator_python(OBJECTS).items() if key not in before}
+    if not objects:
+        raise CheckFailed("the Gamma generator uploaded no new object")
+    names = ", ".join(f"'{key}'" for key in objects)
+    deadline = time.monotonic() + 10 * 60
+    while len(signals := trino("SELECT event_key, object_key, etag, size, event_time FROM warehouse.lnd.gamma_object_events "
+                               f"WHERE object_key IN ({names})")) < len(objects):
+        if time.monotonic() > deadline:
+            raise CheckFailed(f"{len(signals)} signal row(s) for {len(objects)} new object(s) after 10 minutes")
+        time.sleep(10)
+    problems = []
+    for key, value in objects.items():
+        rows = [row for row in signals if row["object_key"] == key]
+        if len(rows) != 1 or rows[0]["etag"].strip('"') != value["etag"] or int(rows[0]["size"]) != value["size"]:
+            problems.append(f"{key}: signal rows {rows}; expected one with ETag {value['etag']} and size {value['size']}")
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return objects, signals, delivered
+
+
+def check_events(since: datetime) -> dict:
+    """Check 9 (Gamma): a new object signals once; a repeated signal is consumed and loaded once."""
+    del since
+    objects, signals, delivered = new_signals(generator_python(OBJECTS))
+    # The webhook can record a signal and stop before its receipt; MinIO then delivers it again.
+    repeated = signals[0]
+    trino("INSERT INTO warehouse.lnd.gamma_object_events SELECT event_key, object_key, etag, size, event_time "
+          f"FROM warehouse.lnd.gamma_object_events WHERE object_key = '{repeated['object_key']}'")
+    keys = ", ".join("'" + row["event_key"].replace("'", "''") + "'" for row in signals)
+    consumed = await_mirror(
+        "SELECT event_key, count(*) AS n FROM warehouse.aud_mirror.aud_event_keys "
+        f"WHERE event_key IN ({keys}) GROUP BY event_key",
+        lambda rows: len(rows) == len(signals), f"the {len(signals)} new Gamma event key(s) consumed")
+    problems = [f"event key {row['event_key']} consumed {row['n']} times" for row in consumed if int(row["n"]) != 1]
+    # The keys commit when the wait succeeds; the same run lands the objects afterwards.
+    run = await_run(CLIENTS["gamma"], delivered)
+    if run["status"] != "SUCCESS":
+        problems.append(f"{CLIENTS['gamma']} run {run['pipeline_run_id']} that consumed the objects ended {run['status']}")
+    names = ", ".join(f"'{key}'" for key in objects)
+    loads = {row["source_object"]: row for row in trino(
+        "SELECT source_object, source_etag, count(*) AS n, count(DISTINCT source_row) AS distinct_rows "
+        f"FROM warehouse.lnd.client_gamma_cs_data WHERE source_object IN ({names}) GROUP BY 1, 2")}
+    # Landing holds only the latest Gamma batch: an object a run consumed before it was replaced is
+    # proven by its single consumed key alone.
+    if not loads:
+        problems.append("no new Gamma object is in landing; expected the latest consuming run's objects")
+    for key, row in loads.items():
+        if row["source_etag"].strip('"') != objects[key]["etag"] or int(row["n"]) != int(row["distinct_rows"]):
+            problems.append(f"{key}: landing {row}; expected each of its rows once, with ETag {objects[key]['etag']}")
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return {"new_objects": len(objects), "repeated_signals": 1, "consumed_keys": len(consumed),
+            "objects_in_landing": len(loads), "landed_rows": sum(int(row["n"]) for row in loads.values())}
+
+
 CHECKS: dict[str, Callable[[datetime], dict]] = {
     "s8f-runs": check_runs,
     "s8f-incremental": check_incremental,
+    "s8f-reconcile": check_reconcile,
     "s8f-views": check_views,
     "s8f-catalog": check_catalog,
+    "s8f-partitions": check_partitions,
+    "s8f-events": check_events,
 }
 
 
