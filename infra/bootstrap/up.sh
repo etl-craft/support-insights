@@ -15,13 +15,16 @@ sh infra/bootstrap/tls.sh
 sh infra/bootstrap/configure.sh
 kubectl apply -f infra/bootstrap/admin.yml
 kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
+# The admin pod signs in as admin: the saved host token in its environment is registered again only
+# by enroll.sh, so its commands run without it.
+admin="kubectl exec -i craft-admin -- env -u ETL_CRAFT_TOKEN etl-craft"
 [ -s .state/admin-password ] || openssl rand -hex 16 | tr -d '\n' > .state/admin-password
 kubectl exec craft-admin -- sh -c "sed '/^  Project:/d' /project/craft-connector.yml > /state/bootstrap.yml"
-kubectl exec -i craft-admin -- etl-craft --config /state/bootstrap.yml setup --admin-name admin --password-stdin < .state/admin-password
-kubectl exec -i craft-admin -- etl-craft login --name admin --password-stdin < .state/admin-password
-kubectl exec craft-admin -- etl-craft project add --project support_insights --reason 'Demo bootstrap'
-kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
-kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
+$admin --config /state/bootstrap.yml setup --admin-name admin --password-stdin < .state/admin-password
+$admin login --name admin --password-stdin < .state/admin-password
+$admin project add --project support_insights --reason 'Demo bootstrap'
+$admin pool add --name ingestion --reason 'Demo ingestion capacity'
+$admin pool add --name warehouse --reason 'Demo warehouse capacity'
 sh infra/bootstrap/enroll.sh
 kubectl apply -k infra/kubernetes
 for deployment in $(kubectl get deployment -o name); do
@@ -71,5 +74,5 @@ $cli run --pipeline-code SI_CLIENT_GAMMA --init-only --run-key bootstrap-gamma \
 # Credentials outlive the cluster: the saved deploy token and the recorded demo users come back.
 [ ! -s .state/github-deploy-token ] || sh infra/bootstrap/deploy-token.sh
 sh infra/bootstrap/demo-users.sh
-kubectl exec craft-admin -- etl-craft logout
+$admin logout
 kubectl delete pod craft-admin
