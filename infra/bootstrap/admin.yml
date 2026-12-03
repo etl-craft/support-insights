@@ -10,7 +10,7 @@ spec:
     fsGroup: 10001
   containers:
   - name: admin
-    image: support-insights-project:f9e69dce29b0e7c46ee2ffa58f414f80a1b68a8c
+    image: support-insights-project:b0f6d85e7827f4b32bb47871db4756825921f477
     imagePullPolicy: Never
     command: [sh, -c, 'sleep 3600']
     envFrom:
