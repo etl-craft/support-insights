@@ -201,7 +201,11 @@ contract and creates the `support_team` alert channel. Follow the admin steps un
 [Bootstrap the project](#bootstrap-the-project), including the `alert-channel set` command.
 Manage channels and grants outside config CI.
 
-A recreated cluster has a new Engine DB, so the deploy token must be issued again:
+A recreated cluster has a new Engine DB, which knows no earlier token. `up.sh` registers the saved
+tokens again (`token create --token-stdin`): the host and agent tokens, and the deploy token in
+`.state/github-deploy-token`, so the GitHub secret keeps working. It also recreates the demo USER
+accounts recorded in `.env.demo-users` with their passwords and steward access. Only the first
+cluster, with no saved deploy token, needs the secret set once:
 
 ```sh
 sh infra/bootstrap/deploy-token.sh
@@ -260,7 +264,7 @@ approves it, the self-hosted runner:
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
    as the package's `release/README.md` describes.
 
-Issue the deploy token again afterwards, as above.
+The saved credentials are registered again by `up.sh`, as above.
 
 The runner recreates the cluster through this host's Docker, so it runs on the host, not in the
 cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
