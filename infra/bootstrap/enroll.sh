@@ -3,10 +3,12 @@ set -eu
 umask 077
 mkdir -p .state
 chmod 700 .state
+# As the signed-in admin: the saved host token in the pod's environment is not registered yet.
+admin="kubectl exec -i craft-admin -- env -u ETL_CRAFT_TOKEN etl-craft"
 # A saved token is registered again, so a new Engine DB accepts the value the agents, the host and
 # CI already hold; on the same Engine DB it is already registered, which is fine.
 register() {  # register NAME ROLE FILE [POOL]
-  if out=$(kubectl exec -i craft-admin -- etl-craft token create --name "$1" --role "$2" \
+  if out=$($admin token create --name "$1" --role "$2" \
       ${4:+--pool "$4"} --token-stdin < "$3" 2>&1); then
     return 0
   fi
@@ -19,7 +21,7 @@ if [ -e .state/host-token ] && [ ! -s .state/host-token ]; then
   exit 1
 fi
 if [ ! -e .state/host-token ]; then
-  token=$(kubectl exec craft-admin -- etl-craft token create --name demo-host --role admin)
+  token=$($admin token create --name demo-host --role admin)
   printf %s "$token" > .state/host-token
 else
   register demo-host admin .state/host-token
@@ -35,7 +37,7 @@ for pool in ingestion warehouse; do
       exit 1
     fi
     if [ ! -e "$file" ]; then
-      token=$(kubectl exec craft-admin -- etl-craft token create --name "demo-$pool-$suffix" --role agent --pool "$pool")
+      token=$($admin token create --name "demo-$pool-$suffix" --role agent --pool "$pool")
       printf %s "$token" > "$file"
     else
       register "demo-$pool-$suffix" agent "$file" "$pool"
