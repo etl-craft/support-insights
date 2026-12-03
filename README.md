@@ -80,8 +80,8 @@ kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo w
 ```
 
 Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
-reuses the private credentials under ignored `.state/` for this preserved Engine DB;
-`cluster.sh` moves them to `.state/old-tokens-<time>/` when it creates a new cluster.
+keeps the private credentials under ignored `.state/`: a new cluster's Engine DB registers the
+saved values again (`token create --token-stdin`), so they outlive the cluster.
 Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
 A shared token cannot be scaled across multiple agent processes.
 
