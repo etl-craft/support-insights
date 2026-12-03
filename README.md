@@ -624,7 +624,8 @@ accounts with project CAN_VIEW and CAN_UPLOAD on only these four pipelines.
 Upload `tests/fixtures/steward/agents.csv`, `customer_types.csv` and `support_areas.csv` to
 their respective SI_STEWARD_DS pipelines. Each changes an original reference key and ends
 with a detached SI_REFERENCE run; wait for its exact child run ID too. The business files
-correct the existing Alpha and Beta key 9000, preserving source identities:
+correct the existing Alpha and Beta keys CLIENT_ALPHA-9000 and CLIENT_BETA-9000, preserving
+source identities:
 
 ```sh
 env -u ETL_CRAFT_TOKEN XDG_CONFIG_HOME="$PWD/.state/steward-a-config" \

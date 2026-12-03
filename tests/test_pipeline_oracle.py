@@ -14,7 +14,8 @@ class SourceMeanings(unittest.TestCase):
         )
         for client, rows in records.items():
             result = expected(client, rows[0])
-            self.assertEqual(result["source_system_identifier"], "9000")
+            # The business key names its client: CLIENT_ALPHA-9000, CLIENT_BETA-9000, ...
+            self.assertEqual(result["source_system_identifier"], f"CLIENT_{client.upper()}-9000")
             identity = {"alpha": 1, "beta": 11, "gamma": 21}[client]
             self.assertEqual(result["agent_id"], identity)
             self.assertEqual(result["support_area_id"], identity)
@@ -36,7 +37,7 @@ class SourceMeanings(unittest.TestCase):
             data[field] = None
             result = expected(client, data)
             self.assertIsNone(result["agent_id"])
-            self.assertEqual(result["source_system_identifier"], "9000")
+            self.assertEqual(result["source_system_identifier"], f"CLIENT_{client.upper()}-9000")
             self.assertGreaterEqual(result["handle_time"], 0)
 
     def test_parseable_reject_is_excluded_and_incomplete_is_included(self):
