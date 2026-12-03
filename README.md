@@ -243,8 +243,19 @@ approves it, the self-hosted runner:
      `mark --offset` past it, `run --recover` reads only partition 2 again, and every landed row
      carries its partition's item key;
    - `s8f-events`: each new Gamma object signals once with its ETag and size, and a repeated
-     signal is consumed (`AUD_EVENT_KEYS`) and loaded once.
-   S8.F's remaining checks and S8.H's scenarios (`results/scenarios/<id>.json`) follow;
+     signal is consumed (`AUD_EVENT_KEYS`) and loaded once;
+   - `s8f-recovery`: with MongoDB stopped, an Alpha run fails and its alert reaches Mailpit; once
+     MongoDB is back, `run --recover` completes it although its agent is killed (`kill -9`)
+     mid-merge, landing each delivered document once, and SI_DM's next window takes the repaired
+     run's rows although an earlier window had already closed past its start;
+   - `s8f-window`: SI_DM's window stops at the start of Alpha's held merge, so Beta rows written
+     meanwhile wait for the next window; that window, retried after its agent is killed, keeps its
+     bounds and gives every changed key one active DM row; a waiting Gamma run does not hold it; an
+     empty window advances the cursor; the agents offer 3 ingestion and 9 warehouse slots, Beta's
+     agent peaks under 256 MiB and the stack stays near 13 GB.
+   The checks that stop MongoDB or kill an agent start their own runs between schedules, and wait
+   for a quiet slot first. S8.F's check 7, the browser checks and S8.H's scenarios
+   (`results/scenarios/<id>.json`) follow;
 5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
    as the package's `release/README.md` describes.
@@ -319,10 +330,9 @@ load rejects with the package development environment's DuckDB extra.
 
 ## Source bounds and batches
 
-Each client has a fixed 10,000-business-key space, a 1,000-input-row maximum batch and a
-10,000-emitted-row UTC daily budget, including a reserved update for each four inputs.
-Failures conservatively retain their reservation. The update share is fixed at one per four
-inputs; named deterministic cases and truth fixtures remain S8.H. The UI's random input range
+Each client has a fixed 10,000-business-key space and a 1,000-input-row maximum batch, and
+batches can be generated at will: the key space bounds what the warehouse holds. The update
+share is fixed at one per four inputs; named deterministic cases and truth fixtures remain S8.H. The UI's random input range
 is 100–1,000. Run one batch per client at a time.
 
 ```sh
