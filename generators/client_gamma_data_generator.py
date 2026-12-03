@@ -30,7 +30,7 @@ from botocore.exceptions import ClientError, BotoCoreError
 
 from db_operations import (
     connect_to_database,
-    reserve_batch,
+    check_batch,
     KEY_SPACE,
     fetch_lookup_list,
     checkpoint_management,
@@ -428,7 +428,7 @@ def main() -> None:
 
     # args
     try:
-        num_records = reserve_batch(SCRIPT_NAME, _parse_args())
+        num_records = check_batch(SCRIPT_NAME, _parse_args())
         if num_records <= 0:
             raise ValueError(
                 f"Number of records must be positive, got {num_records}")

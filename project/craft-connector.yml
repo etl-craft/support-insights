@@ -10,6 +10,8 @@ Orchestration:
   # One retry rides out a passing outage (the API restarting behind its proxy); RETRY_ON stays
   # TRANSIENT, so a refused record or bad SQL still fails at once.
   Retries: 1  # value
+  # A hung task fails after 15 minutes instead of holding its run open; real tasks take under a minute.
+  Task_timeout_seconds: 900  # value
   Email:
     Host: mailpit  # value
     Port: 1025  # value

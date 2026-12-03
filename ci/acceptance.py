@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).parents[1]
 CLIENTS = {"alpha": "SI_CLIENT_ALPHA", "beta": "SI_CLIENT_BETA", "gamma": "SI_CLIENT_GAMMA"}
@@ -206,11 +207,14 @@ def check_catalog(since: datetime) -> dict:
 
 def generate(client: str, rows: int = 1000) -> None:
     """Deliver one batch of ``rows`` source records."""
-    subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
-                    f"generators/client_{client}_data_generator.py", str(rows)], check=True, capture_output=True)
+    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
+                           f"generators/client_{client}_data_generator.py", str(rows)],
+                          capture_output=True, text=True, check=False)
+    if done.returncode:
+        raise CheckFailed(f"the {client} generator failed: {done.stderr.strip()[-300:]}")
 
 
-def generator_python(code: str) -> dict:
+def generator_python(code: str) -> Any:
     """Run ``code`` in the generator pod, which holds the source credentials; it prints one JSON line."""
     done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python", "-c", code],
                           capture_output=True, text=True)
@@ -513,6 +517,281 @@ def check_events(since: datetime) -> dict:
             "objects_in_landing": len(loads), "landed_rows": sum(int(row["n"]) for row in loads.values())}
 
 
+def quiet(clients: int, dm: int) -> None:
+    """Wait until no client schedule (every 15 minutes) fires within ``clients`` minutes and no
+    SI_DM schedule (every 6 hours) within ``dm``, then until the runs a passed schedule started end."""
+    now = datetime.now(UTC)
+    clock = now.hour * 60 + now.minute + now.second / 60
+    wait = max(left if (left := period - clock % period) < need else 0 for period, need in ((15, clients), (360, dm)))
+    if wait:
+        time.sleep(wait * 60 + 60)
+    for pipeline in (CLIENTS["alpha"], CLIENTS["beta"], "SI_DM"):
+        for run in cli("history", "--pipeline-code", pipeline, "--all", "--limit", "5")["entries"]:
+            if not run["end_date"]:
+                await_end(pipeline, run["pipeline_run_id"])
+
+
+def start_run(pipeline: str, key: str, reason: str) -> int:
+    return int(cli("run", "--pipeline-code", pipeline, "--init-only", "--run-key", key, "--reason", reason)["run"]["pipeline_run_id"])
+
+
+def attempts(pipeline: str, run_id: int, task: str) -> list[dict]:
+    return tasks_of(pipeline, run_id)[task].get("attempts") or []
+
+
+def signal(attempt: dict, name: str) -> None:
+    done = subprocess.run(["kubectl", "exec", attempt["host"], "--", "sh", "-c", f"kill -{name} {attempt['pid']}"],
+                          capture_output=True, text=True, check=False)
+    if done.returncode:
+        raise CheckFailed(f"kill -{name} {attempt['pid']} on {attempt['host']}: {done.stderr.strip()[-200:]}; "
+                          "the attempt's process ended before it could be signalled")
+
+
+def hold(pipeline: str, run_id: int, task: str, admitted: bool = False, minutes: int = 30) -> dict:
+    """Stop (SIGSTOP) ``task``'s process while its attempt runs; with ``admitted``, once its window is frozen.
+
+    The agent keeps renewing the attempt's lease, so the attempt stays RUNNING and holds its place.
+    """
+    deadline = time.monotonic() + minutes * 60
+    while time.monotonic() < deadline:
+        summary = tasks_of(pipeline, run_id).get(task, {})
+        live = [a for a in summary.get("attempts") or [] if a["status"] == "RUNNING" and a["pid"]]
+        if live:
+            signal(live[-1], "STOP")
+            if not admitted or tasks_of(pipeline, run_id)[task].get("watermark_to"):
+                return live[-1]
+            signal(live[-1], "CONT")
+        elif summary.get("status") in ("SUCCESS", "SKIPPED", *ENDED_BADLY):
+            raise CheckFailed(f"{pipeline} run {run_id}: {task} ended {summary['status']} before it could be held")
+        time.sleep(0.5)
+    raise CheckFailed(f"{pipeline} run {run_id}: {task} did not start within {minutes} minutes")
+
+
+def kill_agent(pod: str) -> None:
+    """``kill -9`` the agent process from its k3d node: a container's PID 1 ignores signals sent from inside it."""
+    spec = json.loads(subprocess.run(["kubectl", "get", "pod", pod, "-o", "json"],
+                                     check=True, capture_output=True, text=True).stdout)
+    node, container = spec["spec"]["nodeName"], spec["status"]["containerStatuses"][0]["containerID"].split("//")[1]
+    pid = subprocess.run(["docker", "exec", node, "crictl", "inspect", "--output", "go-template",
+                          "--template", "{{.info.pid}}", container], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["docker", "exec", node, "kill", "-9", pid], check=True, capture_output=True)
+
+
+def lost_then_success(pipeline: str, run_id: int, task: str) -> list[str]:
+    statuses = [a["status"] for a in attempts(pipeline, run_id, task)]
+    if "LOST" not in statuses or statuses[-1] != "SUCCESS":
+        raise CheckFailed(f"{pipeline} run {run_id} {task} attempts {statuses}; expected the killed one LOST "
+                          "and a retry SUCCESS")
+    return statuses
+
+
+def scale_mongodb(replicas: int) -> None:
+    subprocess.run(["kubectl", "scale", "deploy/mongodb", f"--replicas={replicas}"], check=True, capture_output=True)
+    if replicas:
+        subprocess.run(["kubectl", "rollout", "status", "deploy/mongodb", "--timeout=300s"], check=True, capture_output=True)
+        return
+    subprocess.run(["kubectl", "wait", "--for=delete", "pod", "-l", "app=mongodb", "--timeout=300s"],
+                   check=True, capture_output=True)
+
+
+MAIL = """
+import json, urllib.request
+print(json.dumps(json.load(urllib.request.urlopen("http://mailpit:8025/api/v1/messages?limit=50"))["messages"]))
+"""
+
+
+def await_alert(subject: str, since: datetime, minutes: int = 10) -> dict:
+    deadline = time.monotonic() + minutes * 60
+    while time.monotonic() < deadline:
+        for message in generator_python(MAIL):
+            if subject in message["Subject"] and datetime.fromisoformat(message["Created"]) >= since:
+                return message
+        time.sleep(10)
+    raise CheckFailed(f"no Mailpit message with {subject!r} since {since:%H:%M:%SZ} within {minutes} minutes")
+
+
+def at(iso: str) -> str:
+    return f"from_iso8601_timestamp('{iso}')"
+
+
+def dm_run(key: str, reason: str) -> tuple[int, dict]:
+    run_id = start_run("SI_DM", key, reason)
+    run = await_end("SI_DM", run_id)
+    if run["status"] != "SUCCESS":
+        raise CheckFailed(f"SI_DM run {run_id} ended {run['status']}")
+    return run_id, tasks_of("SI_DM", run_id)["ods_to_dm"]
+
+
+def dm_matches(where: str) -> tuple[int, int]:
+    """ODS interactions matching ``where``: how many, and how many have one active DM row with their values."""
+    same = " AND ".join(f"d.{c} IS NOT DISTINCT FROM o.{c}" for c in ODS_VALUES)
+    row = trino(
+        "SELECT count(*) AS keys, coalesce(sum(CASE WHEN n = 1 AND same = 1 THEN 1 ELSE 0 END), 0) AS once FROM ("
+        f"SELECT count(d.source_id) AS n, max(CASE WHEN {same} THEN 1 ELSE 0 END) AS same "
+        "FROM warehouse.ods.interactions o LEFT JOIN warehouse.dm.customer_support_fact d "
+        "ON d.source_id = o.source_id AND d.source_system_identifier = o.source_system_identifier "
+        f"AND d.active_flag = 'Y' WHERE {where} GROUP BY o.source_id, o.source_system_identifier)")[0]
+    return int(row["keys"]), int(row["once"])
+
+
+def dm_doubled() -> int:
+    return int(trino("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier "
+                     "FROM warehouse.dm.customer_support_fact WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"])
+
+
+def fail_alpha(before: int) -> tuple[int, dict]:
+    """Deliver an Alpha batch, stop MongoDB and run Alpha: the run fails and its alert reaches Mailpit."""
+    pipeline = CLIENTS["alpha"]
+    generate("alpha")
+    stopped = datetime.now(UTC)
+    scale_mongodb(0)
+    try:
+        run_id = start_run(pipeline, f"s8f-check4-{stopped:%Y%m%dT%H%M%SZ}", "S8.F check 4: MongoDB is stopped")
+        failed = await_end(pipeline, run_id)
+        alert = await_alert(f"{pipeline} failed", stopped) if failed["status"] == "FAILED" else {}
+    finally:
+        scale_mongodb(1)
+    if failed["status"] != "FAILED":
+        raise CheckFailed(f"{pipeline} run {run_id} ended {failed['status']} with MongoDB stopped; expected FAILED")
+    if f"Run {run_id} failed" not in alert.get("Snippet", ""):
+        raise CheckFailed(f"the alert {alert.get('Subject')!r} reads {alert.get('Snippet')!r}; expected run {run_id}")
+    offset = int(cli("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")["offset_value"])
+    if offset != before:
+        raise CheckFailed(f"alpha_source_to_lnd moved its offset to {offset} in a failed run; expected {before}")
+    return run_id, alert
+
+
+def check_recovery(since: datetime) -> dict:
+    """Check 4: Alpha fails while MongoDB is stopped and alerts; recovering it, with its agent killed
+    mid-merge, loads every row once, and SI_DM's next window takes the repaired run's rows."""
+    del since
+    pipeline = CLIENTS["alpha"]
+    quiet(clients=10, dm=20)
+    before = int(cli("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")["offset_value"])
+    run_id, alert = fail_alpha(before)
+    # A window closes past the failed run before it is repaired: run IDs are provenance, not the cursor.
+    _, passed = dm_run(f"s8f-check4-before-{run_id}", "S8.F check 4: a window before the repair")
+    cli("run", "--pipeline-code", pipeline, "--run-id", str(run_id), "--recover", "--request-key",
+        f"s8f-check4-{run_id}", "--reason", "S8.F check 4: recover once MongoDB is back")
+    kill_agent(hold(pipeline, run_id, "alpha_lnd_to_prs")["host"])
+    run = await_end(pipeline, run_id)
+    if run["status"] != "SUCCESS":
+        raise CheckFailed(f"{pipeline} run {run_id} ended {run['status']} after recovery")
+    statuses = lost_then_success(pipeline, run_id, "alpha_lnd_to_prs")
+    counts = reconcile("alpha", run_id)
+    after = int(cli("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")["offset_value"])
+    # Every new or updated document takes the next serial number, so the batch is the serial range.
+    if counts["landed"] != after - before:
+        raise CheckFailed(f"run {run_id} landed {counts['landed']} row(s) for serials {before + 1}..{after}; "
+                          f"expected {after - before}, none lost or doubled")
+    _, window = dm_run(f"s8f-check4-after-{run_id}", "S8.F check 4: the window after the repair")
+    low, high = window["watermark_from"], window["watermark_to"]
+    keys, once = dm_matches(f"o.source_pipeline_run_id = {run_id}")
+    outside = int(trino(f"SELECT count(*) AS n FROM warehouse.ods.interactions WHERE source_pipeline_run_id = {run_id} "
+                        f"AND NOT (update_date >= {at(low)} AND update_date < {at(high)})")[0]["n"])
+    if low != passed["watermark_to"] or not keys or once != keys or outside:
+        raise CheckFailed(f"repaired run {run_id}: {keys} ODS key(s), {once} once in the DM, {outside} stamped "
+                          f"outside the window [{low}, {high}) that follows [{passed['watermark_from']}, "
+                          f"{passed['watermark_to']}); expected every key once, inside the next window")
+    return {"run": run_id, "alert": alert["Subject"], "lnd_to_prs_attempts": len(statuses), **counts,
+            "repaired_keys_in_next_window": keys}
+
+
+def hold_alpha_merge() -> tuple[int, dict, int]:
+    """Start Alpha and hold its first warehouse merge open; run Beta to the end meanwhile."""
+    stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    generate("alpha")
+    alpha = start_run(CLIENTS["alpha"], f"s8f-check8-{stamp}", "S8.F check 8: Alpha's merge is held open")
+    held = hold(CLIENTS["alpha"], alpha, "alpha_lnd_to_prs")
+    try:
+        generate("beta")
+        beta = start_run(CLIENTS["beta"], f"s8f-check8-{stamp}", "S8.F check 8: Beta finishes while Alpha is held")
+        # Hold briefly: Trino abandons a query whose client stops polling for long.
+        if await_end(CLIENTS["beta"], beta, minutes=5)["status"] != "SUCCESS":
+            raise CheckFailed(f"{CLIENTS['beta']} run {beta} did not end SUCCESS")
+    except BaseException:
+        signal(held, "CONT")
+        raise
+    return alpha, held, beta
+
+
+def check_window(since: datetime) -> dict:
+    """Check 8: SI_DM's window stops at a running source attempt; a retried DM keeps its window;
+    an empty window advances; agent slots and Beta's memory stay within budget."""
+    del since
+    quiet(clients=5, dm=30)
+    alpha, held, beta = hold_alpha_merge()
+    try:
+        dm1, first = dm_run(f"s8f-check8-first-{alpha}", "S8.F check 8: admitted while Alpha is held")
+        excluded, taken = dm_matches(f"o.update_date >= {at(first['watermark_to'])} AND o.source_pipeline_run_id = {beta}")
+    finally:
+        signal(held, "CONT")
+    problems = []
+    if datetime.fromisoformat(first["watermark_to"]) != datetime.fromisoformat(held["started_at"]):
+        problems.append(f"SI_DM run {dm1} froze high {first['watermark_to']}; expected the held Alpha attempt's "
+                        f"start {held['started_at']}")
+    if not excluded or taken:
+        problems.append(f"Beta run {beta}: {excluded} ODS key(s) written after the held start, {taken} already in "
+                        "the DM; expected some, none taken by the first window")
+    if await_end(CLIENTS["alpha"], alpha)["status"] != "SUCCESS":
+        problems.append(f"{CLIENTS['alpha']} run {alpha} did not end SUCCESS once released")
+    # The retried DM: kill its agent once the window is frozen; the retry keeps that window.
+    dm2 = start_run("SI_DM", f"s8f-check8-second-{alpha}", "S8.F check 8: the next window, retried")
+    killed = hold("SI_DM", dm2, "ods_to_dm", admitted=True)
+    kill_agent(killed["host"])
+    if await_end("SI_DM", dm2)["status"] != "SUCCESS":
+        raise CheckFailed("; ".join([*problems, f"SI_DM run {dm2} did not end SUCCESS after its agent was killed"]))
+    second = tasks_of("SI_DM", dm2)["ods_to_dm"]
+    statuses = lost_then_success("SI_DM", dm2, "ods_to_dm")
+    frozen = [datetime.fromisoformat(v) for v in (second["watermark_from"], second["watermark_to"])]
+    if frozen != [datetime.fromisoformat(first["watermark_to"]), datetime.fromisoformat(killed["started_at"])]:
+        problems.append(f"SI_DM run {dm2} read [{second['watermark_from']}, {second['watermark_to']}); expected "
+                        f"[{first['watermark_to']}, {killed['started_at']}), the killed attempt's frozen window")
+    gamma_waiting = [r for r in cli("history", "--pipeline-code", CLIENTS["gamma"], "--all", "--limit", "5")["entries"]
+                     if not r["end_date"] and datetime.fromisoformat(r["start_date"]) < frozen[1]]
+    if not gamma_waiting:
+        problems.append("no Gamma run was waiting while SI_DM ran; expected one, not holding the window")
+    keys, once = dm_matches(f"o.update_date >= {at(second['watermark_from'])} AND o.update_date < {at(second['watermark_to'])}")
+    alpha_keys = dm_matches(f"o.source_pipeline_run_id = {alpha}")
+    if not keys or once != keys or not alpha_keys[0] or alpha_keys[1] != alpha_keys[0]:
+        problems.append(f"window of SI_DM run {dm2}: {once} of {keys} ODS key(s), {alpha_keys[1]} of Alpha's "
+                        f"{alpha_keys[0]}, have one active DM row with their values; expected all")
+    if doubled := dm_doubled():
+        problems.append(f"dm.customer_support_fact: {doubled} key(s) have two active versions")
+    dm3, empty = dm_run(f"s8f-check8-empty-{alpha}", "S8.F check 8: an empty window")
+    cursor = cli("offset", "--pipeline-code", "SI_DM", "--task-code", "ods_to_dm")["offset_value"]
+    if empty["source_count"] or empty["watermark_from"] != second["watermark_to"] \
+            or datetime.fromisoformat(cursor) != datetime.fromisoformat(empty["watermark_to"]):
+        problems.append(f"SI_DM run {dm3} read {empty['source_count']} row(s) in [{empty['watermark_from']}, "
+                        f"{empty['watermark_to']}) and left the cursor at {cursor}; expected an empty window that advances")
+    budget, more = capacity(beta)
+    if problems + more:
+        raise CheckFailed("; ".join(problems + more))
+    return {"held_alpha_run": alpha, "beta_keys_left_for_next_window": excluded, "next_window_keys": keys,
+            "alpha_keys": alpha_keys[0], "dm_attempts": len(statuses), "waiting_gamma_runs": len(gamma_waiting),
+            **budget}
+
+
+def capacity(beta: int) -> tuple[dict, list[str]]:
+    """Slots by pool, the memory peak of the agent that ran Beta's fan-out, and the stack's memory."""
+    agents = cli("agents")["agents"]
+    slots = {pool: sum(a["resources"]["ceilings"][kind] or 0 for a in agents if a["pool"] == pool and a["status"] == "ACTIVE")
+             for pool, kind in (("ingestion", "python_slots"), ("warehouse", "warehouse_slots"))}
+    host = attempts(CLIENTS["beta"], beta, "beta_source_to_lnd")[-1]["host"]
+    peak = int(subprocess.run(["kubectl", "exec", host, "--", "cat", "/sys/fs/cgroup/memory.peak"],
+                              check=True, capture_output=True, text=True).stdout)
+    top = subprocess.run(["kubectl", "top", "pod", "--no-headers"], check=True, capture_output=True, text=True).stdout
+    used = sum(int(line.split()[2].removesuffix("Mi")) for line in top.splitlines())
+    problems = []
+    if slots != {"ingestion": 3, "warehouse": 9}:
+        problems.append(f"agent slots {slots}; expected 3 ingestion and 9 warehouse")
+    if peak >= 256 * 2**20:
+        problems.append(f"{host} peaked at {peak} bytes running Beta (max_parallel=2, max_items=4); expected under 256 MiB")
+    if used > 13 * 1024:
+        problems.append(f"the stack uses {used} MiB; expected about 13 GB or less")
+    return {**{f"{pool}_slots": n for pool, n in slots.items()}, "beta_agent_peak_bytes": peak, "stack_mib": used}, problems
+
+
 CHECKS: dict[str, Callable[[datetime], dict]] = {
     "s8f-runs": check_runs,
     "s8f-incremental": check_incremental,
@@ -521,6 +800,8 @@ CHECKS: dict[str, Callable[[datetime], dict]] = {
     "s8f-catalog": check_catalog,
     "s8f-partitions": check_partitions,
     "s8f-events": check_events,
+    "s8f-recovery": check_recovery,
+    "s8f-window": check_window,
 }
 
 

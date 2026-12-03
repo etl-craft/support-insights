@@ -477,7 +477,9 @@ data:
     "owner": false}, {"user": ".*", "owner": true}], "tables": [{"user": "gamma_signal",
     "catalog": "warehouse", "schema": "lnd", "table": "gamma_object_events", "privileges":
     ["INSERT"]}, {"user": "gamma_signal", "privileges": []}, {"user": ".*", "privileges":
-    ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]}]}'
+    ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]}], "procedures":
+    [{"user": "etl_craft", "catalog": "system", "schema": "runtime", "procedure": "kill_query",
+    "privileges": ["EXECUTE"]}]}'
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -10,7 +10,6 @@ def initialize():
     with sqlite3.connect(os.environ["SQLITE_DB_FILE"]) as conn:
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS sources(source_id INTEGER PRIMARY KEY, source_name TEXT, is_active INTEGER);
-        CREATE TABLE IF NOT EXISTS daily_budget(day TEXT, client TEXT, rows INTEGER, PRIMARY KEY(day,client));
         CREATE TABLE IF NOT EXISTS checkpoints(script_name TEXT PRIMARY KEY, script_status TEXT,
             processing_count INTEGER, new_records INTEGER, update_records INTEGER, null_records INTEGER,
             max_serial_number INTEGER, max_record_id INTEGER, change_timestamp TEXT);
