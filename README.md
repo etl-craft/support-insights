@@ -55,6 +55,7 @@ advances on each delivery. The fixture fixes the business values and contact tim
 | `correction` | 90025 | Negative duration excludes the first version. The valid second version reaches ODS. The normal rules check ends the deleted stage row’s flag and reports at least one gone key |
 | `load_reject` | 90027, 90028 | Non-numeric handle time on 90027 goes to the reject table. The valid companion loads at the 50% limit |
 | `load_reject_over_limit` | 90029 | Separate single-row batch. The append fails and retains the reject. The `:2` delivery supplies the corrected duration |
+| `reject_table_spike` | 90030 ×5 | Separate batch of five copies with a negative duration. Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
 
 The twelve field suffixes, in key order, are `agent_id`, `interaction_date`, `support_area_id`,
 `interaction_status`, `interaction_type`, `customer_type_id`, `handle_time`, `work_time`,
@@ -77,6 +78,26 @@ run counts. Stage replacement gives a correction a new row ID. On the follow-up 
 negative-duration rule ends the flag for the deleted ID. Its `BUSINESS_RULE_<id>` task value
 and log line report the number of gone keys.
 
+**What each rule type does downstream.** Only `REJECT` row flags keep a key out of ODS. `INCOMPLETE`
+and `REPORT` row flags are recorded and the key still loads. A key with several flags counts once:
+the reconciliation check counts distinct REJECT keys. Beta also has two `TABLE` rules, which store
+one result per rules run and never flag rows:
+
+| Rule | Type | Checks | Outcome |
+| --- | --- | --- | --- |
+| `beta negative_spike` | REJECT, scoped to the batch | A batch of five or more Beta rows with over half negative durations | `PASSED=N` fails `beta_rules`; the ODS tasks do not start |
+| `beta transferred_share` | REPORT, whole `ods.interactions` | Transferred Beta interactions above a quarter | `PASSED=N` is stored; the run continues |
+
+Random traffic and every mixed delivery pass `negative_spike`; only `reject_table_spike` trips it.
+Deliver it on its own, then see the result in the rules task's log (**Level → INFO**) and in
+`AUD_BUSINESS_RULES_RESULTS` for that task run (`PASSED`, `OBSERVED`, `DETAIL`). The run fails
+at `beta_rules`, and the next batch replaces the Beta stage slice and loads normally:
+
+```sh
+client=beta
+generate --scenario reject_table_spike
+```
+
 In the UI open **Runs**, select that client run, then **Log** for ordered run events. Open the
 rules task attempt and its log, and choose **Level → INFO** to see per-rule counts. Select
 **ERROR** for failed task details. Valid REJECT flags are data outcomes of a successful check.
@@ -84,8 +105,8 @@ rules task attempt and its log, and choose **Level → INFO** to see per-rule co
 The three client appends set `REJECT_LIMIT=50%`. Random traffic generates numeric durations
 or missing fields. On the mixed delivery, inspect `pre_ods.customer_support_stage__rejects`
 by task run ID for key 90027, column `handle_time`, and reason `does not cast to bigint`.
-Key 90027 never enters the stage, rules or ODS. `load_reject_over_limit` runs separately
-from `all`. Its one bad row exceeds the zero rows allowed in a single-row batch.
+Key 90027 never enters the stage, rules or ODS. `load_reject_over_limit` and
+`reject_table_spike` run separately from `all`. Its one bad row exceeds the zero rows allowed in a single-row batch.
 The delete already cleared the client's PRE_ODS slice. ODS keeps its previous rows.
 Once the corrected delivery is in CDC, rerun the failed append together with its downstream
 tasks. For Beta, use the failed run's ID:
@@ -110,7 +131,7 @@ need separate runs with their provider credentials.
 | Invalid identities | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_identity | Rule predicate tests | Negative native ID excluded | Offline predicates; live open |
 | Negative durations | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_negative_duration | Rule predicate tests | Negative handle or work time excluded | Offline predicates; live open |
 | Invalid ratings | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_rating | Rule predicate tests | Gamma unknown label gets REJECT and INCOMPLETE | Offline predicates; live open |
-| Overlapping flags | [S8.F][S8.F-item] / [S8.H][S8.H-item] | multi_flag | Rule and count tests | Three flags exclude one key | Offline predicates; reconciliation open |
+| Overlapping flags | [S8.F][S8.F-item] / [S8.H][S8.H-item] | multi_flag | Rule and count tests; [reconcile][accept] | Three flags exclude one key; reconciliation counts distinct REJECT keys | Offline predicates; live open |
 | Reportable transfers | [S6.D][S6.D-item] / [S8.H][S8.H-item] | report_transferred | Rule predicate tests | REPORT preserves ODS eligibility | Offline predicates; live open |
 | Rating and duration bounds | [S8.H][S8.H-item] | boundary cases | Rule predicate tests | Limits pass | Offline predicates; live open |
 | Load rejects, Alpha | [S5.K][S5.K-item] | load_reject | [Managed append test][load-test] | Non-numeric duration goes to __rejects; no flag or ODS row | Offline DuckDB |
@@ -199,7 +220,7 @@ need separate runs with their provider credentials.
 | Published catalog | [S7.K][S7.K-item] | open | open | Hosted catalog pages use the configured organizational URL | open |
 | Project access | [S7.Y][S7.Y-item] | open | open | Unauthorized catalog or pipeline access is refused | open |
 | Refresh and validation | [S7.AA][S7.AA-item] | open | open | A failed refresh records its finding against the selected project | open |
-| Table business rules | [S7.AC][S7.AC-item] | open | open | REPORT preserves observations and REJECT stops downstream work | open |
+| Table business rules | [S7.AC][S7.AC-item] | reject_table_spike; `beta transferred_share` | [Table rule test](tests/test_rejectable_generation.py) | REPORT preserves observations and REJECT stops downstream work | Offline DuckDB; live open |
 | Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
 | Identity-preserving renames | [S7.AH][S7.AH-item] | open | open | Renamed objects retain their recorded history | open |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |

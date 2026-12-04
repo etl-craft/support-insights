@@ -236,3 +236,28 @@ WHERE
     load_source = 'STEWARD' AND (
         interaction_status = 'TRANSFERRED'
     )",Y
+SI_CLIENT_BETA,beta_rules,beta negative_spike,2,REJECT,TABLE,,warehouse,pre_ods,customer_support_stage,"SELECT
+    CASE
+        WHEN COUNT(*) >= 5
+        AND 2 * SUM(CASE WHEN t.handle_time < 0 OR t.work_time < 0 THEN 1 ELSE 0 END) > COUNT(*)
+        THEN 'N'
+        ELSE 'Y'
+    END AS PASSED,
+    CAST(SUM(CASE WHEN t.handle_time < 0 OR t.work_time < 0 THEN 1 ELSE 0 END) AS VARCHAR)
+    || ' of ' || CAST(COUNT(*) AS VARCHAR) AS OBSERVED,
+    'Rows with a negative duration; a batch of five or more rows fails when over half have one' AS DETAIL
+FROM $$rows_in_scope AS t
+WHERE
+    t.load_source = 'BETA'",Y
+SI_CLIENT_BETA,beta_rules,beta transferred_share,2,REPORT,TABLE,,warehouse,pre_ods,customer_support_stage,"SELECT
+    CASE
+        WHEN 4 * SUM(CASE WHEN i.interaction_status = 'TRANSFERRED' THEN 1 ELSE 0 END) <= COUNT(*)
+        THEN 'Y'
+        ELSE 'N'
+    END AS PASSED,
+    CAST(SUM(CASE WHEN i.interaction_status = 'TRANSFERRED' THEN 1 ELSE 0 END) AS VARCHAR)
+    || ' of ' || CAST(COUNT(*) AS VARCHAR) AS OBSERVED,
+    'Transferred Beta interactions in ODS; reported when over a quarter' AS DETAIL
+FROM ods.interactions AS i
+WHERE
+    i.source_system_identifier LIKE 'CLIENT_BETA-%'",Y
