@@ -49,7 +49,12 @@ def trino(sql: str) -> list[dict]:
 
 def runs_since(pipeline: str, since: datetime) -> list[dict]:
     entries = cli("history", "--pipeline-code", pipeline, "--all", "--limit", "100")["entries"]
-    return [run for run in entries if datetime.fromisoformat(run["start_date"]) >= since]
+    # A run that started earlier but ended in the window counts: Gamma always has a run waiting.
+    return [
+        run for run in entries
+        if datetime.fromisoformat(run["start_date"]) >= since
+        or (run.get("end_date") and datetime.fromisoformat(run["end_date"]) >= since)
+    ]
 
 
 def await_run(pipeline: str, since: datetime, minutes: int = 60) -> dict:
