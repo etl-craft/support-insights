@@ -55,7 +55,7 @@ advances on each delivery. The fixture fixes the business values and contact tim
 | `correction` | 90025 | Negative duration excludes the first version. The valid second version reaches ODS. The normal rules check ends the deleted stage row’s flag and reports at least one gone key |
 | `load_reject` | 90027, 90028 | Non-numeric handle time on 90027 goes to the reject table. The valid companion loads at the 50% limit |
 | `load_reject_over_limit` | 90029 | Separate single-row batch. The append fails and retains the reject. The `:2` delivery supplies the corrected duration |
-| `reject_table_spike` | 90030 ×5 | Separate batch of five copies with a negative duration. Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
+| `reject_table_spike` | 90030–90034 | Separate batch of five keys, each with a negative duration (copies of one key would stage as one row). Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
 
 The twelve field suffixes, in key order, are `agent_id`, `interaction_date`, `support_area_id`,
 `interaction_status`, `interaction_type`, `customer_type_id`, `handle_time`, `work_time`,

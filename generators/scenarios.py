@@ -110,7 +110,7 @@ def catalog(client):
             "load_reject": [[row(90027, handle_time="abc"), row(90028)]],
             "load_reject_over_limit": [[row(90029, handle_time="abc")], [row(90029)]],
             "correction": [[row(90025, handle_time=negative)], [row(90025)]],
-            "reject_table_spike": [[row(90030, handle_time=negative)] * 5],
+            "reject_table_spike": [[row(key, handle_time=negative) for key in range(90030, 90035)]],
         }
     )
     return cases

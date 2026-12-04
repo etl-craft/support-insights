@@ -21,16 +21,26 @@ from db_operations import KEY_SPACE
 TRUTH = json.loads((ROOT / "tests/fixtures/scenarios.json").read_text())
 
 
+def spread(more):
+    """A case's optional third field: an int repeats one key; {"keys": n} uses n consecutive keys."""
+    if not more:
+        return 1, 1
+    return (1, more[0]["keys"]) if isinstance(more[0], dict) else (more[0], 1)
+
+
 def expected(client, case, step):
     spec = TRUTH["clients"][client]
-    key, _, *copies = TRUTH["cases"][case][step]
+    key, _, *more = TRUTH["cases"][case][step]
+    copies, keys = spread(more)
     changes = spec["changes"][case]
     if isinstance(changes, list):
         changes = changes[step]
-    row = spec["base"] | changes | {spec["key"]: key if client == "alpha" else str(key)}
-    if omitted := spec.get("omitted", {}).get(case):
-        del row[omitted]
-    rows = [row] * (copies[0] if copies else 1)
+    rows = []
+    for each in range(key, key + keys):
+        row = spec["base"] | changes | {spec["key"]: each if client == "alpha" else str(each)}
+        if omitted := spec.get("omitted", {}).get(case):
+            del row[omitted]
+        rows += [row] * copies
     for companion, _ in TRUTH["companions"].get(case, []):
         rows.append(
             spec["base"]
@@ -327,12 +337,14 @@ def test_table_rules_judge_the_batch_and_the_table():
     negative = {"negative", "multi"}
 
     def batch(cases):
-        rows = []
+        # Staging keeps one row per key, so the rule sees distinct keys, not delivered copies.
+        rows = {}
         for case in cases:
-            for native_id, outcome, *copies in TRUTH["cases"][case][:1]:
+            for native_id, outcome, *more in TRUTH["cases"][case][:1]:
                 bad = -1 if outcome in negative else 60
-                rows += [("BETA", bad, 60)] * (copies[0] if copies else 1)
-        return rows
+                for key in range(native_id, native_id + spread(more)[1]):
+                    rows[key] = ("BETA", bad, 60)
+        return list(rows.values())
 
     with duckdb.connect() as db:
         db.execute("CREATE TABLE stage (load_source VARCHAR, handle_time BIGINT, work_time BIGINT)")
