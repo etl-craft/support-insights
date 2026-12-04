@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "generators"))
 import scenarios
-from db_operations import KEY_SPACE
+from db_operations import FIRST_GENERATED_ID
 
 TRUTH = json.loads((ROOT / "tests/fixtures/scenarios.json").read_text())
 
@@ -180,7 +180,7 @@ def test_flags_counts_and_ods():
     for client, spec in TRUTH["clients"].items():
         for case, batches in TRUTH["cases"].items():
             for key, name, *_ in batches:
-                assert abs(key) > KEY_SPACE
+                assert 10_000 < abs(key) < FIRST_GENERATED_ID
                 outcome = TRUTH["outcomes"][
                     spec.get("outcome_overrides", {}).get(case, name)
                 ]

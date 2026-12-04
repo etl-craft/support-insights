@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Client generators issue interaction IDs from a growing sequence starting at 100,001 instead of
+  wrapping inside a fixed 10,000-key space. Every batch now brings new interactions, and one input
+  in four revises one of the 5,000 most recently issued records. SI_DM loads show inserts as well
+  as updates again. Records 1–10,000 remain as history; scenario keys 90,000–90,099 stay outside
+  the sequence.
+
 - Demonstrate stewardship on deterministic Alpha, Beta and Gamma records. Agents use XLSX,
   customer types use pipe-delimited TXT, and business interactions and support areas use CSV.
   The project image includes Excel support and pins etl-craft #537 for staged XLSX uploads.

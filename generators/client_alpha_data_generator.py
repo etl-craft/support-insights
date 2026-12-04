@@ -33,7 +33,9 @@ import scenarios
 from db_operations import (
     connect_to_database,
     check_batch,
-    KEY_SPACE,
+    FIRST_GENERATED_ID,
+    next_id,
+    revised_id,
     fetch_lookup_list,
     checkpoint_management,
     get_last_execution_info,
@@ -255,7 +257,7 @@ def generate_and_update_records(
                 if scenario_rows:
                     new_doc = scenario_rows[records_processed].copy()
                 else:
-                    interaction_id = interaction_id % KEY_SPACE + 1
+                    interaction_id = next_id(interaction_id)
                     highest_interaction_id = interaction_id  # keep updated within the chunk
 
                     new_doc = generate_random_record(
@@ -295,10 +297,9 @@ def generate_and_update_records(
                 new_records += 1
 
                 # Pseudo-update some earlier records (up to the latest seen in this chunk)
-                if not scenario_rows and (records_processed + 1) % 4 == 0 and highest_interaction_id > 1:
+                if not scenario_rows and (records_processed + 1) % 4 == 0 and highest_interaction_id >= FIRST_GENERATED_ID:
                     serial_number += 1
-                    update_interaction_id = random.randint(
-                        1, highest_interaction_id)
+                    update_interaction_id = revised_id(highest_interaction_id)
                     upd_doc = generate_random_record(
                         update_interaction_id,
                         support_categories,

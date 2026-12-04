@@ -29,7 +29,9 @@ import scenarios
 from db_operations import (
     connect_to_database,
     check_batch,
-    KEY_SPACE,
+    FIRST_GENERATED_ID,
+    next_id,
+    revised_id,
     fetch_lookup_list,
     checkpoint_management,
     get_last_execution_info,
@@ -267,7 +269,7 @@ def generate_and_update_records(
                     new_records += 1
                     records_processed += 1
                     continue
-                record_id = record_id % KEY_SPACE + 1
+                record_id = next_id(record_id)
                 highest_record_id = record_id
 
                 record = generate_random_record(record_id, support_categories,
@@ -306,9 +308,9 @@ def generate_and_update_records(
                 records_processed += 1
 
                 # Pseudo-update: send another record for a random earlier id
-                if (records_processed + 1) % 4 == 0 and highest_record_id > 1:
+                if (records_processed + 1) % 4 == 0 and highest_record_id >= FIRST_GENERATED_ID:
                     serial_number += 1
-                    update_record_id = random.randint(1, highest_record_id)
+                    update_record_id = revised_id(highest_record_id)
                     upd = generate_random_record(
                         update_record_id,
                         support_categories,
