@@ -1,5 +1,8 @@
 {
+  "correction_followup": {"rule": "negative_duration", "active_flag": "N", "gone_min": 1},
+  "companions": {"load_reject": [[90028, "accepted"]]},
   "outcomes": {
+    "set_aside": {"flags": {}, "load_reject": true, "reject_column": "handle_time", "reject_reason": "does not cast to bigint", "ods": false, "excluded_keys": 0, "ods_keys": 0},
     "accepted": {"flags": {}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1},
     "incomplete": {"flags": {"missing_fields": "INCOMPLETE"}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1},
     "identity": {"flags": {"invalid_identity": "REJECT"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
@@ -35,6 +38,8 @@
     "replay": [[90022, "accepted"], [90022, "accepted"]],
     "late_update": [[90023, "accepted"], [90023, "accepted"]],
     "deletion": [[90024, "accepted"], [90026, "accepted"]],
+    "load_reject": [[90027, "set_aside"]],
+    "load_reject_over_limit": [[90029, "set_aside"], [90029, "accepted"]],
     "correction": [[90025, "negative"], [90025, "accepted"]]
   },
   "clients": {
@@ -43,6 +48,7 @@
       "omitted": {"incomplete_agent_id":"AGENT_PSEUDO_NAME"},
       "base": {"AGENT_PSEUDO_NAME":"JDOE", "SUPPORT_CATEGORY":"ORDER ISSUES", "CONTACT_DATE":"02/01/2026 12:00:00", "INTERACTION_STATUS":"COMPLETED", "INTERACTION_TYPE":"CALL", "TYPE_OF_CUSTOMER":"FIRST-TIME SHOPPER", "INTERACTION_DURATION":60, "TOTAL_TIME":75, "RESOLVED_IN_FIRST_CONTACT":"YES", "STATUS_OF_CUSTOMER_INCIDENT":"RESOLVED", "SOLUTION_TYPE":"SELF-HELP OPTION", "RATING":6},
       "changes": {
+        "load_reject":{"INTERACTION_DURATION":"abc"}, "load_reject_over_limit":[{"INTERACTION_DURATION":"abc"},{}],
         "valid":{}, "incomplete_agent_id":{}, "incomplete_interaction_date":{"CONTACT_DATE":null},
         "incomplete_support_area_id":{"SUPPORT_CATEGORY":null}, "incomplete_interaction_status":{"INTERACTION_STATUS":null}, "incomplete_interaction_type":{"INTERACTION_TYPE":null},
         "incomplete_customer_type_id":{"TYPE_OF_CUSTOMER":null}, "incomplete_handle_time":{"INTERACTION_DURATION":null}, "incomplete_work_time":{"TOTAL_TIME":null},
@@ -57,6 +63,7 @@
       "omitted":{"incomplete_agent_id":"AGENT_CODE"},
       "base":{"AGENT_CODE":"IGONZALEZ","CONTACT_REGARDING":"RIDE ISSUES","DATE_OF_INTERACTION":"20260102120000","STATUS_OF_INTERACTION":"INTERACTION COMPLETED","TYPE_OF_INTERACTION":"CALL","CUSTOMER_TYPE":"FIRST-TIME RIDER","CONTACT_DURATION":"0:01:00","AFTER_CONTACT_WORK_TIME":"0:00:15","FIRST_CONTACT_SOLVE":"TRUE","INCIDENT_STATUS":"RESOLVED","TYPE_OF_RESOLUTION":"SELF-HELP OPTION","SUPPORT_RATING":"3","TIME_STAMP":"2026/01/02 12:00:00"},
       "changes":{
+        "load_reject":{"CONTACT_DURATION":"abc"}, "load_reject_over_limit":[{"CONTACT_DURATION":"abc"},{}],
         "valid":{}, "incomplete_agent_id":{}, "incomplete_interaction_date":{"DATE_OF_INTERACTION":null},
         "incomplete_support_area_id":{"CONTACT_REGARDING":null}, "incomplete_interaction_status":{"STATUS_OF_INTERACTION":null}, "incomplete_interaction_type":{"TYPE_OF_INTERACTION":null},
         "incomplete_customer_type_id":{"CUSTOMER_TYPE":null}, "incomplete_handle_time":{"CONTACT_DURATION":null}, "incomplete_work_time":{"AFTER_CONTACT_WORK_TIME":null},
@@ -70,6 +77,7 @@
       "key":"TICKET_IDENTIFIER",
       "base":{"AGENT_NAME":"STHOMPSON","SUPPORT_CATEGORY":"ACCOUNT MANAGEMENT","DATE_OF_CALL":"01022026120000","CALL_STATUS":"COMPLETED","CALL_TYPE":"CALL","TYPE_OF_CUSTOMER":"NEW CUSTOMER","DURATION":"60","WORK_TIME":"15","RESOLVED_IN_FIRST_CONTACT":"1","TICKET_STATUS":"RESOLVED","RESOLUTION_CATEGORY":"SELF-HELP OPTION","RATING":"NEUTRAL"},
       "changes":{
+        "load_reject":{"DURATION":"abc"}, "load_reject_over_limit":[{"DURATION":"abc"},{}],
         "valid":{}, "incomplete_agent_id":{"AGENT_NAME":null}, "incomplete_interaction_date":{"DATE_OF_CALL":null},
         "incomplete_support_area_id":{"SUPPORT_CATEGORY":null}, "incomplete_interaction_status":{"CALL_STATUS":null}, "incomplete_interaction_type":{"CALL_TYPE":null},
         "incomplete_customer_type_id":{"TYPE_OF_CUSTOMER":null}, "incomplete_handle_time":{"DURATION":null}, "incomplete_work_time":{"WORK_TIME":null},

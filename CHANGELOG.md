@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
-- Pin the demo to etl-craft #530. Replace the generators' negative-duration switch with repeatable
+- Pin the demo to etl-craft #531. Normal rule checks retire flags for deleted stage rows.
+  Client appends set incompatible durations aside in the PRE_ODS reject table. Beta accepts
+  H:MM:SS and whole seconds. Check 2 reports load rejects separately from rule flags.
+  Replace the generators' negative-duration switch with repeatable
   named scenarios and a mixed batch. Gamma decodes empty CSV cells as NULL. Client rules flag
   negative native identities and supplied invalid ratings or durations, including unknown Gamma
-  rating labels. See the README for the expected outcomes and the open load-reject demonstrations.
+  rating labels. See the README for the expected outcomes and load-reject recovery.
 
 - `e2e.yml` (manual) recreates the demo from a candidate wheel given by link and SHA-256, delivers
   fixed batches, waits for the client runs and SI_DM, runs the acceptance checks, uploads logs and

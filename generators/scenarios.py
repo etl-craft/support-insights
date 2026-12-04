@@ -105,6 +105,8 @@ def catalog(client):
             "replay": [[row(90022)], [row(90022)]],
             "late_update": [[row(90023)], [row(90023, interaction_date=older)]],
             "deletion": [[row(90024)], [row(90026)]],
+            "load_reject": [[row(90027, handle_time="abc"), row(90028)]],
+            "load_reject_over_limit": [[row(90029, handle_time="abc")], [row(90029)]],
             "correction": [[row(90025, handle_time=negative)], [row(90025)]],
         }
     )
@@ -116,16 +118,29 @@ def select(parser, client):
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=[*cases, "all", *(name + ":2" for name in (*FOLLOWUPS, "all"))],
+        choices=[
+            *cases,
+            "all",
+            *(name + ":2" for name in (*FOLLOWUPS, "load_reject_over_limit", "all")),
+        ],
         help="Named source batch; :2 emits its later delivery",
     )
     args = parser.parse_args()
     if args.input is not None and args.scenario:
         parser.error("use either a record count or --scenario")
+    if (
+        any(s.split(":")[0] == "load_reject_over_limit" for s in args.scenario or [])
+        and len(args.scenario) > 1
+    ):
+        parser.error("deliver load_reject_over_limit in its own batch")
     records = []
     for selection in args.scenario or ():
         name, _, second = selection.partition(":")
-        names = cases if name == "all" else [name]
+        names = (
+            [c for c in cases if c != "load_reject_over_limit"]
+            if name == "all"
+            else [name]
+        )
         for case in names:
             batches = cases[case]
             if not second or len(batches) == 2:

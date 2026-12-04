@@ -7,8 +7,8 @@ SELECT
     c.call_status AS interaction_status,
     c.call_type AS interaction_type,
     t.customer_type_id AS customer_type_id,
-    TRY_CAST(c.duration AS BIGINT) AS handle_time,
-    TRY_CAST(c.work_time AS BIGINT) AS work_time,
+    c.duration AS handle_time,
+    c.work_time AS work_time,
     CASE c.resolved_in_first_contact
         WHEN '1' THEN TRUE
         WHEN '0' THEN FALSE

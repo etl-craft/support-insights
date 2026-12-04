@@ -7,8 +7,12 @@ SELECT
     c.interaction_status AS interaction_status,
     c.interaction_type AS interaction_type,
     t.customer_type_id AS customer_type_id,
-    TRY_CAST(c.interaction_duration AS BIGINT) AS handle_time,
-    TRY_CAST(c.total_time AS BIGINT) - TRY_CAST(c.interaction_duration AS BIGINT) AS work_time,
+    c.interaction_duration AS handle_time,
+    CASE
+        WHEN TRY_CAST(c.total_time AS BIGINT) IS NULL THEN c.total_time
+        ELSE CAST(CAST(c.total_time AS DECIMAL(38, 0))
+            - TRY_CAST(c.interaction_duration AS BIGINT) AS VARCHAR)
+    END AS work_time,
     CASE c.resolved_in_first_contact
         WHEN 'YES' THEN TRUE
         WHEN 'NO' THEN FALSE
