@@ -11,9 +11,317 @@ The configuration workflows are described under [Configuration through CI](#conf
 acceptance checks and the mixed-quality matrix remain S8.F/H.
 
 Only business-rule **REJECT** flags exclude rows from ODS. INCOMPLETE and REPORT rows remain
-eligible. Each generator accepts `--rejectable` to produce bounded, parseable negative-duration
-batches that reach business-rule evaluation. See [the project guide](project/README.md) for
-source mappings, original reference seeds and independent row comparisons.
+eligible. The [project guide](project/README.md) describes the source mappings and reference seeds.
+
+## Scenarios
+
+Use the [workstation versions](#workstation-and-versions), the package in
+`ci/PACKAGE_COMMIT`, deployed reference seeds and the generator image built from this checkout.
+Run one client at a time on an idle demo. Pause random generation for that client while collecting
+counts. The commands below use Gamma. Substitute `alpha` or `beta` in the script name for the
+Mongo or Kafka client.
+
+```sh
+generate() { kubectl exec deploy/generator -- python "generators/client_${client}_data_generator.py" "$@"; }
+client=gamma
+generate --scenario reject_rating
+generate --scenario valid --scenario report_transferred
+generate --scenario all
+# Wait for SI_CLIENT_GAMMA to complete the mixed batch before delivering the four follow-ups.
+generate --scenario all:2
+```
+
+Choose any name in the table after `--scenario`. For the last four cases, first send the name,
+wait for that client pipeline to succeed, then send the same name with `:2`. Use a freshly
+bootstrapped demo for first-insert counts. Reusing the keys exercises replay and correction
+against their existing history. Transport metadata (serials, Kafka offsets, MinIO events)
+advances on each delivery. The fixture fixes the business values and contact times.
+
+| Scenario | Native key | Expected effect for one client on a fresh demo |
+| --- | ---: | --- |
+| `valid` | 90000 | One ODS interaction, no flags |
+| `incomplete_<field>` | 90001–90012 | One `missing_fields` INCOMPLETE per key, all twelve eligible for ODS |
+| `reject_identity` | -90013 | Negative native ID, one `invalid_identity` REJECT |
+| `reject_negative_duration` | 90014 | One `negative_duration` REJECT |
+| `reject_rating` | 90015 | One `invalid_rating` REJECT. Gamma's UNKNOWN label also gets `missing_fields` |
+| `multi_flag` | 90016 | Negative duration, bad rating and absent solution. Two REJECT flags plus one INCOMPLETE, one excluded key |
+| `report_transferred` | 90017 | One `transferred` REPORT, one ODS interaction |
+| `boundary_rating_min`, `boundary_rating_max` | 90018, 90019 | Normalized ratings 1 and 5, both admitted |
+| `boundary_duration_zero` | 90020 | Zero handle and work times, admitted |
+| `duplicate_in_batch` | 90021 | Two source records, one PRS version and one ODS key |
+| `replay` | 90022 | Same values twice across runs, one PRS version, zero new ODS keys on replay |
+| `late_update` | 90023 | January 1 contact arrives after January 2, two PRS versions, one ODS key |
+| `deletion` | 90024 then 90026 | The next batch omits 90024. The client's PRE_ODS hard delete removes its staged row. Its incremental ODS history remains |
+| `correction` | 90025 | Negative duration excludes the first version. The valid second version reaches ODS. Force the rules check below to clear the old stage row's flag |
+
+The twelve field suffixes, in key order, are `agent_id`, `interaction_date`, `support_area_id`,
+`interaction_status`, `interaction_type`, `customer_type_id`, `handle_time`, `work_time`,
+`first_contact_resolution`, `query_status`, `solution_type` and `customer_rating`. Alpha derives
+work time by subtracting handle time from total time, so a missing handle time makes both NULL
+and raises the same INCOMPLETE rule once. Gamma CSV uses an empty cell for NULL.
+
+On the first mixed delivery per client expect **27 source rows, 26 distinct keys, one duplicate,
+five excluded keys and 21 admitted keys**. The five include the initial correction. The four
+follow-ups deliver one unchanged replay, one late update, one new replacement key and one
+corrected key. The full source identifier prefixes each native key, e.g. `CLIENT_GAMMA-90015`.
+The hand-written [fixture](tests/fixtures/scenarios.json) lists exact source values, flags and
+per-key counts. Its ODS counts describe membership per distinct key in that case, not cumulative
+insert counts across deliveries. [Offline assertions](tests/test_rejectable_generation.py)
+
+Inspect `pre_ods.customer_support_stage` by `source_system_identifier`; its `row_id` is the key
+in `AUD_BUSINESS_RULES_RESULTS`. Each rule name begins with the lower-case client name.
+Use `ods.interactions` for the admitted keys and the [view reference queries](ci/acceptance.py) for
+run counts. Stage replacement gives a correction a new row ID. On the isolated demo, recheck
+the whole active rule scope to retire flags for deleted stage rows, including unrelated old
+rows for that client's rules. Substitute the actual correction run ID:
+
+```sh
+etl-craft run --pipeline-code SI_CLIENT_GAMMA --task-code gamma_rules --run-id "$run_id" --force --reason 'Recheck corrected stage rows'
+```
+
+In the UI open **Runs**, select that client run, then **Log** for ordered run events. Open the
+rules task attempt and its log, and choose **Level → INFO** to see per-rule counts. Select
+**ERROR** for failed task details. Valid REJECT flags are data outcomes of a successful check.
+
+**Load rejects are open for Alpha, Beta and Gamma.** Their source business fields land as
+nullable VARCHAR and PRS retains those types. The typed transport columns come from the loaders.
+Malformed transport metadata can fail ingestion before a managed SQL load. No case claims an entry
+in a warehouse `<target>__rejects` table. That table and the attempt's `REJECT_COUNT` are the
+inspection points when a typed managed target demonstrates S5.K.
+
+### Feature-to-scenario coverage matrix
+
+The matrix records the demonstration available in this repository. **open** means the
+candidate still needs evidence. The source fixture is [scenarios.json](tests/fixtures/scenarios.json);
+[generator and rule tests](tests/test_rejectable_generation.py) run offline.
+The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/559bc4639f96792e8c986d131557d03bff099b38/docs/reference) describes the interfaces. Separate deployment and warehouse modes
+need separate runs with their provider credentials.
+
+| Feature | Owner | Fixture | Test or demo | Expected result | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Deterministic source deliveries | [S8.H][S8.H-item] | Source fixture | Generator wire tests | Exact keys, values and multiplicities in Mongo, XML and gzip CSV | Offline wire comparison |
+| Required fields | [S6.D][S6.D-item] / [S8.H][S8.H-item] | Twelve incomplete cases per client | Rule predicate tests | One INCOMPLETE per key, ODS eligible | Offline predicates; live open |
+| Invalid identities | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_identity | Rule predicate tests | Negative native ID excluded | Offline predicates; live open |
+| Negative durations | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_negative_duration | Rule predicate tests | Negative handle or work time excluded | Offline predicates; live open |
+| Invalid ratings | [S6.D][S6.D-item] / [S8.H][S8.H-item] | reject_rating | Rule predicate tests | Gamma unknown label gets REJECT and INCOMPLETE | Offline predicates; live open |
+| Overlapping flags | [S8.F][S8.F-item] / [S8.H][S8.H-item] | multi_flag | Rule and count tests | Three flags exclude one key | Offline predicates; reconciliation open |
+| Reportable transfers | [S6.D][S6.D-item] / [S8.H][S8.H-item] | report_transferred | Rule predicate tests | REPORT preserves ODS eligibility | Offline predicates; live open |
+| Rating and duration bounds | [S8.H][S8.H-item] | boundary cases | Rule predicate tests | Limits pass | Offline predicates; live open |
+| Load rejects, Alpha | [S5.K][S5.K-item] | open | open | Incompatible typed value appears in __rejects | open; source payload fields are VARCHAR |
+| Load rejects, Beta | [S5.K][S5.K-item] | open | open | Incompatible typed value appears in __rejects | open; partition and offset come from Kafka |
+| Load rejects, Gamma | [S5.K][S5.K-item] | open | open | Incompatible typed value appears in __rejects | open; row number and event time come from the loader |
+| Merge deduplication | [S2.D][S2.D-item] | duplicate_in_batch | [reconcile][accept] | Two deliveries collapse to one active key | open for planted keys |
+| SCD2 replay | [S5.O.1][road] | replay | [reconcile][accept] | Same business values create no new version | open |
+| Late business time | [S7.X][S7.X-item] | late_update | [window][accept] | Second delivery updates once despite older contact time | open |
+| Stage hard delete | [S2.D][S2.D-item] | deletion | Two client batches | Old stage key disappears while ODS retains it | open |
+| Correction and flag retirement | [S6.D][S6.D-item] | correction | Two deliveries and forced rules check | Admitted correction; historical flag inactive | open |
+| Fact and metrics views | [S8.D][S8.D-item] | [project SQL](project/sql_scripts/) | [reference queries][accept] | View rows and per-run counts match independent queries | [view evidence](docs/s8d/); planted cases open |
+| Local project deploy | [S8.C][S8.C-item] | [CI connector](ci/craft-connector.yml) | [scratch validation](ci/validate.sh) | Plan, deploy and validate one pinned commit | [pin contract](tests/test_ci_contract.py) |
+| Atomic multi-partition reads | [S5.AH][S5.AH-item] | Beta Kafka offsets | [partitions][accept] | Only failed partitions retry; successful positions survive | open for candidate |
+| Signal deduplication | [S5.AI][S5.AI-item] | Gamma object and ETag | [events][accept] | One delivery per object identity | [offline check](tests/test_gamma_duplicate_signal.py); live open |
+| Agent recovery | [S3.D][S3.D-item] | Held Alpha attempt | [recovery][accept] | LOST attempt retries once | open for candidate |
+| Audit and run statistics views | [S7.BB][S7.BB-item] | [view configuration](project/config/tasks.csv) | [views][accept] | Visible outcomes reconcile by run | open for candidate |
+| SI_DM publication | [S7.X][S7.X-item] | [window oracle](tests/test_dm_windows.py) | [window][accept] | Committed window publishes once across retry | open for candidate |
+| Steward uploads | [S7.M][S7.M-item] | [upload fixtures](tests/fixtures/steward/) | [validation tests](tests/test_steward_validation.py) | Malformed uploads refused; valid correction retains actor | same-key live proof open |
+| Reference seeds | [S7.S][S7.S-item] | [legacy reference](reference/legacy-sql/) | [seed comparison](tests/test_reference_seeds.py) | All four DS seeds match original identities and values | Offline comparison |
+| Iceberg maintenance | [S6.A][S6.A-item] | [task config](project/config/task_parameters.csv) | [maintenance contract](tests/test_maintenance_contract.py) | Drained maintenance uses declared retention floors | snapshot-age proof open |
+| Run selection | [S3.C][S3.C-item] | open | open | An explicit run key selects exactly one run | open |
+| Task supervision | [S2.B][S2.B-item] | open | open | A stop signal ends the intended child | open |
+| Engine DB transactions | [S2.C][S2.C-item] | open | open | A failed operation rolls back on SQLite and PostgreSQL | open |
+| Actor attribution | [S3.I][S3.I-item] | open | open | Unaudited writes are refused | open |
+| Atomic endings | [S3.F][S3.F-item] | open | open | Status, consumption and offsets commit together | open |
+| Canonical hashes and rehash | [S3.G.1][road] | open | open | Typed NULL and timestamp inputs hash consistently | open |
+| CREATE_TABLE | [S2.D][S2.D-item] | open | open | Table is created only under its declared action | open |
+| SETUP_TABLE | [S7.BK][S7.BK-item] | open | open | A missing target is built from its declared columns | open |
+| APPEND_TABLE | [S3.G.7][road] | open | open | Retry retains only one committed batch | open |
+| OVERWRITE_TABLE | [S3.G.3][road] | open | open | A failed replacement preserves the old target | open |
+| SCD1_MERGE | [S5.O.1][road] | open | open | One current row per business key | open |
+| DROP_TABLE | [S2.D][S2.D-item] | open | open | Only the declared target is dropped | open |
+| DELETE_ROWS soft deletion | [S2.D][S2.D-item] | open | open | The active target version is marked deleted | open |
+| Empty replacements | [S7.V][S7.V-item] | open | open | An empty batch requires the declared permission | open |
+| SQL_SCRIPT | [S5.X][S5.X-item] | open | open | Every statement has an audit record | open |
+| Schema evolution | [S3.G.4][road] | open | open | Allowed columns are added without losing existing rows | open |
+| Warehouse table format | [S3.G.6][road] | open | open | One format applies to all writes to a target | open |
+| Reserved ROW_ID allocation | [S7.AY][S7.AY-item] | open | open | Concurrent tasks get disjoint row IDs | open |
+| Python task contracts | [S7.AD][S7.AD-item] | open | open | Utility and ingestion results satisfy their respective contracts | open |
+| Schedules and catch-up | [S4.C][S4.C-item] | open | open | Local schedule creates one run per intended tick | open |
+| Business calendars | [S7.T][S7.T-item] | open | open | Holidays and weekends follow the project calendar | open |
+| Task conditions | [S7.BA][S7.BA-item] | open | open | Each task records the decision from its configured predecessors | open |
+| Cross-project conditions | [S7.BE][S7.BE-item] | open | open | Only authorized project references can satisfy the condition | open |
+| File waits | [S5.M][S5.M-item] | open | open | One settled delivery releases a wait without taking an agent slot | open |
+| Repair consumption | [S3.E][S3.E-item] | open | open | A repaired upstream revision is consumed only when enabled | open |
+| Backfills | [S7.X][S7.X-item] | open | open | Late changes fall into the next committed publication window | open |
+| Retry classification | [S5.W][S5.W-item] | open | open | Transient failures retry; permanent failures retain their cause | open |
+| Task and pipeline cancellation | [S5.D][S5.D-item] | open | open | Only the selected execution ends | open |
+| Explain and status | [S4.F][S4.F-item] | open | open | The waiting run reports its unmet condition | open |
+| CLI/API/UI action parity | [S5.AA][S5.AA-item] | open | open | The same actor receives the same decision and one audit entry | open |
+| CLI JSON and exit codes | [S4.A][S4.A-item] | open | open | Output fields and error classes match the published contracts | open |
+| REST bearer authentication | [S4.G][S4.G-item] | open | open | Invalid credentials fail before the operation | open |
+| Local pool | [S5.B][S5.B-item] | open | open | Admitted children fit the local slot budget | open |
+| Queue agent fencing | [S5.C][S5.C-item] | open | open | An expired claim cannot commit results | open |
+| Slot limits and priorities | [S5.E][S5.E-item] | open | open | Eligible work respects capacity and priority | open |
+| Connection budgets | [S5.H][S5.H-item] | open | open | Concurrent processes stay within reservations | open |
+| Deployment profiles | [S5.T][S5.T-item] | open | open | Local and queued deployments expose their actual capacity | open |
+| Bundle pinning | [S5.F][S5.F-item] | open | open | Retry reads the project revision bound at admission | open |
+| Multiple projects | [S5.G][S5.G-item] | open | open | One project's actors cannot read another project's run data | open |
+| SQL watermarks | [S5.L][S5.L-item] | open | open | Only successful attempts advance their typed offset | open |
+| Source definitions and lineage | [S5.N][S5.N-item] | open | open | Catalog edges match source-to-target columns | open |
+| Catalog gaps | [S5.P][S5.P-item] | open | open | Missing documentation and lineage identify the affected object | open |
+| Configuration files and export | [S7.AF][S7.AF-item] | open | open | Deploy merges rows by key and export retains their identity | open |
+| Config history | [S7.Z][S7.Z-item] | open | open | Actor and typed before/after values survive a permitted edit | open |
+| Project migrations | [S7.AG][S7.AG-item] | open | open | Each project applies only its own scripts once | open |
+| SCD human overwrite protection | [S7.AM][S7.AM-item] | open | open | Machine updates preserve locked human values across warehouses | open |
+| Standing task holds | [S7.AB][S7.AB-item] | open | open | Held work resumes only as requested | open |
+| Scoped operator controls | [S5.Q][S5.Q-item] | open | open | A task-scoped mark affects the selected task | open |
+| Run parameters | [S5.Q.4][road] | open | open | The bound parameter values appear on the run | open |
+| Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
+| Tags and filters | [S5.AB][S5.AB-item] | open | open | A tag selects the same pipelines across interfaces | open |
+| Pipeline triggers | [S5.AC][S5.AC-item] | open | open | A retry reuses the admitted child identity | open |
+| Role and group grants | [S5.AD][S5.AD-item] | open | open | Group grants admit authorized pipelines only | open |
+| SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
+| Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
+| Controller leadership | [S4.B][S4.B-item] | open | open | An eligible controller resumes after leader loss | open |
+| Fan-out | [S5.AK][S5.AK-item] | open | open | A failed item retries independently | open |
+| Managed PostgreSQL access | [S5.I][S5.I-item] | open | open | Tokens and TLS are required for the managed connection | open |
+| Log storage and download | [S6.B][S6.B-item] | open | open | Attempt log bytes remain attributable to their run | open |
+| Run Log and task Level filter | [S7.BG][S7.BG-item] | open | open | The run timeline and filtered task lines preserve ordering | open |
+| Catalog rebuild | [S6.C][S6.C-item] | open | open | Incremental build publishes updated pages | open |
+| Audit cloning | [S6.E][S6.E-item] | open | open | The mirror recovers the exact committed version | open |
+| Operational metrics | [S6.F][S6.F-item] | open | open | Agent pressure and queue depth match the observed workload | open |
+| Backup and restore | [S6.G][S6.G-item] | open | open | Restored engine history and offsets resume safely | open |
+| Published catalog | [S7.K][S7.K-item] | open | open | Hosted catalog pages use the configured organizational URL | open |
+| Project access | [S7.Y][S7.Y-item] | open | open | Unauthorized catalog or pipeline access is refused | open |
+| Refresh and validation | [S7.AA][S7.AA-item] | open | open | A failed refresh records its finding against the selected project | open |
+| Table business rules | [S7.AC][S7.AC-item] | open | open | REPORT preserves observations and REJECT stops downstream work | open |
+| Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
+| Identity-preserving renames | [S7.AH][S7.AH-item] | open | open | Renamed objects retain their recorded history | open |
+| Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
+| Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
+| Alert channels | [S7.D][S7.D-item] | open | open | Failure and SLA alerts reach the configured recipient | open |
+| Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
+| Packaging and role images | [S7.F][S7.F-item] | open | open | Each deployed role runs the pinned package build | open |
+| Upgrade compatibility | [S7.G][S7.G-item] | open | open | An upgrade preserves stored config and history | open |
+| Warehouse providers | [S7.H][S7.H-item] | open | open | Each supported provider passes its own credentialed run | open |
+| Endurance | [S7.I][S7.I-item] | open | open | Committed work survives the full candidate soak | open |
+| Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
+| Run identifiers | [S7.AQ][S7.AQ-item] | open | open | CLI and UI identify the same run | open |
+| Restart and recover | [S7.AR][S7.AR-item] | open | open | Recovery resumes the selected failed run | open |
+| Dashboard navigation | [S7.AS][S7.AS-item] | open | open | The dashboard links to the selected project and pipeline | open |
+| Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
+| Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
+| Pipeline/run/task details | [S7.AX][S7.AX-item] | open | open | Selected task attempts and their logs agree | open |
+| Personal-data erasure | [S7.U][S7.U-item] | open | open | Registered keys are removed again after a source resend | open |
+| Lineage re-parse | [S7.AZ][S7.AZ-item] | open | open | Re-parsing updates lineage without initiating a run | open |
+| Incident handoff | [S7.BC][S7.BC-item] | open | open | Incident details identify the failed attempt and remedy | open |
+| Scoped catalog reads | [S7.BF][S7.BF-item] | open | open | Authorization filters both object pages and lineage traversal | open |
+| Queue aging | [S7.BH][S7.BH-item] | open | open | Waiting eligible tasks gain effective priority | open |
+| Run statistics in alerts | [S7.BI][S7.BI-item] | open | open | Notifications include the statistics for the triggering run | open |
+| Table and column descriptions | [S7.BJ][S7.BJ-item] | open | open | Configured descriptions appear on their catalog pages | open |
+| Inactive writers | [S7.BL][S7.BL-item] | open | open | Inactive writers do not contribute to a deployed contract | open |
+| Generic ANSI dialect | [S7.Q][S7.Q-item] | open | open | Unsupported warehouse operations fail with a specific remedy | open |
+| Candidate manifest | [S8.G][S8.G-item] | open | open | Release gate rejects missing per-scenario evidence | open |
+
+[road]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#progress
+[accept]: ci/acceptance.py
+[S2.B-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L4845
+[S2.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L4878
+[S2.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L4898
+[S3.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5371
+[S3.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5396
+[S3.E-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5425
+[S3.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5445
+[S3.I-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5244
+[S4.A-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5629
+[S4.B-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5646
+[S4.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5675
+[S4.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5741
+[S4.G-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L5770
+[S5.AA-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7086
+[S5.AB-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7320
+[S5.AC-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7359
+[S5.AD-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7433
+[S5.AE-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7486
+[S5.AH-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7795
+[S5.AI-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7751
+[S5.AK-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7974
+[S5.B-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6006
+[S5.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7655
+[S5.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7885
+[S5.E-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L7916
+[S5.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8060
+[S5.G-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8108
+[S5.H-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8129
+[S5.I-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8144
+[S5.K-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6015
+[S5.L-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6047
+[S5.M-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6075
+[S5.N-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6101
+[S5.P-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6538
+[S5.Q-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6554
+[S5.T-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6589
+[S5.V-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6767
+[S5.W-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6812
+[S5.X-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L6890
+[S6.A-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8180
+[S6.B-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8258
+[S6.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8268
+[S6.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8288
+[S6.E-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8372
+[S6.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8383
+[S6.G-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8392
+[S7.AA-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8550
+[S7.AB-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8573
+[S7.AC-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9824
+[S7.AD-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9854
+[S7.AE-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11849
+[S7.AF-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9882
+[S7.AG-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9913
+[S7.AH-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9928
+[S7.AK-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9980
+[S7.AM-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10107
+[S7.AP-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10249
+[S7.AQ-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10289
+[S7.AR-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10310
+[S7.AS-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10344
+[S7.AU-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10437
+[S7.AV-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10472
+[S7.AX-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11117
+[S7.AY-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10495
+[S7.AZ-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10529
+[S7.B-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9146
+[S7.BA-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10576
+[S7.BB-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10645
+[S7.BC-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10711
+[S7.BE-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10824
+[S7.BF-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10854
+[S7.BG-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10893
+[S7.BH-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10927
+[S7.BI-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10956
+[S7.BJ-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L10986
+[S7.BK-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11026
+[S7.BL-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11057
+[S7.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9187
+[S7.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9197
+[S7.E-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9205
+[S7.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9226
+[S7.G-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9260
+[S7.H-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9275
+[S7.I-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9283
+[S7.K-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9404
+[S7.M-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8853
+[S7.Q-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11817
+[S7.S-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9019
+[S7.T-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9079
+[S7.U-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9093
+[S7.V-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9125
+[S7.X-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L9721
+[S7.Y-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8426
+[S7.Z-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L8509
+[S8.C-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11405
+[S8.D-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11428
+[S8.F-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11468
+[S8.G-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11684
+[S8.H-item]: https://github.com/etl-craft/etl-craft/blob/559bc4639f96792e8c986d131557d03bff099b38/docs/development/road-to-1.0.0.md#L11516
 
 ## Layout
 

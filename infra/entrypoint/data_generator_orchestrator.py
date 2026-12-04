@@ -146,7 +146,7 @@ def discover_scripts() -> ScriptStatus:
                 if not filename.endswith(".py"):
                     continue
                 if filename in {
-                        "data_generator_orchestrator.py", "db_operations.py", "initialize.py", "gamma_webhook.py"
+                        "data_generator_orchestrator.py", "db_operations.py", "scenarios.py", "initialize.py", "gamma_webhook.py"
                 }:
                     continue
                 script_name = os.path.splitext(filename)[0]

@@ -1,60 +1,278 @@
-"""The opt-in bad batch remains bounded and produces a definite REJECT predicate."""
+"""Compare actual Mongo operations, Kafka XML and compressed CSV with a hand-written oracle."""
 
 import csv
 import importlib
+import io
+import json
 import os
 import sys
-import tempfile
-import unittest
+from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from xml.etree import ElementTree
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "generators"))
+import pytest
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "generators"))
+import scenarios
+from db_operations import KEY_SPACE
+
+TRUTH = json.loads((ROOT / "tests/fixtures/scenarios.json").read_text())
 
 
-class RejectableBatch(unittest.TestCase):
-    def test_each_client_generates_negative_duration_only_when_requested(self):
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            patch.dict(os.environ, SCRIPT_LOG_FILE=folder + "/generator.log"),
-        ):
-            for client in ("alpha", "beta", "gamma"):
-                module = importlib.import_module(f"client_{client}_data_generator")
-                with patch.object(sys, "argv", ["generate", "3", "--rejectable"]):
-                    self.assertEqual(module._parse_args(), 3)
-                row = module.generate_random_record(17, ["AREA"], ["AGENT"], ["TYPE"])
-                duration = (
-                    row["INTERACTION_DURATION"]
-                    if client == "alpha"
-                    else row.find("CONTACT_DURATION").text
-                    if client == "beta"
-                    else row[module._HEADERS.index("DURATION")]
+def expected(client, case, step):
+    spec = TRUTH["clients"][client]
+    key, _, *copies = TRUTH["cases"][case][step]
+    changes = spec["changes"][case]
+    if isinstance(changes, list):
+        changes = changes[step]
+    row = spec["base"] | changes | {spec["key"]: key if client == "alpha" else str(key)}
+    if omitted := spec.get("omitted", {}).get(case):
+        del row[omitted]
+    return [row] * (copies[0] if copies else 1)
+
+
+@pytest.mark.parametrize("client", TRUTH["clients"])
+def test_fixture_case_membership(client):
+    assert (
+        set(scenarios.catalog(client))
+        == set(TRUTH["clients"][client]["changes"])
+        == set(TRUTH["cases"])
+    )
+
+
+@pytest.mark.parametrize("client", TRUTH["clients"])
+def test_generator_writes_fixture(client, tmp_path):
+    with ExitStack() as stack:
+
+        def replace(obj, name, **kwargs):
+            return stack.enter_context(patch.object(obj, name, **kwargs))
+
+        stack.enter_context(
+            patch.dict(os.environ, SCRIPT_LOG_FILE=str(tmp_path / "generator.log"))
+        )
+        module = importlib.import_module(f"client_{client}_data_generator")
+        replace(module, "connect_to_database")
+        replace(module, "get_last_execution_info", return_value=None)
+        replace(module, "fetch_lookup_list", return_value=["unused"])
+        replace(module, "checkpoint_management")
+        replace(module.random, "random", side_effect=AssertionError("random scenario"))
+        replace(module.random, "randint", side_effect=AssertionError("random scenario"))
+        wire = []
+        if client == "alpha":
+            replace(
+                module,
+                "_require_env",
+                return_value=("host", 1, "db", "user", "", "table", 100),
+            )
+            mongo = replace(module, "connect_to_mongodb").return_value
+
+            def bulk(operations, ordered):
+                for operation in operations:
+                    doc = operation._doc["$set"].copy()
+                    assert (
+                        doc.pop("created_at").isoformat() == "2026-01-02T12:00:00+00:00"
+                    )
+                    assert doc.pop("record_id") == doc["INTERACTION_ID"]
+                    assert (
+                        doc.pop("_id")
+                        == f"{doc.pop('serial_number')}-{doc['INTERACTION_ID']}"
+                    )
+                    wire.append(doc)
+
+            mongo.bulk_write.side_effect = bulk
+        elif client == "beta":
+            replace(module, "_require_env", return_value=("host", "topic", 100))
+            kafka = replace(module, "Producer").return_value
+            kafka.produce.side_effect = lambda topic, payload, callback: wire.append(
+                {node.tag: node.text for node in ElementTree.fromstring(payload)}
+            )
+        else:
+            replace(module, "_require_env", return_value=("bucket", 100))
+            replace(module, "_s3_client")
+            replace(module, "_s3_list_gamma_files", return_value=0)
+
+            def put(client, bucket, key, payload):
+                scripts = str(ROOT / "project/python_scripts")
+                with patch.object(sys, "path", [scripts, *sys.path]):
+                    loader = importlib.import_module("minio_to_lnd")
+                task = Mock(
+                    event_keys=[json.dumps([key, "etag"])],
+                    event_rows=[
+                        {
+                            "object_key": key,
+                            "etag": "etag",
+                            "size": len(payload),
+                            "event_time": "2026-01-02T12:00:00+00:00",
+                        }
+                    ],
                 )
-                duration_column = {
-                    "alpha": "interaction_duration",
-                    "beta": "contact_duration",
-                    "gamma": "duration",
-                }[client]
-                with (
-                    Path(__file__).parents[1] / "project/config/columns.csv"
-                ).open() as stream:
-                    contract = [
-                        column
-                        for column in csv.DictReader(stream)
-                        if column["SCHEMA_NAME"] == "lnd"
-                        and column["TABLE_NAME"] == f"client_{client}_cs_data"
-                        and column["COLUMN_NAME"] == duration_column
+
+                def receive(rows):
+                    batch = list(rows)
+                    wire.extend(
+                        {
+                            k.upper(): v
+                            for k, v in row.items()
+                            if k.upper() in module._HEADERS
+                        }
+                        for row in batch
+                    )
+                    return len(batch)
+
+                task.replace_landing.side_effect = receive
+                with patch.object(loader.boto3, "client") as s3:
+                    s3.return_value.get_object.return_value = {
+                        "ContentLength": len(payload),
+                        "Body": io.BytesIO(payload),
+                    }
+                    loader.run(task)
+
+            replace(module, "_s3_put_object", side_effect=put)
+
+        cases = TRUTH["cases"]
+        selections = [[name] for name in cases] + [
+            ["valid", "report_transferred"],
+            ["all"],
+        ]
+        later = [name for name, batches in cases.items() if len(batches) == 2]
+        selections += [[name + ":2"] for name in [*later, "all"]]
+        for names in selections:
+            args = [arg for name in names for arg in ("--scenario", name)]
+            with patch.object(sys, "argv", ["generate", *args]):
+                module.main()
+            wanted = []
+            for selection in names:
+                name, _, second = selection.partition(":")
+                selected = (later if second else cases) if name == "all" else [name]
+                for case in selected:
+                    wanted.extend(expected(client, case, int(bool(second))))
+            assert wire == wanted, (client, names)
+            wire.clear()
+
+
+def test_flags_counts_and_ods():
+    with (ROOT / "project/config/business_rules.csv").open() as stream:
+        rules = {
+            r["BUSINESS_RULE_NAME"]: r["BUSINESS_RULE_TYPE"]
+            for r in csv.DictReader(stream)
+        }
+    for client, spec in TRUTH["clients"].items():
+        for case, batches in TRUTH["cases"].items():
+            for key, name, *_ in batches:
+                assert abs(key) > KEY_SPACE
+                outcome = TRUTH["outcomes"][
+                    spec.get("outcome_overrides", {}).get(case, name)
+                ]
+                flags = outcome["flags"]
+                assert all(
+                    rules[f"{client} {flag}"] == kind for flag, kind in flags.items()
+                )
+                excluded = "REJECT" in flags.values()
+                assert outcome["excluded_keys"] == int(excluded)
+                assert outcome["ods"] == (not excluded and not outcome["load_reject"])
+                assert outcome["ods_keys"] == int(outcome["ods"])
+
+
+@pytest.mark.parametrize("client", TRUTH["clients"])
+def test_source_fields_reach_the_named_rules(client):
+    """Execute the demo projection and rule predicates against independent source rows."""
+    import duckdb
+    import sqlglot
+
+    spec = TRUTH["clients"][client]
+    table = f"cdc.client_{client}_cs_data"
+    wanted = {}
+    with duckdb.connect() as db:
+        db.execute("CREATE SCHEMA cdc")
+        db.execute("CREATE SCHEMA ds")
+        for seed in ("sources", "agents", "support_areas", "customer_types"):
+            path = ROOT / f"project/seeds/warehouse/ds/{seed}/data.csv"
+            db.execute(
+                f"CREATE TABLE ds.{seed} AS SELECT * FROM read_csv(?, delim='|')",
+                [str(path)],
+            )
+        columns = [spec["key"], *spec["base"]]
+        schema = ", ".join(f"{column} VARCHAR" for column in columns)
+        db.execute(
+            f"CREATE TABLE {table} (row_id BIGINT, pipeline_run_id BIGINT, task_run_id BIGINT, source_system_identifier VARCHAR, {schema})"
+        )
+        inserts = []
+        for case, batches in TRUTH["cases"].items():
+            for step, (native_id, outcome, *_) in enumerate(batches):
+                row = expected(client, case, step)[0]
+                outcome = spec.get("outcome_overrides", {}).get(case, outcome)
+                row_id = len(inserts) + 1
+                inserts.append(
+                    [
+                        row_id,
+                        1,
+                        2,
+                        f"CLIENT_{client.upper()}-{native_id}",
+                        *(row.get(name) for name in columns),
                     ]
-                self.assertEqual(len(contract), 1)
-                self.assertEqual(contract[0]["DATA_TYPE"], "VARCHAR")
-                self.assertEqual(
-                    duration,
-                    -1
-                    if client == "alpha"
-                    else "-1:00:00"
-                    if client == "beta"
-                    else "-1",
                 )
-                with patch.object(sys, "argv", ["generate", "3"]):
-                    self.assertEqual(module._parse_args(), 3)
-                self.assertFalse(module.REJECTABLE)
+                wanted[row_id] = TRUTH["outcomes"][outcome]["flags"]
+        malformed = {
+            "alpha": (
+                "CONTACT_DATE",
+                "RESOLVED_IN_FIRST_CONTACT",
+                "INTERACTION_DURATION",
+                "TOTAL_TIME",
+                "RATING",
+            ),
+            "beta": (
+                "DATE_OF_INTERACTION",
+                "FIRST_CONTACT_SOLVE",
+                "CONTACT_DURATION",
+                "AFTER_CONTACT_WORK_TIME",
+                "SUPPORT_RATING",
+            ),
+            "gamma": (
+                "DATE_OF_CALL",
+                "RESOLVED_IN_FIRST_CONTACT",
+                "DURATION",
+                "WORK_TIME",
+                "RATING",
+            ),
+        }
+        for field, reject in zip(
+            malformed[client],
+            (None, None, "negative_duration", "negative_duration", "invalid_rating"),
+            strict=True,
+        ):
+            row = expected(client, "valid", 0)[0] | {field: "invalid"}
+            row_id = len(inserts) + 1
+            inserts.append(
+                [
+                    row_id,
+                    1,
+                    2,
+                    f"CLIENT_{client.upper()}-90000",
+                    *(row.get(name) for name in columns),
+                ]
+            )
+            wanted[row_id] = {"missing_fields": "INCOMPLETE"}
+            if reject:
+                wanted[row_id][reject] = "REJECT"
+        db.executemany(
+            f"INSERT INTO {table} VALUES ({','.join('?' for _ in inserts[0])})", inserts
+        )
+        source = (ROOT / f"project/sql_scripts/{client}_cdc_to_preods.sql").read_text()
+        sql = sqlglot.transpile(source, read="trino", write="duckdb")[0]
+        db.execute(
+            f"CREATE VIEW stage AS SELECT source_record_id + 1000 AS row_id, * FROM ({sql})"
+        )
+        actual = {row_id: {} for row_id in wanted}
+        with (ROOT / "project/config/business_rules.csv").open() as stream:
+            for rule in csv.DictReader(stream):
+                if rule["TASK_CODE"] != client + "_rules":
+                    continue
+                predicate = rule["BUSINESS_RULE_SQL"].replace(
+                    "$$rows_in_scope", "stage"
+                )
+                for (stage_id,) in db.execute(predicate).fetchall():
+                    name = rule["BUSINESS_RULE_NAME"].removeprefix(client + " ")
+                    actual[stage_id - 1000][name] = rule["BUSINESS_RULE_TYPE"]
+        assert actual == wanted

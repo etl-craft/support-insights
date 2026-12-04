@@ -47,12 +47,9 @@ Stewarded seed tables declare a nullable `upload_id`, omitted from `data.csv` an
 metadata for the first upload, not an additional source business value. All original DS
 business fields, records and identities are checked against the legacy inserts.
 
-Each generator accepts `--rejectable` after the batch count. This preserves the existing
-batch/daily caps and emits negative interaction durations (including generated updates).
-Durations stay syntactically valid in each source format, so they parse into negative
-PRE_ODS values. The `negative_duration` REJECT rule flags those keys; invalid identity and rating rules are
-separate. Only REJECT rows are excluded from ODS; INCOMPLETE and REPORT rows remain eligible.
-For example: `python generators/client_beta_data_generator.py 3 --rejectable`.
+Each generator accepts repeatable `--scenario NAME` selections. For example, run
+`python generators/client_beta_data_generator.py --scenario reject_negative_duration`.
+See [Scenarios](../README.md#scenarios) for the mixed batch, expected flags and follow-up deliveries.
 
 ## Maintenance window
 
