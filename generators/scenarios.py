@@ -1,4 +1,4 @@
-"""Fixed source deliveries. Random generators own 1..10_000; scenarios own ±90_000..90_099."""
+"""Fixed source deliveries. Scenarios own ±90_000..90_099, below the generated sequence."""
 
 from datetime import datetime, timezone
 

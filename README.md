@@ -675,9 +675,11 @@ load rejects with the package development environment's DuckDB extra.
 
 ## Source bounds and batches
 
-Each client has a fixed 10,000-business-key space and a 1,000-input-row maximum batch, and
-batches can be generated at will: the key space bounds what the warehouse holds. The update
-share is fixed at one per four inputs; named deterministic cases and truth fixtures remain S8.H. The UI's random input range
+Each client issues interaction IDs from its own growing sequence, from 100,001 upward, like a
+real source system: an ID is never reused, so every batch brings new interactions. One input in
+four revises a record among the 5,000 most recently issued, as agents update open tickets. Records
+from before the sequence (IDs 1–10,000) remain as history. A batch holds at most 1,000 input
+rows and batches can be generated at will; named deterministic cases and truth fixtures remain S8.H. The UI's random input range
 is 100–1,000. Run one batch per client at a time.
 
 ```sh

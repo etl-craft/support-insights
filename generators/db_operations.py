@@ -13,6 +13,7 @@ Designed for use in generator/orchestration scripts.
 """
 
 import os
+import random
 import sys
 import sqlite3
 from datetime import datetime, timezone
@@ -174,7 +175,18 @@ def get_last_execution_info(
             f"[DB ERROR] get_last_execution_info({script_name}): {e}")
 
 
-KEY_SPACE = 10_000
+FIRST_GENERATED_ID = 100_001
+RECENT_REVISIONS = 5_000
+
+
+def next_id(last: int) -> int:
+    """Issue the next ID of the source's own sequence; it never wraps or reuses an ID."""
+    return max(last, FIRST_GENERATED_ID - 1) + 1
+
+
+def revised_id(highest: int) -> int:
+    """Pick a recent record this sequence issued, as an agent revising an open ticket would."""
+    return random.randint(max(FIRST_GENERATED_ID, highest - RECENT_REVISIONS), highest)
 BATCH_LIMIT = 1_000
 
 

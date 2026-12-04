@@ -32,7 +32,9 @@ import scenarios
 from db_operations import (
     connect_to_database,
     check_batch,
-    KEY_SPACE,
+    FIRST_GENERATED_ID,
+    next_id,
+    revised_id,
     fetch_lookup_list,
     checkpoint_management,
     get_last_execution_info,
@@ -295,7 +297,7 @@ def generate_and_upload_chunks(
                 new_records += 1
                 records_processed += 1
                 continue
-            record_id = record_id % KEY_SPACE + 1
+            record_id = next_id(record_id)
             highest_record_id = record_id
 
             rec = generate_random_record(record_id, support_categories,
@@ -312,8 +314,8 @@ def generate_and_upload_chunks(
             new_records += 1
             records_processed += 1
 
-            if (records_processed + 1) % 4 == 0 and highest_record_id > 1:
-                upd_id = random.randint(1, highest_record_id)
+            if (records_processed + 1) % 4 == 0 and highest_record_id >= FIRST_GENERATED_ID:
+                upd_id = revised_id(highest_record_id)
                 upd = generate_random_record(upd_id, support_categories,
                                              agent_pseudo_names,
                                              customer_types)
