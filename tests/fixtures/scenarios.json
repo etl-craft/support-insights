@@ -42,7 +42,7 @@
     "load_reject": [[90027, "set_aside"]],
     "load_reject_over_limit": [[90029, "set_aside"], [90029, "accepted"]],
     "correction": [[90025, "negative"], [90025, "accepted"]],
-    "reject_table_spike": [[90030, "negative", 5]]
+    "reject_table_spike": [[90030, "negative", {"keys": 5}]]
   },
   "clients": {
     "alpha": {
