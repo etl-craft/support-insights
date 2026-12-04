@@ -22,7 +22,7 @@ cp -R project "$image_context/project"
 set -- "$image_context"/wheels/etl_craft-*-py3-none-any.whl
 [ "$#" -eq 1 ] || { echo 'Expected one locally built package wheel; inspect the pinned package build' >&2; exit 1; }
 wheel=${1##*/}
-docker build --build-arg "BASE_IMAGE=support-insights-etl:$commit-ui" --build-arg "ETL_CRAFT_REQUIREMENT=etl-craft[trino,aws] @ file:///tmp/wheels/$wheel" --label "org.opencontainers.image.revision=$commit" -t "support-insights-project:$commit" "$image_context"
+docker build --build-arg "BASE_IMAGE=support-insights-etl:$commit-ui" --build-arg "ETL_CRAFT_REQUIREMENT=etl-craft[trino,aws,excel] @ file:///tmp/wheels/$wheel" --label "org.opencontainers.image.revision=$commit" -t "support-insights-project:$commit" "$image_context"
 docker build -f infra/ingestion.Dockerfile --build-arg "PROJECT_IMAGE=support-insights-project:$commit" -t "support-insights-ingestion:$commit" .
 docker build -f generators/Dockerfile -t "support-insights-generator:$commit" .
 k3d image import --mode direct -c support-insights "support-insights-etl:$commit" "support-insights-etl:$commit-ui" "support-insights-project:$commit" "support-insights-ingestion:$commit" "support-insights-generator:$commit"

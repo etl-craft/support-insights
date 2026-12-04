@@ -44,6 +44,7 @@ def expected(client, case, step):
     for companion, _ in TRUTH["companions"].get(case, []):
         rows.append(
             spec["base"]
+            | (changes if case == "steward_refresh" else {})
             | {spec["key"]: companion if client == "alpha" else str(companion)}
         )
     return rows

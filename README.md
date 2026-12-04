@@ -53,6 +53,7 @@ advances on each delivery. The fixture fixes the business values and contact tim
 | `late_update` | 90023 | January 1 contact arrives after January 2, two PRS versions, one ODS key |
 | `deletion` | 90024 then 90026 | The next batch omits 90024. The client's PRE_ODS hard delete removes its staged row. Its incremental ODS history remains |
 | `correction` | 90025 | Negative duration excludes the first version. The valid second version reaches ODS. The normal rules check ends the deleted stage row’s flag and reports at least one gone key |
+| `steward_refresh` | 90000, 90025 | Resends valid source values with work time 35 seconds to exercise column protection |
 | `load_reject` | 90027, 90028 | Non-numeric handle time on 90027 goes to the reject table. The valid companion loads at the 50% limit |
 | `load_reject_over_limit` | 90029 | Separate single-row batch. The append fails and retains the reject. The `:2` delivery supplies the corrected duration |
 | `reject_table_spike` | 90030–90034 | Separate batch of five keys, each with a negative duration (copies of one key would stage as one row). Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
@@ -121,7 +122,7 @@ etl-craft run --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta
 The matrix records the demonstration available in this repository. **open** means the
 candidate still needs evidence. The source fixture is [scenarios.json](tests/fixtures/scenarios.json);
 [generator and rule tests](tests/test_rejectable_generation.py) run offline.
-The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/reference) describes the interfaces. Separate deployment and warehouse modes
+The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/reference) describes the interfaces. Separate deployment and warehouse modes
 need separate runs with their provider credentials.
 
 | Feature | Owner | Fixture | Test or demo | Expected result | Evidence |
@@ -150,7 +151,10 @@ need separate runs with their provider credentials.
 | Agent recovery | [S3.D][S3.D-item] | Held Alpha attempt | [recovery][accept] | LOST attempt retries once | open for candidate |
 | Audit and run statistics views | [S7.BB][S7.BB-item] | [view configuration](project/config/tasks.csv) | [views][accept] | Visible outcomes reconcile by run | open for candidate |
 | SI_DM publication | [S7.X][S7.X-item] | [window oracle](tests/test_dm_windows.py) | [window][accept] | Committed window publishes once across retry | open for candidate |
-| Steward uploads | [S7.M][S7.M-item] | [upload fixtures](tests/fixtures/steward/) | [validation tests](tests/test_steward_validation.py) | Malformed uploads refused; valid correction retains actor | same-key live proof open |
+| Same-record stewardship | [S7.M][S7.M-item] | [scenario truth](tests/fixtures/scenarios.json) | [generator keys and corrections](tests/test_steward_scenarios.py) | CSV corrections match the six generated business keys | Offline DuckDB |
+| Steward upload admission | [S7.M][S7.M-item] | [upload fixtures](tests/fixtures/steward/) | [format, size and permission checks](tests/test_steward_scenarios.py) | Invalid receipts and upload-free runs fail before landing | Offline SQLite and DuckDB |
+| SCD1 protection and unlock | [S7.M][S7.M-item] | Business CSV and agent XLSX | [refresh checks](tests/test_steward_scenarios.py) | Changed cells retain their writer and lock through a refresh; explicit unlock restores the feed | Offline DuckDB; live XLSX after image rebuild |
+| Steward corrections in SI_DM | [S7.X][S7.X-item] | [scenario truth](tests/fixtures/scenarios.json) | [SI_DM window checks](tests/test_dm_rows.py) | Exactly one version per correction in the next window and none in the following window | Live Trino |
 | Reference seeds | [S7.S][S7.S-item] | [legacy reference](reference/legacy-sql/) | [seed comparison](tests/test_reference_seeds.py) | All four DS seeds match original identities and values | Offline comparison |
 | Iceberg maintenance | [S6.A][S6.A-item] | [task config](project/config/task_parameters.csv) | [maintenance contract](tests/test_maintenance_contract.py) | Drained maintenance uses declared retention floors | snapshot-age proof open |
 | Run selection | [S3.C][S3.C-item] | open | open | An explicit run key selects exactly one run | open |
@@ -250,107 +254,107 @@ need separate runs with their provider credentials.
 | Candidate manifest | [S8.G][S8.G-item] | open | open | Release gate rejects missing per-scenario evidence | open |
 
 [load-test]: tests/test_load_rejects.py
-[road]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#progress
+[road]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#progress
 [accept]: ci/acceptance.py
-[S2.B-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L4845
-[S2.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L4878
-[S2.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L4898
-[S3.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5371
-[S3.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5396
-[S3.E-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5425
-[S3.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5445
-[S3.I-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5244
-[S4.A-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5629
-[S4.B-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5646
-[S4.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5675
-[S4.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5741
-[S4.G-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L5770
-[S5.AA-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7086
-[S5.AB-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7320
-[S5.AC-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7359
-[S5.AD-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7433
-[S5.AE-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7486
-[S5.AH-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7795
-[S5.AI-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7751
-[S5.AK-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7974
-[S5.B-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6006
-[S5.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7655
-[S5.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7885
-[S5.E-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L7916
-[S5.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8060
-[S5.G-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8108
-[S5.H-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8129
-[S5.I-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8144
-[S5.K-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6015
-[S5.L-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6047
-[S5.M-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6075
-[S5.N-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6101
-[S5.P-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6538
-[S5.Q-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6554
-[S5.T-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6589
-[S5.V-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6767
-[S5.W-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6812
-[S5.X-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L6890
-[S6.A-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8180
-[S6.B-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8258
-[S6.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8268
-[S6.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8288
-[S6.E-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8372
-[S6.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8383
-[S6.G-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8392
-[S7.AA-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8550
-[S7.AB-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8573
-[S7.AC-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9824
-[S7.AD-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9854
-[S7.AE-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11849
-[S7.AF-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9882
-[S7.AG-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9913
-[S7.AH-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9928
-[S7.AK-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9980
-[S7.AM-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10107
-[S7.AP-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10249
-[S7.AQ-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10289
-[S7.AR-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10310
-[S7.AS-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10344
-[S7.AU-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10437
-[S7.AV-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10472
-[S7.AX-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11117
-[S7.AY-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10495
-[S7.AZ-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10529
-[S7.B-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9146
-[S7.BA-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10576
-[S7.BB-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10645
-[S7.BC-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10711
-[S7.BE-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10824
-[S7.BF-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10854
-[S7.BG-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10893
-[S7.BH-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10927
-[S7.BI-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10956
-[S7.BJ-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L10986
-[S7.BK-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11026
-[S7.BL-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11057
-[S7.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9187
-[S7.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9197
-[S7.E-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9205
-[S7.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9226
-[S7.G-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9260
-[S7.H-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9275
-[S7.I-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9283
-[S7.K-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9404
-[S7.M-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8853
-[S7.Q-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11817
-[S7.S-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9019
-[S7.T-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9079
-[S7.U-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9093
-[S7.V-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9125
-[S7.X-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L9721
-[S7.Y-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8426
-[S7.Z-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L8509
-[S8.C-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11405
-[S8.D-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11428
-[S8.F-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11468
-[S8.G-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11684
-[S8.H-item]: https://github.com/etl-craft/etl-craft/blob/cc73c9d2b37bec612d2a7fbe6770b9c105f2dc66/docs/development/road-to-1.0.0.md#L11516
+[S2.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4845
+[S2.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4878
+[S2.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4898
+[S3.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5371
+[S3.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5396
+[S3.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5425
+[S3.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5445
+[S3.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5244
+[S4.A-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5629
+[S4.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5646
+[S4.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5675
+[S4.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5741
+[S4.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5770
+[S5.AA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7086
+[S5.AB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7320
+[S5.AC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7359
+[S5.AD-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7433
+[S5.AE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7486
+[S5.AH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7795
+[S5.AI-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7751
+[S5.AK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7974
+[S5.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6006
+[S5.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7655
+[S5.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7885
+[S5.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7916
+[S5.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8060
+[S5.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8108
+[S5.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8129
+[S5.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8144
+[S5.K-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6015
+[S5.L-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6047
+[S5.M-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6075
+[S5.N-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6101
+[S5.P-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6538
+[S5.Q-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6554
+[S5.T-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6589
+[S5.V-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6767
+[S5.W-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6812
+[S5.X-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6890
+[S6.A-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8180
+[S6.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8258
+[S6.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8268
+[S6.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8288
+[S6.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8372
+[S6.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8383
+[S6.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8392
+[S7.AA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8550
+[S7.AB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8573
+[S7.AC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9824
+[S7.AD-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9854
+[S7.AE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11849
+[S7.AF-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9882
+[S7.AG-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9913
+[S7.AH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9928
+[S7.AK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9980
+[S7.AM-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10107
+[S7.AP-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10249
+[S7.AQ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10289
+[S7.AR-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10310
+[S7.AS-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10344
+[S7.AU-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10437
+[S7.AV-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10472
+[S7.AX-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11117
+[S7.AY-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10495
+[S7.AZ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10529
+[S7.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9146
+[S7.BA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10576
+[S7.BB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10645
+[S7.BC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10711
+[S7.BE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10824
+[S7.BF-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10854
+[S7.BG-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10893
+[S7.BH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10927
+[S7.BI-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10956
+[S7.BJ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10986
+[S7.BK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11026
+[S7.BL-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11057
+[S7.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9187
+[S7.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9197
+[S7.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9205
+[S7.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9226
+[S7.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9260
+[S7.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9275
+[S7.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9283
+[S7.K-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9404
+[S7.M-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8853
+[S7.Q-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11817
+[S7.S-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9019
+[S7.T-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9079
+[S7.U-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9093
+[S7.V-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9125
+[S7.X-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9721
+[S7.Y-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8426
+[S7.Z-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8509
+[S8.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11405
+[S8.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11428
+[S8.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11468
+[S8.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11684
+[S8.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11516
 
 ## Layout
 
@@ -953,7 +957,18 @@ local demo USER in that file. It is workstation-only and must never enter a bund
 
 ## Stewardship checks
 
-The four steward pipelines are unscheduled and require an uploaded CSV. Use the project's
+The four steward pipelines are unscheduled and require an upload in their declared format.
+
+| Pipeline | File |
+| --- | --- |
+| SI_STEWARD_BUSINESS | `business-a.csv`, `business-b.csv` |
+| SI_STEWARD_DS_AGENTS | `agents.xlsx` |
+| SI_STEWARD_DS_CUSTOMER_TYPES | `customer_types.txt` (pipe-delimited) |
+| SI_STEWARD_DS_SUPPORT_AREAS | `support_areas.csv` |
+
+Get the files from [tests/fixtures/steward](tests/fixtures/steward/).
+The project image needs to be rebuilt with the Excel extra before trying live XLSX uploads.
+Use the project's
 admin token to create USER accounts and grant access, then sign in separately for each user:
 
 ```sh
@@ -976,11 +991,13 @@ The USER session must be used without the admin service token in the environment
 uploads intentionally create no human locks. The local validation used two viewer-role USER
 accounts with project CAN_VIEW and CAN_UPLOAD on only these four pipelines.
 
-Upload `tests/fixtures/steward/agents.csv`, `customer_types.csv` and `support_areas.csv` to
-their respective SI_STEWARD_DS pipelines. Each changes an original reference key and ends
+Upload the three reference files to their corresponding pipelines. Each changes an original reference key and ends
 with a detached SI_REFERENCE run; wait for its exact child run ID too. The business files
-correct the existing Alpha and Beta keys CLIENT_ALPHA-9000 and CLIENT_BETA-9000, preserving
-source identities:
+correct the same keys emitted by Alpha, Beta and Gamma. Deliver `valid` (90000) and
+both steps of `correction` (90025) for each client as described in the source scenario
+walkthrough. Wait for each run. The first correction delivery rejects the negative duration
+and the second gives the steward a valid ODS row to edit. Let SI_DM publish this baseline.
+Upload A as steward A and B as steward B:
 
 ```sh
 env -u ETL_CRAFT_TOKEN XDG_CONFIG_HOME="$PWD/.state/steward-a-config" \
@@ -1015,11 +1032,145 @@ the generator-only image skips them explicitly. Validators accept optional LOCKE
 types before landing; negative integer durations still reach business rules.
 
 Run the next matching SI_DM window to publish corrections. Its independent input manifest
-can add `reference_overrides` (table → CSV paths), `business_overrides` (CSV paths), and
+can add `reference_overrides` (table → fixture paths), `business_overrides` (CSV paths), and
 `provenance_overrides` (`source_id:key` → exact writing pipeline/CDC task-run IDs). Expectations
 apply these uploaded inputs to generator inputs/seeds, without reading project SQL.
 
-The `*-restore.csv` files return fixture values and set LOCKED=false. Reference restore
+### A. Refresh after a steward upload
+
+A USER upload is an assertion of every value in the submitted row, so it locks all
+supplied values, including unchanged fields.
+
+1. After both business receipts load, inspect `ods.interactions` for the six
+   `CLIENT_{ALPHA,BETA,GAMMA}-{90000,90025}` keys. Check the exact
+   `upload_id` and `updated_by` against each receipt. The `stewardship` section in
+   [scenarios.json](tests/fixtures/scenarios.json) gives the corrected query status and
+   rating for every key. In the Data panel for
+   `SI_STEWARD_BUSINESS.steward_preods_to_ods_interactions`, look up source ID 1 and
+   `CLIENT_ALPHA-90000`. Every supplied value should be locked, with steward A
+   recorded as writer of the changed query status and rating.
+2. Run SI_DM for the next window, recording its run ID. For those six keys,
+   `dm.customer_support_fact` should have exactly one active version each with the
+   corrected query status and rating, stamped with that SI_DM run ID. After the
+   following window, query the full history of those six keys. Count the versions
+   with the corrected status and rating. The count should still be one per key,
+   and the following run should have inserted no versions for the six keys.
+   Wait for both runs in the audit mirror. Set
+   `SI_STEWARD_DM_WINDOWS=<first-run-id>,<following-run-id>` and run
+   `python -m unittest discover -s tests -p test_dm_rows.py` against Trino before
+   sending further corrections or refreshes.
+3. As a USER admin, send a POST to `/api/v1/projects/support_insights/values/unlock`
+   with the JSON below and check the admin actor on the unlock event in the key's
+   History. Then deliver Alpha's `steward_refresh` scenario. For
+   `CLIENT_ALPHA-90000`, `work_time` changes from 15 to 35 while
+   `OWNER CHECKED A` and rating 4 remain. On `CLIENT_ALPHA-90025`, work time is
+   still locked at 15. Open the exact Alpha run's `alpha_preods_to_ods_interactions`
+   task values. Expect `PROTECTED_ROWS=2` and `PROTECTED_VALUES=11` when both
+   uploaded rows are in scope. The latter counts blocked changes to query status,
+   rating, source lineage fields, and the still-locked work time. Deliver
+   `replay` and `replay:2` for untouched key `CLIENT_ALPHA-90022` and verify
+   that neither write creates a lock.
+
+   ```json
+   {
+     "pipeline_code": "SI_STEWARD_BUSINESS",
+     "task_code": "steward_preods_to_ods_interactions",
+     "key": {"source_id": 1, "source_system_identifier": "CLIENT_ALPHA-90000"},
+     "columns": ["work_time"],
+     "reason": "Return work time to the source"
+   }
+   ```
+
+4. Copy the header and the Alpha row from `business-a.csv` to a new file.
+   Change `query_status` to `SECOND CHECK` and `work_time` to 35. Upload as
+   steward B. Query status remains locked and records B's writer and receipt.
+   Upload the row again with `LOCKED=false` and check the unlock event for B
+   and the new receipt. All locks on this key should be gone. Deliver
+   `steward_refresh` again. On this key the status returns to `RESOLVED`,
+   rating returns to 3, and work time stays 35.
+5. For the SCD1 reference example, use `SI_STEWARD_DS_AGENTS.steward_to_ds_agents`
+   and agent 1 in `ds.agents`. Upload `agents.xlsx` as steward A and check
+   `first_name=JOHN S8B`, its lock, writer and receipt. Send the same admin
+   unlock request with the reference pipeline and task, `key={"agent_id":1}`,
+   and `columns=["middle_name"]`. Check the unlock actor. The client feeds only
+   read this reference seed. To refresh it, grant a SERVICE viewer project
+   CAN_VIEW and pipeline CAN_UPLOAD and upload an XLSX copy with
+   `first_name=JOHN` and `middle_name=B.`. The active row keeps `JOHN S8B` and
+   takes `B.`. The exact merge task reports `PROTECTED_ROWS=1` and
+   `PROTECTED_VALUES=1`. Steward B can next upload `JOHN VERIFIED` with `B.`
+   and retain the first-name lock. Submit that row again with the native Excel
+   boolean FALSE in LOCKED. Check that all locks are gone and the release names
+   B and the receipt. Upload a fresh service workbook with `JOHN` and `C.`.
+   Check those values and zero active locks. Wait for each exact reference
+   trigger before the next upload. `dwh.ds_agents` retains SCD2 history for
+   accepted reference changes. Mixed source and human protection on one SCD2
+   target remains open.
+
+### B. Refresh after a single value edit
+
+Deliver Alpha's `late_update` first batch. On key `CLIENT_ALPHA-90023`, send
+the following POST to `/api/v1/projects/support_insights/values` as a USER admin.
+Look up the key in the same task's Data panel and verify that only `query_status`
+is locked by the admin.
+
+```json
+{
+  "pipeline_code": "SI_STEWARD_BUSINESS",
+  "task_code": "steward_preods_to_ods_interactions",
+  "key": {"source_id": 1, "source_system_identifier": "CLIENT_ALPHA-90023"},
+  "values": {"query_status": "ADMIN VERIFIED"},
+  "reason": "Verify the contact record"
+}
+```
+
+Deliver `late_update:2`. In `ods.interactions`, the status remains
+`ADMIN VERIFIED` and the contact timestamp changes from January 2 to
+January 1, 2026 at 12:00:00. In that run's
+`alpha_preods_to_ods_interactions` task values, check `PROTECTED_ROWS=1`
+and `PROTECTED_VALUES=1`. Use the
+[human overrides guide](https://github.com/etl-craft/etl-craft/blob/main/docs/guides/human-overrides.md)
+for authenticated POST examples.
+
+### Refuse files and unauthorized requests
+
+Use a separate run per row in this table. In Uploads, choose the stated pipeline,
+select the file, and keep the receipt and run IDs. Check the refusal reason in
+Uploads or the validation attempt log. The corresponding `lnd.steward_*` table
+must have zero rows for that receipt's `upload_id`.
+
+| Submit | Expected reason |
+| --- | --- |
+| Business CSV with pipes replaced by commas | Found header, expected business columns and a corrected pipe-delimited file |
+| Customer types TXT with pipes replaced by commas | Found header, expected customer type columns and a corrected pipe-delimited file |
+| Business CSV with `query_status` removed | Found header and expected `query_status` |
+| Agent workbook with `first_name` removed | Found header and expected `first_name` |
+| Business CSV with `handle_time=bad-duration` | Found value, expected BIGINT |
+| Business CSV with the Alpha row duplicated | Row 3, `CLIENT_ALPHA-90000`, expected unique key |
+| Business CSV to SI_STEWARD_DS_AGENTS | Found `.csv`, expected `.xlsx` |
+| Agent workbook to SI_STEWARD_BUSINESS | Found `.xlsx`, expected `.csv` |
+| 2,097,153-byte CSV to SI_STEWARD_BUSINESS | Expected at most 2,097,152 bytes in validation |
+| CSV above `Uploads.Max_file_mb` to SI_STEWARD_BUSINESS | Transport refuses the observed size before admitting a run |
+
+Generate size cases locally with `truncate -s 2097153 /tmp/pipeline-limit.csv`
+and `truncate -s 52428801 /tmp/blanket-limit.csv` for the default 50 MiB blanket
+limit. If the connector declares another limit, use that many MiB plus one byte.
+Remove the temporary files after the checks.
+
+In a signed-in CAN_VIEW-only session, upload a business CSV to SI_STEWARD_BUSINESS.
+Expect the account and pipeline in the refusal and a REFUSED receipt with no run.
+The upload permission is CAN_UPLOAD. The current message says the upload needs a
+viewer role or binding even for an account with project CAN_VIEW. In the same session, submit the requests in the package's
+[human overrides guide](https://github.com/etl-craft/etl-craft/blob/main/docs/guides/human-overrides.md)
+for the Alpha key and task above. Both edit and unlock require admin. Check the
+account and missing role in each response and its REFUSED entry in `AUD_ACTIONS`.
+As admin, start SI_STEWARD_BUSINESS with `run --pipeline-code SI_STEWARD_BUSINESS
+--run-key missing-upload --reason "Check required upload"` and check its
+validation attempt for `no uploaded files in this run` and `REQUIRE_UPLOADS=Y`.
+
+The [offline stewardship suite](tests/test_steward_scenarios.py) runs the upload, permission, and protection checks against SQLite and DuckDB. Include `--with openpyxl` alongside the usual offline
+test dependencies for the workbook cases.
+
+The `*-restore` files return fixture values in each pipeline’s declared format and set LOCKED=false. Reference restore
 batches include an unchanged control record. An entirely unchanged batch retains its prior
 receipt/writer; `retained_metadata`, keyed by the reference ID in a file entry, records those
 known prior values for the oracle. Duplicate file bytes are refused, including older retained

@@ -51,8 +51,8 @@ BASE = {
     },
 }
 FOLLOWUPS = ("replay", "late_update", "deletion", "correction")
-# Cases that must arrive alone: each fails its run, so a mixed batch would fail with it.
-ISOLATED = ("load_reject_over_limit", "reject_table_spike")
+# Keep failing cases and the explicit refresh of existing keys out of mixed batches.
+ISOLATED = ("load_reject_over_limit", "reject_table_spike", "steward_refresh")
 
 
 def catalog(client):
@@ -75,9 +75,7 @@ def catalog(client):
         cases["incomplete_" + name] = [[record]]
     negative = {"alpha": -1, "beta": "-1:00:00", "gamma": "-1"}[client]
     bad = {"alpha": 12, "beta": "6", "gamma": "UNKNOWN"}[client]
-    low, high = {"alpha": (1, 10), "beta": ("1", "5"), "gamma": ("WORST", "BEST")}[
-        client
-    ]
+    low, high = {"alpha": (1, 10), "beta": ("1", "5"), "gamma": ("WORST", "BEST")}[client]
     zero = {"alpha": 0, "beta": "0:00:00", "gamma": "0"}[client]
     older = {
         "alpha": "01/01/2026 12:00:00",
@@ -110,6 +108,15 @@ def catalog(client):
             "load_reject": [[row(90027, handle_time="abc"), row(90028)]],
             "load_reject_over_limit": [[row(90029, handle_time="abc")], [row(90029)]],
             "correction": [[row(90025, handle_time=negative)], [row(90025)]],
+            "steward_refresh": [
+                [
+                    row(
+                        key,
+                        work_time={"alpha": 95, "beta": "0:00:35", "gamma": "35"}[client],
+                    )
+                    for key in (90000, 90025)
+                ]
+            ],
             "reject_table_spike": [[row(key, handle_time=negative) for key in range(90030, 90035)]],
         }
     )

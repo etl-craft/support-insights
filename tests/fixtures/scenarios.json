@@ -1,7 +1,7 @@
 {
   "table_rules": {"reject_table_spike": {"client": "beta", "rule": "negative_spike", "type": "REJECT", "passed": "N", "observed": "5 of 5", "run": "FAILED"}},
   "correction_followup": {"rule": "negative_duration", "active_flag": "N", "gone_min": 1},
-  "companions": {"load_reject": [[90028, "accepted"]]},
+  "companions": {"load_reject": [[90028, "accepted"]], "steward_refresh": [[90025, "accepted"]]},
   "outcomes": {
     "set_aside": {"flags": {}, "load_reject": true, "reject_column": "handle_time", "reject_reason": "does not cast to bigint", "ods": false, "excluded_keys": 0, "ods_keys": 0},
     "accepted": {"flags": {}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1},
@@ -42,7 +42,16 @@
     "load_reject": [[90027, "set_aside"]],
     "load_reject_over_limit": [[90029, "set_aside"], [90029, "accepted"]],
     "correction": [[90025, "negative"], [90025, "accepted"]],
+    "steward_refresh": [[90000, "accepted"]],
     "reject_table_spike": [[90030, "negative", {"keys": 5}]]
+  },
+  "stewardship": {
+    "CLIENT_ALPHA-90000": {"query_status": "OWNER CHECKED A", "customer_rating": 4},
+    "CLIENT_BETA-90000": {"query_status": "OWNER CHECKED A", "customer_rating": 4},
+    "CLIENT_GAMMA-90000": {"query_status": "OWNER CHECKED A", "customer_rating": 4},
+    "CLIENT_ALPHA-90025": {"query_status": "OWNER CHECKED B", "customer_rating": 5},
+    "CLIENT_BETA-90025": {"query_status": "OWNER CHECKED B", "customer_rating": 5},
+    "CLIENT_GAMMA-90025": {"query_status": "OWNER CHECKED B", "customer_rating": 5}
   },
   "clients": {
     "alpha": {
@@ -57,7 +66,7 @@
         "incomplete_first_contact_resolution":{"RESOLVED_IN_FIRST_CONTACT":null}, "incomplete_query_status":{"STATUS_OF_CUSTOMER_INCIDENT":null}, "incomplete_solution_type":{"SOLUTION_TYPE":null}, "incomplete_customer_rating":{"RATING":null},
         "reject_identity":{}, "reject_negative_duration":{"INTERACTION_DURATION":-1}, "reject_rating":{"RATING":12}, "multi_flag":{"INTERACTION_DURATION":-1,"RATING":12,"SOLUTION_TYPE":null},
         "report_transferred":{"INTERACTION_STATUS":"TRANSFERRED"}, "boundary_rating_min":{"RATING":1}, "boundary_rating_max":{"RATING":10}, "boundary_duration_zero":{"INTERACTION_DURATION":0,"TOTAL_TIME":0},
-        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"CONTACT_DATE":"01/01/2026 12:00:00"}], "deletion":[{},{}], "correction":[{"INTERACTION_DURATION":-1},{}], "reject_table_spike":{"INTERACTION_DURATION":-1}
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"CONTACT_DATE":"01/01/2026 12:00:00"}], "deletion":[{},{}], "correction":[{"INTERACTION_DURATION":-1},{}], "steward_refresh":{"TOTAL_TIME":95}, "reject_table_spike":{"INTERACTION_DURATION":-1}
       }
     },
     "beta": {
@@ -72,7 +81,7 @@
         "incomplete_first_contact_resolution":{"FIRST_CONTACT_SOLVE":null}, "incomplete_query_status":{"INCIDENT_STATUS":null}, "incomplete_solution_type":{"TYPE_OF_RESOLUTION":null}, "incomplete_customer_rating":{"SUPPORT_RATING":null},
         "reject_identity":{}, "reject_negative_duration":{"CONTACT_DURATION":"-1:00:00"}, "reject_rating":{"SUPPORT_RATING":"6"}, "multi_flag":{"CONTACT_DURATION":"-1:00:00","SUPPORT_RATING":"6","TYPE_OF_RESOLUTION":null},
         "report_transferred":{"STATUS_OF_INTERACTION":"TRANSFERRED"}, "boundary_rating_min":{"SUPPORT_RATING":"1"}, "boundary_rating_max":{"SUPPORT_RATING":"5"}, "boundary_duration_zero":{"CONTACT_DURATION":"0:00:00","AFTER_CONTACT_WORK_TIME":"0:00:00"},
-        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_INTERACTION":"20260101120000"}], "deletion":[{},{}], "correction":[{"CONTACT_DURATION":"-1:00:00"},{}], "reject_table_spike":{"CONTACT_DURATION":"-1:00:00"}
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_INTERACTION":"20260101120000"}], "deletion":[{},{}], "correction":[{"CONTACT_DURATION":"-1:00:00"},{}], "steward_refresh":{"AFTER_CONTACT_WORK_TIME":"0:00:35"}, "reject_table_spike":{"CONTACT_DURATION":"-1:00:00"}
       }
     },
     "gamma": {
@@ -86,7 +95,7 @@
         "incomplete_first_contact_resolution":{"RESOLVED_IN_FIRST_CONTACT":null}, "incomplete_query_status":{"TICKET_STATUS":null}, "incomplete_solution_type":{"RESOLUTION_CATEGORY":null}, "incomplete_customer_rating":{"RATING":null},
         "reject_identity":{}, "reject_negative_duration":{"DURATION":"-1"}, "reject_rating":{"RATING":"UNKNOWN"}, "multi_flag":{"DURATION":"-1","RATING":"UNKNOWN","RESOLUTION_CATEGORY":null},
         "report_transferred":{"CALL_STATUS":"TRANSFERRED"}, "boundary_rating_min":{"RATING":"WORST"}, "boundary_rating_max":{"RATING":"BEST"}, "boundary_duration_zero":{"DURATION":"0","WORK_TIME":"0"},
-        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_CALL":"01012026120000"}], "deletion":[{},{}], "correction":[{"DURATION":"-1"},{}], "reject_table_spike":{"DURATION":"-1"}
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_CALL":"01012026120000"}], "deletion":[{},{}], "correction":[{"DURATION":"-1"},{}], "steward_refresh":{"WORK_TIME":"35"}, "reject_table_spike":{"DURATION":"-1"}
       },
       "outcome_overrides":{"reject_rating":"gamma_rating"}
     }

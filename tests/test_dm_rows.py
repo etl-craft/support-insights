@@ -8,21 +8,18 @@ from pathlib import Path
 
 import test_pipeline_rows
 from pipeline_oracle import eligible, expected
+from steward_fixture import fixture_rows
 
 ROOT = Path(__file__).parents[1]
 
 
-@unittest.skipUnless(
-    os.environ.get("SI_DM_INPUTS"), "set SI_DM_INPUTS after a completed DM window"
-)
+@unittest.skipUnless(os.environ.get("SI_DM_INPUTS"), "set SI_DM_INPUTS after a completed DM window")
 class DMRows(unittest.TestCase):
     def test_active_facts_match_inputs_and_reference_names(self):
         inputs = json.loads(Path(os.environ["SI_DM_INPUTS"]).read_text())
         seeds = {}
         for table in ("agents", "support_areas", "customer_types"):
-            with (
-                ROOT / "project/seeds/warehouse/ds" / table / "data.csv"
-            ).open() as stream:
+            with (ROOT / "project/seeds/warehouse/ds" / table / "data.csv").open() as stream:
                 seeds[table] = list(csv.DictReader(stream, delimiter="|"))
         for table, paths in inputs.get("reference_overrides", {}).items():
             key = {
@@ -31,12 +28,11 @@ class DMRows(unittest.TestCase):
                 "support_areas": "support_area_id",
             }[table]
             for path in paths:
-                with (ROOT / path).open() as stream:
-                    for override in csv.DictReader(stream, delimiter="|"):
-                        override.pop("LOCKED", None)
-                        seeds[table] = [
-                            row for row in seeds[table] if row[key] != override[key]
-                        ] + [override]
+                for override in fixture_rows(ROOT / path):
+                    override.pop("LOCKED", None)
+                    seeds[table] = [
+                        row for row in seeds[table] if int(row[key]) != int(override[key])
+                    ] + [override]
         corrections = {}
         numbers = {
             "source_id",
@@ -131,3 +127,52 @@ class DMRows(unittest.TestCase):
             len(actual),
             len({(r["source_id"], r["source_system_identifier"]) for r in actual}),
         )
+
+
+@unittest.skipUnless(
+    os.environ.get("SI_STEWARD_DM_WINDOWS"),
+    "set SI_STEWARD_DM_WINDOWS to the two exact SI_DM publication run IDs",
+)
+class StewardDMWindows(unittest.TestCase):
+    def test_corrections_publish_only_in_the_next_window(self):
+        first, following = map(int, os.environ["SI_STEWARD_DM_WINDOWS"].split(","))
+        self.assertTrue(0 < first < following)
+        from pipeline_oracle import query_rows, trino_connection
+
+        corrections = json.loads((ROOT / "tests/fixtures/scenarios.json").read_text())["stewardship"]
+        keys = ", ".join(f"'{value}'" for value in corrections)
+        with trino_connection() as conn:
+            windows = query_rows(
+                conn,
+                "SELECT r.pipeline_run_id, r.status AS run_status, t.status AS task_status, "
+                "t.watermark_from, t.watermark_to "
+                "FROM aud_mirror.aud_pipelines_run_log AS r "
+                "JOIN aud_mirror.aud_cfg_pipelines_history AS p ON p.pipeline_id=r.pipeline_id "
+                "JOIN aud_mirror.aud_task_run_log AS t ON t.pipeline_run_id=r.pipeline_run_id "
+                "JOIN aud_mirror.aud_cfg_tasks_history AS k ON k.task_id=t.task_id "
+                "WHERE p.current_flag='Y' AND k.current_flag='Y' "
+                "AND p.pipeline_code='SI_DM' AND k.task_code='ods_to_dm' "
+                "AND r.pipeline_run_id BETWEEN ? AND ? ORDER BY r.pipeline_run_id",
+                [first, following],
+            )
+            versions = query_rows(
+                conn,
+                "SELECT source_system_identifier, query_status, customer_rating, "
+                "pipeline_run_id, active_flag FROM dm.customer_support_fact "
+                f"WHERE source_system_identifier IN ({keys})",
+            )
+        self.assertEqual([window["pipeline_run_id"] for window in windows], [first, following])
+        for window in windows:
+            self.assertEqual(window["run_status"], "SUCCESS")
+            self.assertEqual(window["task_status"], "SUCCESS")
+            self.assertIsNotNone(window["watermark_to"])
+        self.assertEqual(windows[0]["watermark_to"], windows[1]["watermark_from"])
+        for key, correction in corrections.items():
+            rows = [row for row in versions if row["source_system_identifier"] == key]
+            self.assertFalse([row for row in rows if row["pipeline_run_id"] == following], key)
+            self.assertEqual(
+                [row for row in rows if all(row[col] == val for col, val in correction.items())],
+                [{"source_system_identifier": key, **correction,
+                  "pipeline_run_id": first, "active_flag": "Y"}],
+                key,
+            )

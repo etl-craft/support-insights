@@ -31,7 +31,7 @@ USER root
 COPY --from=uv /uv /tmp/uv
 COPY wheels/ /tmp/wheels/
 RUN /tmp/uv pip install --python /opt/etl-craft/bin/python --no-cache --compile-bytecode --link-mode=copy \\
-      --reinstall-package etl-craft "etl-craft[trino,aws] @ file:///tmp/wheels/$wheel" \\
+      --reinstall-package etl-craft "etl-craft[trino,aws,excel] @ file:///tmp/wheels/$wheel" \\
     && rm -rf /tmp/uv /tmp/wheels
 USER 10001
 DOCKER
