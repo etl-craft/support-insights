@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
+  catalog, and retention settings. Pin etl-craft at b7f346b2 (#539).
+
 - Client generators issue interaction IDs from a growing sequence starting at 100,001 instead of
   wrapping inside a fixed 10,000-key space. Every batch now brings new interactions, and one input
   in four revises one of the 5,000 most recently issued records. SI_DM loads show inserts as well

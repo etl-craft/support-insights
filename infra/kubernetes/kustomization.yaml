@@ -7,9 +7,9 @@ resources:
 images:
 - name: etl-craft-project
   newName: support-insights-project
-  newTag: e5d144e7bb256161964d0f65f9b4b6705751dc36
+  newTag: b7f346b2f36266a46d9ab544eb3d1b712edc6e81
 - name: support-insights-generator
-  newTag: e5d144e7bb256161964d0f65f9b4b6705751dc36
+  newTag: b7f346b2f36266a46d9ab544eb3d1b712edc6e81
 patches:
 - target:
     kind: Deployment
@@ -31,7 +31,7 @@ patches:
   patch: |
     - op: replace
       path: /spec/template/spec/containers/0/image
-      value: support-insights-ingestion:e5d144e7bb256161964d0f65f9b4b6705751dc36
+      value: support-insights-ingestion:b7f346b2f36266a46d9ab544eb3d1b712edc6e81
     - op: replace
       path: /spec/template/spec/containers/0/args
       value:
@@ -118,7 +118,7 @@ patches:
       path: /spec/template/spec/initContainers
       value:
       - name: upload-directories
-        image: support-insights-project:e5d144e7bb256161964d0f65f9b4b6705751dc36
+        image: support-insights-project:b7f346b2f36266a46d9ab544eb3d1b712edc6e81
         command: ["/bin/sh", "-c", "mkdir -p /shared/uploads /shared/processed_uploads"]
         securityContext:
           allowPrivilegeEscalation: false
@@ -156,3 +156,14 @@ patches:
         valueFrom:
           fieldRef:
             fieldPath: metadata.uid
+
+
+- target:
+    kind: Deployment
+    name: etl-craft-(controller|ui)|agent-.*
+  patch: |
+    - op: add
+      path: /spec/template/spec/containers/0/envFrom/-
+      value:
+        configMapRef:
+          name: support-insights-environment

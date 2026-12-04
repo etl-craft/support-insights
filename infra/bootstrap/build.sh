@@ -18,6 +18,7 @@ else
   uv build --directory .state/etl-craft --wheel --out-dir "$image_context/wheels"
 fi
 cp .state/etl-craft/docs/deploying/Dockerfile "$image_context/Dockerfile"
+printf '\nENTRYPOINT ["/bin/sh", "/project/require-profile.sh", "etl-craft"]\n' >> "$image_context/Dockerfile"
 cp -R project "$image_context/project"
 set -- "$image_context"/wheels/etl_craft-*-py3-none-any.whl
 [ "$#" -eq 1 ] || { echo 'Expected one locally built package wheel; inspect the pinned package build' >&2; exit 1; }

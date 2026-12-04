@@ -10,10 +10,12 @@ spec:
     fsGroup: 10001
   containers:
   - name: admin
-    image: support-insights-project:e5d144e7bb256161964d0f65f9b4b6705751dc36
+    image: support-insights-project:b7f346b2f36266a46d9ab544eb3d1b712edc6e81
     imagePullPolicy: Never
-    command: [sh, -c, 'sleep 3600']
+    command: [sh, /project/require-profile.sh, sleep, '3600']
     envFrom:
+    - configMapRef:
+        name: support-insights-environment
     - secretRef:
         name: etl-craft-engine
     resources:

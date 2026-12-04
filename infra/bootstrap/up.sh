@@ -4,6 +4,7 @@
 # (setup tables, seeds, reference copies) with schedules enabled. It runs the README's steps.
 #   ETL_CRAFT_WHEEL  install this candidate wheel instead of building one at ci/PACKAGE_COMMIT
 set -eu
+sh project/require-profile.sh
 umask 077
 api=http://localhost:8080
 sh infra/bootstrap/cluster.sh
@@ -47,7 +48,7 @@ finish() {
 }
 
 $cli alert-channel set --project support_insights --name support_team --kind EMAIL \
-  --recipients support-team@example.test --reason 'Demo failure alerts'
+  --recipients "$(python3 infra/bootstrap/render-profile.py --alert-recipient)" --reason 'Demo failure alerts'
 bootstrap_project=$(mktemp -d)
 cp project/craft-connector.yml "$bootstrap_project/"
 cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"

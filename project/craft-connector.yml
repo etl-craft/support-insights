@@ -3,66 +3,196 @@
 # variable, never a value.
 Secrets:
   Source_type: ENVIRONMENT  # value
+  Profile: ETL_CRAFT_PROFILE  # variable
 Orchestration:
   Project: support_insights  # value
   Api_address: 0.0.0.0:8730  # value
   Log_dir: /state/logs  # value
-  # One retry rides out a passing outage (the API restarting behind its proxy); RETRY_ON stays
-  # TRANSIENT, so a refused record or bad SQL still fails at once.
-  Retries: 1  # value
-  # A hung task fails after 15 minutes instead of holding its run open; real tasks take under a minute.
-  Task_timeout_seconds: 900  # value
-  Email:
-    Host: mailpit  # value
-    Port: 1025  # value
-    From_address: etl-craft@example.test  # value
-    Tls_mode: NONE  # value
+  Retry_on: TRANSIENT  # value
+  dev:
+    Task_timeout_seconds: 1800  # value
+    Retries: 2  # value
+    Db_pool_size: 2  # value
+    Email:
+      Host: mailpit.default.svc.cluster.local  # value
+      Port: 1025  # value
+      From_address: etl-craft-dev@example.test  # value
+      Tls_mode: NONE  # value
+  sit:
+    Task_timeout_seconds: 1200  # value
+    Retries: 2  # value
+    Db_pool_size: 2  # value
+    Email:
+      Host: mailpit.default.svc.cluster.local  # value
+      Port: 1025  # value
+      From_address: etl-craft-sit@example.test  # value
+      Tls_mode: NONE  # value
+  uat:
+    Task_timeout_seconds: 900  # value
+    Retries: 1  # value
+    Db_pool_size: 2  # value
+    Email:
+      Host: mailpit.default.svc.cluster.local  # value
+      Port: 1025  # value
+      From_address: etl-craft-uat@example.test  # value
+      Tls_mode: NONE  # value
+  prod:
+    Task_timeout_seconds: 600  # value
+    Retries: 1  # value
+    Db_pool_size: 10  # value
+    Email:
+      Host: mailpit.default.svc.cluster.local  # value
+      Port: 1025  # value
+      From_address: etl-craft-prod@example.test  # value
+      Tls_mode: NONE  # value
 Deployment:
   Profile: CONTROLLER_AGENTS  # value
 Engine:
   dev:
-    Jdbc_url: ENGINE_JDBC_URL  # variable
-    Listen_jdbc_url: jdbc:postgresql://engine-rw:5432/etl_craft  # value
+    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_dev  # value
+    Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_dev  # value
+    User: etl_craft_dev  # value
+    Auth_mode: PASSWORD  # value
+    Secret: ENGINE_SECRET  # variable — set ENGINE_DEV_SECRET
+    Schema: etl_craft  # value
+  sit:
+    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_sit  # value
+    Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_sit  # value
+    User: etl_craft_sit  # value
+    Auth_mode: PASSWORD  # value
+    Secret: ENGINE_SECRET  # variable — set ENGINE_SIT_SECRET
+    Schema: etl_craft  # value
+  uat:
+    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_uat  # value
+    Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_uat  # value
+    User: etl_craft_uat  # value
+    Auth_mode: PASSWORD  # value
+    Secret: ENGINE_SECRET  # variable — set ENGINE_UAT_SECRET
+    Schema: etl_craft  # value
+  prod:
+    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft  # value
+    Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft  # value
     User: etl_craft  # value
     Auth_mode: PASSWORD  # value
-    Secret: ENGINE_PASSWORD  # variable
+    Secret: ENGINE_SECRET  # variable — set ENGINE_PROD_SECRET
     Schema: etl_craft  # value
 Warehouse:
   Name: Trino  # value
   Table_format: ICEBERG  # value
   dev:
-    Jdbc_url: jdbc:trino://trino:8080/warehouse/aud_mirror  # value
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_dev/aud_mirror?http_scheme=https  # value
+    Schema: aud_mirror  # value
+    User: si_dev  # value
+    Auth_mode: PASSWORD  # value
+    Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_DEV_SECRET
+  sit:
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_sit/aud_mirror?http_scheme=https  # value
+    Schema: aud_mirror  # value
+    User: si_sit  # value
+    Auth_mode: PASSWORD  # value
+    Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_SIT_SECRET
+  uat:
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_uat/aud_mirror?http_scheme=https  # value
+    Schema: aud_mirror  # value
+    User: si_uat  # value
+    Auth_mode: PASSWORD  # value
+    Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_UAT_SECRET
+  prod:
+    # The resident demo keeps its current service until the separately approved TLS/PASSWORD cutover.
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8080/warehouse/aud_mirror  # value
     Schema: aud_mirror  # value
     User: etl_craft  # value
     Auth_mode: NONE  # value
 Cloning:
   Every_minutes: 5  # value
   dev:
+    Enabled: false  # value
+    Scope: AUD  # value
+  sit:
+    Enabled: true  # value
+    Scope: AUD  # value
+  uat:
+    Enabled: false  # value
+    Scope: AUD  # value
+  prod:
     Enabled: true  # value
     Scope: AUD  # value
 Docs_site:
   Trusted_proxies:
   - 10.42.0.0/16  # value
+  # Teams may turn code and live definitions off per profile.
+  dev:
+    Show_definition: true  # value
+  sit:
+    Show_definition: true  # value
+  uat:
+    Show_definition: true  # value
+  prod:
+    Show_definition: true  # value
 Object_stores:
-  lake:
-    Endpoint: http://minio-lake:9000  # value
+  lake-dev:
+    Endpoint: http://minio-lake.default.svc.cluster.local:9000  # value
     Region: us-east-1  # value
     Url_style: PATH  # value
     Auth_mode: KEYS  # value
-    Access_key_id: LAKE_ACCESS_KEY  # variable
-    Secret_access_key: LAKE_SECRET_KEY  # variable
+    Access_key_id: LAKE_DEV_ACCESS_KEY_ID  # variable
+    Secret_access_key: LAKE_DEV_SECRET_ACCESS_KEY  # variable
+  lake-sit:
+    Endpoint: http://minio-lake.default.svc.cluster.local:9000  # value
+    Region: us-east-1  # value
+    Url_style: PATH  # value
+    Auth_mode: KEYS  # value
+    Access_key_id: LAKE_SIT_ACCESS_KEY_ID  # variable
+    Secret_access_key: LAKE_SIT_SECRET_ACCESS_KEY  # variable
+  lake-uat:
+    Endpoint: http://minio-lake.default.svc.cluster.local:9000  # value
+    Region: us-east-1  # value
+    Url_style: PATH  # value
+    Auth_mode: KEYS  # value
+    Access_key_id: LAKE_UAT_ACCESS_KEY_ID  # variable
+    Secret_access_key: LAKE_UAT_SECRET_ACCESS_KEY  # variable
+  lake-prod:
+    Endpoint: http://minio-lake.default.svc.cluster.local:9000  # value
+    Region: us-east-1  # value
+    Url_style: PATH  # value
+    Auth_mode: KEYS  # value
+    Access_key_id: LAKE_PROD_ACCESS_KEY_ID  # variable
+    Secret_access_key: LAKE_PROD_SECRET_ACCESS_KEY  # variable
+# Flat selectors for PROD's existing keys. Bootstrap renders these two sections for the selected profile.
 Artifacts:
   Store: s3://bundles/support-insights  # value
-  Profile: lake  # value
+  Profile: lake-prod  # value
 Logs:
   Store: s3://logs/support-insights  # value
-  Profile: lake  # value
+  Profile: lake-prod  # value
 Retention:
-  Run_history_days: 7  # value
-  Attempt_log_days: 2  # value
-  Consumption_days: 7  # value
-  Interventions_days: 30  # value
-  Config_history_days: 30  # value
-  Daily_at: 03:00  # value
+  dev:
+    Run_history_days: 3  # value
+    Attempt_log_days: 3  # value
+    Consumption_days: 3  # value
+    Interventions_days: 7  # value
+    Config_history_days: 7  # value
+    Daily_at: "03:00"  # value
+  sit:
+    Run_history_days: 7  # value
+    Attempt_log_days: 7  # value
+    Consumption_days: 7  # value
+    Interventions_days: 7  # value
+    Config_history_days: 7  # value
+    Daily_at: "03:00"  # value
+  uat:
+    Run_history_days: 14  # value
+    Attempt_log_days: 14  # value
+    Consumption_days: 14  # value
+    Interventions_days: 14  # value
+    Config_history_days: 14  # value
+    Daily_at: "03:00"  # value
+  prod:
+    Run_history_days: 90  # value
+    Attempt_log_days: 30  # value
+    Consumption_days: 90  # value
+    Interventions_days: 90  # value
+    Config_history_days: 90  # value
+    Daily_at: "03:00"  # value
 Privacy:
   Hmac_secret: PRIVACY_HMAC  # variable
