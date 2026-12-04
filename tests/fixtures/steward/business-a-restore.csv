@@ -1,2 +1,4 @@
 source_id|source_system_identifier|agent_id|interaction_date|support_area_id|interaction_status|interaction_type|customer_type_id|handle_time|work_time|first_contact_resolution|query_status|solution_type|customer_rating|LOCKED
-1|CLIENT_ALPHA-9000|1|2026-05-27 12:00:00|1|COMPLETED|CALL|1|223|160|true|PENDING CUSTOMER UPDATE|SELF-HELP OPTION|3|false
+1|CLIENT_ALPHA-90000|1|2026-01-02 12:00:00|1|COMPLETED|CALL|1|60|15|true|RESOLVED|SELF-HELP OPTION|3|false
+2|CLIENT_BETA-90000|11|2026-01-02 12:00:00|11|COMPLETED|CALL|11|60|15|true|RESOLVED|SELF-HELP OPTION|3|false
+3|CLIENT_GAMMA-90000|21|2026-01-02 12:00:00|21|COMPLETED|CALL|21|60|15|true|RESOLVED|SELF-HELP OPTION|3|false

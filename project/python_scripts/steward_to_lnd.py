@@ -1,5 +1,7 @@
 """Stream accepted steward files into the task's typed, upload-attributed landing batch."""
 
+from pathlib import Path
+
 from etl_craft.scripting import ScriptResult, UploadReader
 
 
@@ -9,7 +11,9 @@ def run(task):
     def rows():
         for upload in task.uploads:
             task.logger.info("upload %s", upload.upload_id)
-            stream = UploadReader(upload, "CSV").rows(
+            # FILE_VALIDATION already checked the extension against the pipeline format.
+            file_format = Path(upload.file_name).suffix[1:].upper()
+            stream = UploadReader(upload, file_format).rows(
                 schema={
                     "LOCKED": bool,
                     "is_active": bool,

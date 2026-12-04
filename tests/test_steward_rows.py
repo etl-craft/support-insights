@@ -1,6 +1,5 @@
 """Uploaded CSVs independently define expected stewarded rows and per-row writers."""
 
-import csv
 import json
 import os
 import unittest
@@ -8,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 import test_pipeline_rows
+from steward_fixture import fixture_rows
 
 ROOT = Path(__file__).parents[1]
 
@@ -33,18 +33,16 @@ class StewardRows(unittest.TestCase):
     def wanted(self, files):
         result = []
         for file in files:
-            with (ROOT / file["fixture"]).open() as stream:
-                for row in csv.DictReader(stream, delimiter="|"):
-                    row.pop("LOCKED", None)
-                    row |= {
-                        "upload_id": str(file["upload_id"]),
-                        "created_by": file["account"],
-                        "updated_by": file["account"],
-                    }
-                    row |= file.get("retained_metadata", {}).get(
-                        row[next(iter(row))], {}
-                    )
-                    result.append(row)
+            for row in fixture_rows(ROOT / file["fixture"]):
+                row.pop("LOCKED", None)
+                row = {key: normalized(value) for key, value in row.items()}
+                row |= {
+                    "upload_id": str(file["upload_id"]),
+                    "created_by": file["account"],
+                    "updated_by": file["account"],
+                }
+                row |= file.get("retained_metadata", {}).get(row[next(iter(row))], {})
+                result.append(row)
         return result
 
     def compare(self, table, wanted, keys, *, actors=False, stage=False):

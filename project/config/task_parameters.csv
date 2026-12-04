@@ -421,7 +421,7 @@ SI_SETUP,setup_lnd_steward_ds_agents,POOL,warehouse,Y
 SI_SETUP,setup_lnd_steward_ds_agents,MEMORY_REQUEST_MB,128,Y
 SI_SETUP,setup_lnd_steward_ds_agents,CPU_REQUEST,1,Y
 SI_STEWARD_DS_AGENTS,validate_file,SCRIPT_FILE,validation_scripts/agents.py,Y
-SI_STEWARD_DS_AGENTS,validate_file,FILE_FORMAT,CSV,Y
+SI_STEWARD_DS_AGENTS,validate_file,FILE_FORMAT,XLSX,Y
 SI_STEWARD_DS_AGENTS,validate_file,REQUIRE_UPLOADS,Y,Y
 SI_STEWARD_DS_AGENTS,validate_file,MAX_FILE_MB,2,Y
 SI_STEWARD_DS_AGENTS,validate_file,POOL,ingestion,Y
@@ -460,7 +460,7 @@ SI_SETUP,setup_lnd_steward_ds_customer_types,POOL,warehouse,Y
 SI_SETUP,setup_lnd_steward_ds_customer_types,MEMORY_REQUEST_MB,128,Y
 SI_SETUP,setup_lnd_steward_ds_customer_types,CPU_REQUEST,1,Y
 SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,SCRIPT_FILE,validation_scripts/customer_types.py,Y
-SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,FILE_FORMAT,CSV,Y
+SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,FILE_FORMAT,TXT,Y
 SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,REQUIRE_UPLOADS,Y,Y
 SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,MAX_FILE_MB,2,Y
 SI_STEWARD_DS_CUSTOMER_TYPES,validate_file,POOL,ingestion,Y

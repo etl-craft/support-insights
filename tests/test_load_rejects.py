@@ -4,6 +4,7 @@ import ast
 import csv
 import os
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -22,7 +23,7 @@ REJECTS = STAGE + "__rejects"
 ODS = "ods.interactions"
 
 
-def write_local_config(path):
+def write_local_config(path, *, stewardship=False):
     """Keep the project's CDC-to-ODS tasks, with local scheduling and DuckDB syntax."""
     tasks = {"setup_pre_ods_customer_support_stage"}
     for target in ODS_TABLES:
@@ -31,6 +32,24 @@ def write_local_config(path):
         tasks.add(f"setup_cdc_client_{client}_cs_data")
         tasks.update(f"{client}_{name}" for name in ("preods_delete", "cdc_to_preods", "rules"))
         tasks.update(f"{client}_preods_to_ods_{target}" for target in ODS_TABLES)
+    pipelines = {"SI_SETUP", *("SI_CLIENT_" + c.upper() for c in TRUTH["clients"])}
+    if stewardship:
+        with (ROOT / "project/config/tasks.csv").open() as stream:
+            for row in csv.DictReader(stream):
+                pipeline, task = row["PIPELINE_CODE"], row["TASK_CODE"]
+                if pipeline.startswith("SI_STEWARD_") or pipeline == "SI_REFERENCE":
+                    pipelines.add(pipeline)
+                    if row["HANDLER"] != "ALERT":
+                        tasks.add(task)
+                if pipeline == "SI_SETUP" and task.startswith(
+                    (
+                        "setup_lnd_steward_",
+                        "setup_prs_steward_",
+                        "setup_cdc_steward_",
+                        "setup_dwh_",
+                    )
+                ):
+                    tasks.add(task)
     for source in (ROOT / "project/config").glob("*.csv"):
         with (
             source.open(newline="") as inp,
@@ -45,19 +64,29 @@ def write_local_config(path):
                 if "TASK_CODE" in row and row["TASK_CODE"] not in tasks:
                     continue
                 if source.stem == "pipelines":
-                    if row["PIPELINE_CODE"] not in {
-                        "SI_SETUP",
-                        *("SI_CLIENT_" + c.upper() for c in TRUTH["clients"]),
-                    }:
+                    if row["PIPELINE_CODE"] not in pipelines:
                         continue
-                    row.update(MAX_PARALLEL_TASKS="1", RUN_SCHEDULE="", AUTO_RESTART_CONDITION="")
-                if row.get("TASK_CODE", "").endswith("_preods_delete") and "RUN_CONDITION" in row:
-                    row["RUN_CONDITION"] = ""  # The fixture supplies the CDC delivery.
-                if row.get("PARAMETER_NAME") in {"POOL", "MEMORY_REQUEST_MB", "CPU_REQUEST"}:
+                    row.update(
+                        MAX_PARALLEL_TASKS="1",
+                        RUN_SCHEDULE="",
+                        AUTO_RESTART_CONDITION="",
+                    )
+                if (
+                    row.get("PIPELINE_CODE", "").startswith("SI_CLIENT_")
+                    and row.get("TASK_CODE", "").endswith("_preods_delete")
+                    and "RUN_CONDITION" in row
+                ):
+                    row["RUN_CONDITION"] = ""  # The fixture supplies the client CDC delivery.
+                if row.get("PARAMETER_NAME") in {
+                    "POOL",
+                    "MEMORY_REQUEST_MB",
+                    "CPU_REQUEST",
+                }:
                     continue
                 if row.get("PARAMETER_NAME") == "SCRIPT_FILE":
                     script = Path(row["PARAMETER_VALUE"])
                     sql = (ROOT / "project" / script).read_text()
+                    (path / script).parent.mkdir(exist_ok=True)
                     if script.stem.endswith("_cdc_to_preods"):
                         sql = sqlglot.transpile(sql, read="trino", write="duckdb")[0]
                     (path / script).write_text(sql)
@@ -66,10 +95,13 @@ def write_local_config(path):
 
 @pytest.fixture(scope="module")
 def project(tmp_path_factory):
-    path = tmp_path_factory.mktemp("load-rejects")
+    return local_project(tmp_path_factory.mktemp("load-rejects"))
+
+
+def local_project(path, *, stewardship=False):
     for folder in ("config", "sql_scripts", "python_scripts", "logs", "migrations"):
         (path / folder).mkdir()
-    write_local_config(path)
+    write_local_config(path, stewardship=stewardship)
     connector = (
         (ROOT / "ci/craft-connector.yml").read_text().replace("__BUNDLES__", str(path / "bundles"))
     )
@@ -107,8 +139,22 @@ def project(tmp_path_factory):
 
     password = secrets.token_urlsafe(24) + "\n"
     cli("init-db", bootstrap=True)
-    cli("setup", "--admin-name", "tester", "--password-stdin", bootstrap=True, password=password)
-    cli("login", "--name", "tester", "--password-stdin", bootstrap=True, password=password)
+    cli(
+        "setup",
+        "--admin-name",
+        "tester",
+        "--password-stdin",
+        bootstrap=True,
+        password=password,
+    )
+    cli(
+        "login",
+        "--name",
+        "tester",
+        "--password-stdin",
+        bootstrap=True,
+        password=password,
+    )
     cli(
         "project",
         "add",
@@ -124,15 +170,33 @@ def project(tmp_path_factory):
     )
     with duckdb.connect(str(path / "warehouse.duckdb")) as db:
         db.execute((ROOT / "ci/warehouse.sql").read_text())
-        for seed in ("sources", "agents", "support_areas", "customer_types"):
+        if stewardship:
+            shutil.copytree(ROOT / "project/seeds", path / "seeds")
+            shutil.copytree(
+                ROOT / "project/validation_scripts",
+                path / "validation_scripts",
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+        for seed in () if stewardship else ("sources", "agents", "support_areas", "customer_types"):
             file = ROOT / f"project/seeds/warehouse/ds/{seed}/data.csv"
             db.execute(
-                f"CREATE TABLE ds.{seed} AS SELECT * FROM read_csv(?, delim='|')", [str(file)]
+                f"CREATE TABLE ds.{seed} AS SELECT * FROM read_csv(?, delim='|')",
+                [str(file)],
             )
-        for column in ("pipeline_run_id", "pipeline_id", "task_run_id", "row_id"):
-            db.execute(f"ALTER TABLE ds.sources ADD COLUMN {column} BIGINT")
+        if not stewardship:
+            for column in ("pipeline_run_id", "pipeline_id", "task_run_id", "row_id"):
+                db.execute(f"ALTER TABLE ds.sources ADD COLUMN {column} BIGINT")
     cli("deploy")
-    cli("run", "--pipeline-code", "SI_SETUP", "--run-key", "setup", "--reason", "offline setup")
+    cli(
+        "run",
+        "--pipeline-code",
+        "SI_SETUP",
+        "--run-key",
+        "setup",
+        "--reason",
+        "offline setup",
+    )
     return path, cli
 
 

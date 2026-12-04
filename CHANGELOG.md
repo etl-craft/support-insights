@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Demonstrate stewardship on deterministic Alpha, Beta and Gamma records. Agents use XLSX,
+  customer types use pipe-delimited TXT, and business interactions and support areas use CSV.
+  The project image includes Excel support and pins etl-craft #537 for staged XLSX uploads.
+
 - Pin the demo to etl-craft #531. Normal rule checks retire flags for deleted stage rows.
   Client appends set incompatible durations aside in the PRE_ODS reject table. Beta accepts
   H:MM:SS and whole seconds. Check 2 reports load rejects separately from rule flags.
