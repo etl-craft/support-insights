@@ -51,6 +51,8 @@ BASE = {
     },
 }
 FOLLOWUPS = ("replay", "late_update", "deletion", "correction")
+# Cases that must arrive alone: each fails its run, so a mixed batch would fail with it.
+ISOLATED = ("load_reject_over_limit", "reject_table_spike")
 
 
 def catalog(client):
@@ -108,6 +110,7 @@ def catalog(client):
             "load_reject": [[row(90027, handle_time="abc"), row(90028)]],
             "load_reject_over_limit": [[row(90029, handle_time="abc")], [row(90029)]],
             "correction": [[row(90025, handle_time=negative)], [row(90025)]],
+            "reject_table_spike": [[row(90030, handle_time=negative)] * 5],
         }
     )
     return cases
@@ -128,16 +131,17 @@ def select(parser, client):
     args = parser.parse_args()
     if args.input is not None and args.scenario:
         parser.error("use either a record count or --scenario")
-    if (
-        any(s.split(":")[0] == "load_reject_over_limit" for s in args.scenario or [])
-        and len(args.scenario) > 1
-    ):
-        parser.error("deliver load_reject_over_limit in its own batch")
+    for alone in ISOLATED:
+        if (
+            any(s.split(":")[0] == alone for s in args.scenario or [])
+            and len(args.scenario) > 1
+        ):
+            parser.error(f"deliver {alone} in its own batch")
     records = []
     for selection in args.scenario or ():
         name, _, second = selection.partition(":")
         names = (
-            [c for c in cases if c != "load_reject_over_limit"]
+            [c for c in cases if c not in ISOLATED]
             if name == "all"
             else [name]
         )

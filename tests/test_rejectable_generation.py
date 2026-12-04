@@ -153,7 +153,7 @@ def test_generator_writes_fixture(client, tmp_path):
                 name, _, second = selection.partition(":")
                 selected = (later if second else cases) if name == "all" else [name]
                 for case in selected:
-                    if name == "all" and case == "load_reject_over_limit":
+                    if name == "all" and case in scenarios.ISOLATED:
                         continue
                     wanted.extend(expected(client, case, int(bool(second))))
             assert wire == wanted, (client, names)
@@ -284,6 +284,8 @@ def test_source_fields_reach_the_named_rules(client):
             for rule in csv.DictReader(stream):
                 if rule["TASK_CODE"] != client + "_rules":
                     continue
+                if rule["BUSINESS_RULE_LEVEL"] != "ROW":
+                    continue  # Table checks: test_table_rules_judge_the_batch_and_the_table.
                 predicate = rule["BUSINESS_RULE_SQL"].replace(
                     "$$rows_in_scope", "stage"
                 )
@@ -291,3 +293,73 @@ def test_source_fields_reach_the_named_rules(client):
                     name = rule["BUSINESS_RULE_NAME"].removeprefix(client + " ")
                     actual[stage_id - 1000][name] = rule["BUSINESS_RULE_TYPE"]
         assert actual == wanted
+
+
+def table_rules():
+    with (ROOT / "project/config/business_rules.csv").open() as stream:
+        return {
+            r["BUSINESS_RULE_NAME"]: r
+            for r in csv.DictReader(stream)
+            if r["BUSINESS_RULE_LEVEL"] == "TABLE"
+        }
+
+
+def judge(db, rule):
+    import sqlglot
+
+    sql = rule["BUSINESS_RULE_SQL"].replace("$$rows_in_scope", "stage")
+    sql = sqlglot.transpile(sql, read="trino", write="duckdb")[0]
+    [row] = db.execute(sql).fetchall()
+    return row[:2]
+
+
+def test_table_rules_judge_the_batch_and_the_table():
+    """The spike batch fails Beta's REJECT check; every other delivery passes it."""
+    import duckdb
+
+    rules = table_rules()
+    assert {(n, r["BUSINESS_RULE_TYPE"]) for n, r in rules.items()} == {
+        ("beta negative_spike", "REJECT"),
+        ("beta transferred_share", "REPORT"),
+    }
+    expected_rule = TRUTH["table_rules"]["reject_table_spike"]
+    spike = rules[f"beta {expected_rule['rule']}"]
+    negative = {"negative", "multi"}
+
+    def batch(cases):
+        rows = []
+        for case in cases:
+            for native_id, outcome, *copies in TRUTH["cases"][case][:1]:
+                bad = -1 if outcome in negative else 60
+                rows += [("BETA", bad, 60)] * (copies[0] if copies else 1)
+        return rows
+
+    with duckdb.connect() as db:
+        db.execute("CREATE TABLE stage (load_source VARCHAR, handle_time BIGINT, work_time BIGINT)")
+        mixed = [c for c in TRUTH["cases"] if c not in scenarios.ISOLATED]
+        for cases, wanted in (
+            (["reject_table_spike"], (expected_rule["passed"], expected_rule["observed"])),
+            (mixed, ("Y", None)),
+            (["reject_negative_duration"], ("Y", "1 of 1")),
+        ):
+            db.execute("DELETE FROM stage")
+            db.executemany("INSERT INTO stage VALUES (?, ?, ?)", batch(cases))
+            # Another client's rows in the same stage never count toward Beta's batch.
+            db.execute("INSERT INTO stage VALUES ('ALPHA', -1, -1)")
+            passed, observed = judge(db, spike)
+            assert passed == wanted[0], cases
+            assert wanted[1] is None or observed == wanted[1]
+
+        share = rules["beta transferred_share"]
+        db.execute("CREATE SCHEMA ods")
+        db.execute(
+            "CREATE TABLE ods.interactions (source_system_identifier VARCHAR, interaction_status VARCHAR)"
+        )
+        for transferred, wanted in ((1, ("Y", "1 of 4")), (2, ("N", "2 of 4"))):
+            db.execute("DELETE FROM ods.interactions")
+            db.executemany(
+                "INSERT INTO ods.interactions VALUES (?, ?)",
+                [(f"CLIENT_BETA-{i}", "TRANSFERRED" if i < transferred else "COMPLETED") for i in range(4)]
+                + [("CLIENT_ALPHA-1", "TRANSFERRED")],
+            )
+            assert judge(db, share) == wanted
