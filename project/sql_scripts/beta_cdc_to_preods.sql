@@ -11,23 +11,33 @@ SELECT
     END AS interaction_status,
     c.type_of_interaction AS interaction_type,
     t.customer_type_id AS customer_type_id,
-    (
-        TRY_CAST(SPLIT_PART(c.contact_duration, ':', 1) AS BIGINT) * 3600
-        + TRY_CAST(SPLIT_PART(c.contact_duration, ':', 2) AS BIGINT) * 60
-        + TRY_CAST(SPLIT_PART(c.contact_duration, ':', 3) AS BIGINT)
-    ) AS handle_time,
-    (
-        TRY_CAST(SPLIT_PART(c.after_contact_work_time, ':', 1) AS BIGINT) * 3600
-        + TRY_CAST(SPLIT_PART(c.after_contact_work_time, ':', 2) AS BIGINT) * 60
-        + TRY_CAST(SPLIT_PART(c.after_contact_work_time, ':', 3) AS BIGINT)
-    ) AS work_time,
+    CASE
+        WHEN TRIM(c.contact_duration) = '' THEN NULL
+        WHEN REGEXP_LIKE(c.contact_duration, '^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$')
+        THEN COALESCE(CAST(TRY(
+            CAST(SPLIT_PART(c.contact_duration, ':', 1) AS BIGINT) * 3600
+            + CAST(SPLIT_PART(c.contact_duration, ':', 2) AS BIGINT) * 60
+            + CAST(SPLIT_PART(c.contact_duration, ':', 3) AS BIGINT)
+        ) AS VARCHAR), c.contact_duration)
+        ELSE c.contact_duration
+    END AS handle_time,
+    CASE
+        WHEN TRIM(c.after_contact_work_time) = '' THEN NULL
+        WHEN REGEXP_LIKE(c.after_contact_work_time, '^-?[0-9]+:[0-5][0-9]:[0-5][0-9]$')
+        THEN COALESCE(CAST(TRY(
+            CAST(SPLIT_PART(c.after_contact_work_time, ':', 1) AS BIGINT) * 3600
+            + CAST(SPLIT_PART(c.after_contact_work_time, ':', 2) AS BIGINT) * 60
+            + CAST(SPLIT_PART(c.after_contact_work_time, ':', 3) AS BIGINT)
+        ) AS VARCHAR), c.after_contact_work_time)
+        ELSE c.after_contact_work_time
+    END AS work_time,
     CASE c.first_contact_solve
         WHEN 'TRUE' THEN TRUE
         WHEN 'FALSE' THEN FALSE
     END AS first_contact_resolution,
     c.incident_status AS query_status,
     c.type_of_resolution AS solution_type,
-    TRY_CAST(c.support_rating AS BIGINT) AS customer_rating,
+    c.support_rating AS customer_rating,
     'BETA' AS load_source,
     c.row_id AS source_record_id,
     c.pipeline_run_id AS source_pipeline_run_id,

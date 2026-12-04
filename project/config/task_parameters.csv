@@ -165,6 +165,7 @@ SI_CLIENT_ALPHA,alpha_preods_delete,POOL,warehouse,Y
 SI_CLIENT_ALPHA,alpha_preods_delete,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_ALPHA,alpha_preods_delete,CPU_REQUEST,1,Y
 SI_CLIENT_ALPHA,alpha_cdc_to_preods,SQL_ACTION,APPEND_TABLE,Y
+SI_CLIENT_ALPHA,alpha_cdc_to_preods,REJECT_LIMIT,50%,Y
 SI_CLIENT_ALPHA,alpha_cdc_to_preods,SCRIPT_FILE,sql_scripts/alpha_cdc_to_preods.sql,Y
 SI_CLIENT_ALPHA,alpha_cdc_to_preods,POOL,warehouse,Y
 SI_CLIENT_ALPHA,alpha_cdc_to_preods,MEMORY_REQUEST_MB,128,Y
@@ -257,6 +258,7 @@ SI_CLIENT_BETA,beta_preods_delete,POOL,warehouse,Y
 SI_CLIENT_BETA,beta_preods_delete,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_BETA,beta_preods_delete,CPU_REQUEST,1,Y
 SI_CLIENT_BETA,beta_cdc_to_preods,SQL_ACTION,APPEND_TABLE,Y
+SI_CLIENT_BETA,beta_cdc_to_preods,REJECT_LIMIT,50%,Y
 SI_CLIENT_BETA,beta_cdc_to_preods,SCRIPT_FILE,sql_scripts/beta_cdc_to_preods.sql,Y
 SI_CLIENT_BETA,beta_cdc_to_preods,POOL,warehouse,Y
 SI_CLIENT_BETA,beta_cdc_to_preods,MEMORY_REQUEST_MB,128,Y
@@ -366,6 +368,7 @@ SI_CLIENT_GAMMA,gamma_preods_delete,POOL,warehouse,Y
 SI_CLIENT_GAMMA,gamma_preods_delete,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_GAMMA,gamma_preods_delete,CPU_REQUEST,1,Y
 SI_CLIENT_GAMMA,gamma_cdc_to_preods,SQL_ACTION,APPEND_TABLE,Y
+SI_CLIENT_GAMMA,gamma_cdc_to_preods,REJECT_LIMIT,50%,Y
 SI_CLIENT_GAMMA,gamma_cdc_to_preods,SCRIPT_FILE,sql_scripts/gamma_cdc_to_preods.sql,Y
 SI_CLIENT_GAMMA,gamma_cdc_to_preods,POOL,warehouse,Y
 SI_CLIENT_GAMMA,gamma_cdc_to_preods,MEMORY_REQUEST_MB,128,Y

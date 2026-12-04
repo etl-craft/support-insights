@@ -297,7 +297,7 @@ def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]
             "unchanged": keys - inserted - updated}, problems
 
 
-def ods_outcome(client: str, run_id: int, rules_run: int, changes: int) -> tuple[dict, list[str]]:
+def ods_outcome(client: str, run_id: int, rules_run: int, changes: int, set_aside: int) -> tuple[dict, list[str]]:
     """This run's staged changes: REJECT-flagged rows stay out of ODS, every other row is in it."""
     stage = (f"warehouse.pre_ods.customer_support_stage s WHERE s.load_source = '{client.upper()}' "
              f"AND s.source_pipeline_run_id = {run_id}")
@@ -320,8 +320,8 @@ def ods_outcome(client: str, run_id: int, rules_run: int, changes: int) -> tuple
                     f"sum(CASE WHEN {rejected} AND {in_ods} THEN 1 ELSE 0 END) AS leaked FROM {stage}")[0]
     reject_keys = int(outcome["rejected"] or 0)
     problems = []
-    if staged != changes:
-        problems.append(f"the stage holds {staged} row(s) of run {run_id}; cdc holds {changes}")
+    if staged + set_aside != changes:
+        problems.append(f"the stage holds {staged} row(s) of run {run_id} and the append set aside {set_aside}; cdc holds {changes}")
     if reject_keys != by_status.get("REJECT", (0, 0))[0]:
         problems.append(f"{reject_keys} staged row(s) are rejected; the rules flagged {by_status.get('REJECT', (0, 0))[0]} key(s)")
     if int(outcome["missing"] or 0):
@@ -329,7 +329,7 @@ def ods_outcome(client: str, run_id: int, rules_run: int, changes: int) -> tuple
     if int(outcome["leaked"] or 0):
         problems.append(f"{outcome['leaked']} rejected staged row(s) reached ods.interactions")
     # A key several rules flag counts once in *_keys; *_flags counts every rule that flagged it.
-    return {"staged": staged, **{f"{s.lower()}_keys": k for s, (k, _) in by_status.items()},
+    return {"staged": staged, "load_rejects": set_aside, **{f"{s.lower()}_keys": k for s, (k, _) in by_status.items()},
             **{f"{s.lower()}_flags": f for s, (_, f) in by_status.items()}}, problems
 
 
@@ -340,7 +340,16 @@ def reconcile(client: str, run_id: int) -> dict:
     changes = int(trino(f"SELECT count(*) AS n FROM warehouse.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
     if changes != counts["inserted"] + counts["updated"]:
         problems.append(f"cdc holds {changes} change(s); history inserted {counts['inserted']} and updated {counts['updated']}")
-    outcome, more = ods_outcome(client, run_id, tasks[f"{client}_rules"]["task_run_id"], changes)
+    append = tasks[f"{client}_cdc_to_preods"]
+    # The package creates the side table on the first rejected row.
+    set_aside = 0
+    if trino("SELECT table_name FROM warehouse.information_schema.tables "
+             "WHERE table_schema='pre_ods' AND table_name='customer_support_stage__rejects'"):
+        set_aside = int(trino("SELECT count(*) AS n FROM warehouse.pre_ods.customer_support_stage__rejects "
+                              f"WHERE task_run_id={append['task_run_id']}")[0]["n"])
+    if set_aside != (append["reject_count"] or 0):
+        problems.append(f"{client}_cdc_to_preods recorded {append['reject_count']} rejects; its side table holds {set_aside}")
+    outcome, more = ods_outcome(client, run_id, tasks[f"{client}_rules"]["task_run_id"], changes, set_aside)
     doubled = trino("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM warehouse.ods.interactions "
                     "WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"]
     if int(doubled):
