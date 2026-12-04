@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Pin the demo to etl-craft #530. Replace the generators' negative-duration switch with repeatable
+  named scenarios and a mixed batch. Gamma decodes empty CSV cells as NULL. Client rules flag
+  negative native identities and supplied invalid ratings or durations, including unknown Gamma
+  rating labels. See the README for the expected outcomes and the open load-reject demonstrations.
+
 - `e2e.yml` (manual) recreates the demo from a candidate wheel given by link and SHA-256, delivers
   fixed batches, waits for the client runs and SI_DM, runs the acceptance checks, uploads logs and
   the catalog, and writes the release results manifest. `infra/bootstrap/up.sh` runs the whole

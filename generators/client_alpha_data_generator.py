@@ -29,6 +29,7 @@ from pymongo.errors import ConnectionFailure, BulkWriteError
 from pymongo.operations import UpdateOne
 from tenacity import retry, stop_after_attempt, wait_fixed, retry_if_exception_type
 
+import scenarios
 from db_operations import (
     connect_to_database,
     check_batch,
@@ -40,8 +41,6 @@ from db_operations import (
 )
 
 # ========================== Config & Logging =========================== #
-
-REJECTABLE = False
 
 DEFAULT_CHUNK_SIZE = 1000
 SCRIPT_NAME = "client_alpha_data_generator"
@@ -169,8 +168,6 @@ def generate_random_record(
         random.randint(1, 10),
     }
 
-    if REJECTABLE:
-        record["INTERACTION_DURATION"] = -1
     return record
 
 
@@ -189,6 +186,7 @@ def generate_and_update_records(
     sqlite_connection: sqlite3.Connection,
     script_name: str,
     start_records_processed: int = 0,
+    scenario_rows=None,
 ) -> Tuple[int, int, int, int, int, int]:
     """
     Generate and upsert records into MongoDB using bulk writes + checkpoints.
@@ -254,38 +252,42 @@ def generate_and_update_records(
 
             for _ in range(chunk_records):
                 serial_number += 1
-                interaction_id = interaction_id % KEY_SPACE + 1
-                highest_interaction_id = interaction_id  # keep updated within the chunk
+                if scenario_rows:
+                    new_doc = scenario_rows[records_processed].copy()
+                else:
+                    interaction_id = interaction_id % KEY_SPACE + 1
+                    highest_interaction_id = interaction_id  # keep updated within the chunk
 
-                new_doc = generate_random_record(
-                    interaction_id,
-                    support_categories,
-                    agent_pseudo_names,
-                    customer_types,
-                )
+                    new_doc = generate_random_record(
+                        interaction_id,
+                        support_categories,
+                        agent_pseudo_names,
+                        customer_types,
+                    )
 
-                # Random nulls to simulate data quality
-                if not REJECTABLE and random.random() < 0.1:
-                    key_to_nullify = random.choice([
-                        "SUPPORT_CATEGORY",
-                        "AGENT_PSEUDO_NAME",
-                        "CONTACT_DATE",
-                        "INTERACTION_STATUS",
-                        "INTERACTION_TYPE",
-                        "TYPE_OF_CUSTOMER",
-                        "INTERACTION_DURATION",
-                        "TOTAL_TIME",
-                        "STATUS_OF_CUSTOMER_INCIDENT",
-                        "SOLUTION_TYPE",
-                        "RATING",
-                    ])
-                    new_doc[key_to_nullify] = None
-                    null_records += 1
+                    # Random nulls to simulate data quality
+                    if random.random() < 0.1:
+                        key_to_nullify = random.choice([
+                            "SUPPORT_CATEGORY",
+                            "AGENT_PSEUDO_NAME",
+                            "CONTACT_DATE",
+                            "INTERACTION_STATUS",
+                            "INTERACTION_TYPE",
+                            "TYPE_OF_CUSTOMER",
+                            "INTERACTION_DURATION",
+                            "TOTAL_TIME",
+                            "STATUS_OF_CUSTOMER_INCIDENT",
+                            "SOLUTION_TYPE",
+                            "RATING",
+                        ])
+                        new_doc[key_to_nullify] = None
+                        null_records += 1
 
-                new_doc["_id"] = f"{serial_number}-{interaction_id}"
+                native_id = new_doc["INTERACTION_ID"]
+                new_doc["_id"] = f"{serial_number}-{native_id}"
                 new_doc["serial_number"] = serial_number
-                new_doc["record_id"] = interaction_id
-                new_doc["created_at"] = datetime.now(timezone.utc)
+                new_doc["record_id"] = native_id
+                new_doc["created_at"] = scenarios.STAMP if scenario_rows else datetime.now(timezone.utc)
 
                 operations.append(
                     UpdateOne({"_id": new_doc["_id"]}, {"$set": new_doc},
@@ -293,7 +295,7 @@ def generate_and_update_records(
                 new_records += 1
 
                 # Pseudo-update some earlier records (up to the latest seen in this chunk)
-                if (records_processed + 1) % 4 == 0 and highest_interaction_id > 1:
+                if not scenario_rows and (records_processed + 1) % 4 == 0 and highest_interaction_id > 1:
                     serial_number += 1
                     update_interaction_id = random.randint(
                         1, highest_interaction_id)
@@ -409,8 +411,7 @@ def generate_and_update_records(
 # ============================== Main Flow ============================== #
 
 
-def _parse_args() -> int:
-    global REJECTABLE
+def _parse_args():
     parser = argparse.ArgumentParser(
         description="Generate and insert records into MongoDB.")
     parser.add_argument(
@@ -420,11 +421,7 @@ def _parse_args() -> int:
         type=int,
         help="Number of records to generate (default: random 1..100_000)",
     )
-    parser.add_argument("--rejectable", action="store_true",
-                        help="Generate a bounded batch with negative durations rejected by warehouse rules")
-    args = parser.parse_args()
-    REJECTABLE = args.rejectable
-    return args.input if args.input is not None else random.randint(1, 100_000)
+    return scenarios.select(parser, "alpha")
 
 
 def _require_env() -> Tuple[str, int, str, str, str, str, int]:
@@ -495,7 +492,10 @@ def main() -> None:
 
     # Parse args
     try:
-        num_records = check_batch(SCRIPT_NAME, _parse_args())
+        count, records = _parse_args()
+        if count is None:
+            count = len(records) if records else random.randint(1, 100_000)
+        num_records = check_batch(SCRIPT_NAME, count)
         if num_records <= 0:
             raise ValueError(
                 f"Number of records must be positive, got {num_records}")
@@ -610,7 +610,7 @@ def main() -> None:
                 max_interaction_id,
             ) = last_info
             start_records_processed = 0  # intentional: start fresh count each run
-            if script_status == "FAILURE":
+            if script_status == "FAILURE" and not records:
                 script_status = "RE-PROCESSING"
                 num_records = processing_count
                 # Keep prior tallies on failure (per your current behavior)
@@ -682,6 +682,7 @@ def main() -> None:
             chunk_size=chunk_size,
             sqlite_connection=sqlite_connection,
             script_name=SCRIPT_NAME,
+            scenario_rows=records,
             start_records_processed=start_records_processed,
         )
 

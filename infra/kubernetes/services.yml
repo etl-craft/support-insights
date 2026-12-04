@@ -634,7 +634,7 @@ spec:
     spec:
       containers:
       - name: generator
-        image: support-insights-generator:b0f6d85e7827f4b32bb47871db4756825921f477
+        image: support-insights-generator:559bc4639f96792e8c986d131557d03bff099b38
         resources:
           requests:
             cpu: 20m

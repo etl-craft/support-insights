@@ -160,7 +160,7 @@ def check_views(since: datetime) -> dict:
              "-e", "SI_TRINO_HOST=127.0.0.1", "-e", f"SI_TRINO_PORT={port}",
              "-v", f"{ROOT / 'tests'}:/app/tests:ro", "-v", f"{ROOT / 'project'}:/app/project:ro",
              image, "-m", "unittest", "discover", "-v", "-s", "tests", "-p", "test_views.py",
-             # The reference queries; planted rejected and steward rows are S8.H scenarios.
+             # The reference queries; comparison with the planted scenario fixture belongs to S8.F check 7.
              "-k", "test_stage_has_one_row_per_business_key_and_run",
              "-k", "test_client_run_metrics_match_base_audit", "-k", "test_fact_measures_match_base_rows"],
             capture_output=True, text=True,

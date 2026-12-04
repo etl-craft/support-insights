@@ -47,7 +47,7 @@ def run(task):
                 io.TextIOWrapper(compressed, encoding="utf-8", newline="") as text,
             ):
                 for number, data in enumerate(csv.DictReader(text, delimiter="|"), 1):
-                    row = raw("gamma", data)
+                    row = raw("gamma", {field: value or None for field, value in data.items()})
                     stamp = event["event_time"]
                     yield row | {
                         "source_timestamp": datetime.fromisoformat(stamp)

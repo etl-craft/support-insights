@@ -7,6 +7,7 @@ WHERE
     AND (
         source_system_identifier IS NULL
         OR TRIM(source_system_identifier) = ''
+        OR SUBSTR(source_system_identifier, 1, 14) = 'CLIENT_ALPHA--'
         OR source_id IS NULL
         OR NOT source_id IN (
             SELECT
@@ -19,17 +20,28 @@ WHERE
 SI_CLIENT_ALPHA,alpha_rules,alpha negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_alpha_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'ALPHA' AND (
-        handle_time < 0 OR work_time < 0
+    t.load_source = 'ALPHA' AND (
+        t.handle_time < 0 OR t.work_time < 0
+        OR (
+            (TRIM(c.interaction_duration) <> '' AND t.handle_time IS NULL)
+            OR (TRIM(c.total_time) <> '' AND TRY_CAST(c.total_time AS BIGINT) IS NULL)
+        )
     )",Y
 SI_CLIENT_ALPHA,alpha_rules,alpha invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_alpha_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'ALPHA'
+    t.load_source = 'ALPHA'
     AND (
-        NOT customer_rating IS NULL AND NOT customer_rating BETWEEN 1 AND 5
+        NOT t.customer_rating IS NULL AND NOT t.customer_rating BETWEEN 1 AND 5
+        OR (
+            TRIM(c.rating) <> '' AND t.customer_rating IS NULL
+        )
     )",Y
 SI_CLIENT_ALPHA,alpha_rules,alpha missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
@@ -65,6 +77,7 @@ WHERE
     AND (
         source_system_identifier IS NULL
         OR TRIM(source_system_identifier) = ''
+        OR SUBSTR(source_system_identifier, 1, 13) = 'CLIENT_BETA--'
         OR source_id IS NULL
         OR NOT source_id IN (
             SELECT
@@ -77,17 +90,28 @@ WHERE
 SI_CLIENT_BETA,beta_rules,beta negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_beta_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'BETA' AND (
-        handle_time < 0 OR work_time < 0
+    t.load_source = 'BETA' AND (
+        t.handle_time < 0 OR t.work_time < 0
+        OR (
+            (TRIM(c.contact_duration) <> '' AND t.handle_time IS NULL)
+            OR (TRIM(c.after_contact_work_time) <> '' AND t.work_time IS NULL)
+        )
     )",Y
 SI_CLIENT_BETA,beta_rules,beta invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_beta_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'BETA'
+    t.load_source = 'BETA'
     AND (
-        NOT customer_rating IS NULL AND NOT customer_rating BETWEEN 1 AND 5
+        NOT t.customer_rating IS NULL AND NOT t.customer_rating BETWEEN 1 AND 5
+        OR (
+            TRIM(c.support_rating) <> '' AND t.customer_rating IS NULL
+        )
     )",Y
 SI_CLIENT_BETA,beta_rules,beta missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
@@ -123,6 +147,7 @@ WHERE
     AND (
         source_system_identifier IS NULL
         OR TRIM(source_system_identifier) = ''
+        OR SUBSTR(source_system_identifier, 1, 14) = 'CLIENT_GAMMA--'
         OR source_id IS NULL
         OR NOT source_id IN (
             SELECT
@@ -135,17 +160,29 @@ WHERE
 SI_CLIENT_GAMMA,gamma_rules,gamma negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_gamma_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'GAMMA' AND (
-        handle_time < 0 OR work_time < 0
+    t.load_source = 'GAMMA' AND (
+        t.handle_time < 0 OR t.work_time < 0
+        OR (
+            (TRIM(c.duration) <> '' AND t.handle_time IS NULL)
+            OR (TRIM(c.work_time) <> '' AND t.work_time IS NULL)
+        )
     )",Y
 SI_CLIENT_GAMMA,gamma_rules,gamma invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
+LEFT JOIN cdc.client_gamma_cs_data AS c
+    ON c.row_id = t.source_record_id
 WHERE
-    load_source = 'GAMMA'
+    t.load_source = 'GAMMA'
     AND (
-        NOT customer_rating IS NULL AND NOT customer_rating BETWEEN 1 AND 5
+        NOT t.customer_rating IS NULL AND NOT t.customer_rating BETWEEN 1 AND 5
+        OR (
+            TRIM(c.rating) <> ''
+            AND c.rating NOT IN ('WORST', 'BAD', 'NEUTRAL', 'GOOD', 'BEST')
+        )
     )",Y
 SI_CLIENT_GAMMA,gamma_rules,gamma missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
     t.row_id

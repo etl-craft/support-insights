@@ -28,6 +28,7 @@ from typing import List, Union, Tuple
 import boto3
 from botocore.exceptions import ClientError, BotoCoreError
 
+import scenarios
 from db_operations import (
     connect_to_database,
     check_batch,
@@ -39,8 +40,6 @@ from db_operations import (
 )
 
 # ========================== Config & Logging =========================== #
-
-REJECTABLE = False
 
 DEFAULT_CHUNK_SIZE = 1000
 SCRIPT_NAME = "client_gamma_data_generator"
@@ -211,8 +210,6 @@ def generate_random_record(
         random.choice(["WORST", "BAD", "NEUTRAL", "GOOD", "BEST"]),
     ]
 
-    if REJECTABLE:
-        record[_HEADERS.index("DURATION")] = "-1"
     return record
 
 
@@ -233,6 +230,7 @@ def generate_and_upload_chunks(
     timestamp: str,
     sequence_number: int,
     start_records_processed: int = 0,
+    scenario_rows=None,
 ) -> Tuple[int, int, int, int, int, List[str]]:
     """
     Generate records in chunks and upload EACH CHUNK as a final .csv.gz file.
@@ -291,13 +289,19 @@ def generate_and_upload_chunks(
         )
 
         for _ in range(chunk_records):
+            if scenario_rows:
+                row = scenario_rows[records_processed]
+                chunk_data.append([row[name] for name in _HEADERS])
+                new_records += 1
+                records_processed += 1
+                continue
             record_id = record_id % KEY_SPACE + 1
             highest_record_id = record_id
 
             rec = generate_random_record(record_id, support_categories,
                                          agent_pseudo_names, customer_types)
 
-            if not REJECTABLE and random.random() < 0.1:
+            if random.random() < 0.1:
                 idx_to_nullify = random.randint(1,
                                                 12)  # keep identifier intact
                 rec[idx_to_nullify] = None
@@ -378,8 +382,7 @@ def generate_and_upload_chunks(
 # ============================== Main Flow ============================== #
 
 
-def _parse_args() -> int:
-    global REJECTABLE
+def _parse_args():
     p = argparse.ArgumentParser(
         description=
         "Generate and upload client_gamma support records per chunk.")
@@ -390,11 +393,7 @@ def _parse_args() -> int:
         type=int,
         help="Number of records (default: random 1..10000)",
     )
-    p.add_argument("--rejectable", action="store_true",
-                   help="Generate negative durations for warehouse reject rules")
-    a = p.parse_args()
-    REJECTABLE = a.rejectable
-    return a.input if a.input is not None else random.randint(1, 10_000)
+    return scenarios.select(p, "gamma")
 
 
 def _require_env() -> Tuple[str, int]:
@@ -428,7 +427,10 @@ def main() -> None:
 
     # args
     try:
-        num_records = check_batch(SCRIPT_NAME, _parse_args())
+        count, records = _parse_args()
+        if count is None:
+            count = len(records) if records else random.randint(1, 10_000)
+        num_records = check_batch(SCRIPT_NAME, count)
         if num_records <= 0:
             raise ValueError(
                 f"Number of records must be positive, got {num_records}")
@@ -515,7 +517,7 @@ def main() -> None:
                 max_record_id,
             ) = last
             start_processed = 0
-            if script_status == "FAILURE":
+            if script_status == "FAILURE" and not records:
                 script_status = "RE-PROCESSING"
                 num_records = processing_count
             else:
@@ -555,6 +557,7 @@ def main() -> None:
             script_name=SCRIPT_NAME,
             timestamp=timestamp,
             sequence_number=sequence_number,
+            scenario_rows=records,
             start_records_processed=start_processed,
         )
         total_new += new

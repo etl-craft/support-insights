@@ -1,0 +1,84 @@
+{
+  "outcomes": {
+    "accepted": {"flags": {}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1},
+    "incomplete": {"flags": {"missing_fields": "INCOMPLETE"}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1},
+    "identity": {"flags": {"invalid_identity": "REJECT"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
+    "negative": {"flags": {"negative_duration": "REJECT"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
+    "rating": {"flags": {"invalid_rating": "REJECT"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
+    "gamma_rating": {"flags": {"invalid_rating": "REJECT", "missing_fields": "INCOMPLETE"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
+    "multi": {"flags": {"invalid_rating": "REJECT", "negative_duration": "REJECT", "missing_fields": "INCOMPLETE"}, "load_reject": false, "ods": false, "excluded_keys": 1, "ods_keys": 0},
+    "report": {"flags": {"transferred": "REPORT"}, "load_reject": false, "ods": true, "excluded_keys": 0, "ods_keys": 1}
+  },
+  "cases": {
+    "valid": [[90000, "accepted"]],
+    "incomplete_agent_id": [[90001, "incomplete"]],
+    "incomplete_interaction_date": [[90002, "incomplete"]],
+    "incomplete_support_area_id": [[90003, "incomplete"]],
+    "incomplete_interaction_status": [[90004, "incomplete"]],
+    "incomplete_interaction_type": [[90005, "incomplete"]],
+    "incomplete_customer_type_id": [[90006, "incomplete"]],
+    "incomplete_handle_time": [[90007, "incomplete"]],
+    "incomplete_work_time": [[90008, "incomplete"]],
+    "incomplete_first_contact_resolution": [[90009, "incomplete"]],
+    "incomplete_query_status": [[90010, "incomplete"]],
+    "incomplete_solution_type": [[90011, "incomplete"]],
+    "incomplete_customer_rating": [[90012, "incomplete"]],
+    "reject_identity": [[-90013, "identity"]],
+    "reject_negative_duration": [[90014, "negative"]],
+    "reject_rating": [[90015, "rating"]],
+    "multi_flag": [[90016, "multi"]],
+    "report_transferred": [[90017, "report"]],
+    "boundary_rating_min": [[90018, "accepted"]],
+    "boundary_rating_max": [[90019, "accepted"]],
+    "boundary_duration_zero": [[90020, "accepted"]],
+    "duplicate_in_batch": [[90021, "accepted", 2]],
+    "replay": [[90022, "accepted"], [90022, "accepted"]],
+    "late_update": [[90023, "accepted"], [90023, "accepted"]],
+    "deletion": [[90024, "accepted"], [90026, "accepted"]],
+    "correction": [[90025, "negative"], [90025, "accepted"]]
+  },
+  "clients": {
+    "alpha": {
+      "key": "INTERACTION_ID",
+      "omitted": {"incomplete_agent_id":"AGENT_PSEUDO_NAME"},
+      "base": {"AGENT_PSEUDO_NAME":"JDOE", "SUPPORT_CATEGORY":"ORDER ISSUES", "CONTACT_DATE":"02/01/2026 12:00:00", "INTERACTION_STATUS":"COMPLETED", "INTERACTION_TYPE":"CALL", "TYPE_OF_CUSTOMER":"FIRST-TIME SHOPPER", "INTERACTION_DURATION":60, "TOTAL_TIME":75, "RESOLVED_IN_FIRST_CONTACT":"YES", "STATUS_OF_CUSTOMER_INCIDENT":"RESOLVED", "SOLUTION_TYPE":"SELF-HELP OPTION", "RATING":6},
+      "changes": {
+        "valid":{}, "incomplete_agent_id":{}, "incomplete_interaction_date":{"CONTACT_DATE":null},
+        "incomplete_support_area_id":{"SUPPORT_CATEGORY":null}, "incomplete_interaction_status":{"INTERACTION_STATUS":null}, "incomplete_interaction_type":{"INTERACTION_TYPE":null},
+        "incomplete_customer_type_id":{"TYPE_OF_CUSTOMER":null}, "incomplete_handle_time":{"INTERACTION_DURATION":null}, "incomplete_work_time":{"TOTAL_TIME":null},
+        "incomplete_first_contact_resolution":{"RESOLVED_IN_FIRST_CONTACT":null}, "incomplete_query_status":{"STATUS_OF_CUSTOMER_INCIDENT":null}, "incomplete_solution_type":{"SOLUTION_TYPE":null}, "incomplete_customer_rating":{"RATING":null},
+        "reject_identity":{}, "reject_negative_duration":{"INTERACTION_DURATION":-1}, "reject_rating":{"RATING":12}, "multi_flag":{"INTERACTION_DURATION":-1,"RATING":12,"SOLUTION_TYPE":null},
+        "report_transferred":{"INTERACTION_STATUS":"TRANSFERRED"}, "boundary_rating_min":{"RATING":1}, "boundary_rating_max":{"RATING":10}, "boundary_duration_zero":{"INTERACTION_DURATION":0,"TOTAL_TIME":0},
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"CONTACT_DATE":"01/01/2026 12:00:00"}], "deletion":[{},{}], "correction":[{"INTERACTION_DURATION":-1},{}]
+      }
+    },
+    "beta": {
+      "key":"SUPPORT_IDENTIFIER",
+      "omitted":{"incomplete_agent_id":"AGENT_CODE"},
+      "base":{"AGENT_CODE":"IGONZALEZ","CONTACT_REGARDING":"RIDE ISSUES","DATE_OF_INTERACTION":"20260102120000","STATUS_OF_INTERACTION":"INTERACTION COMPLETED","TYPE_OF_INTERACTION":"CALL","CUSTOMER_TYPE":"FIRST-TIME RIDER","CONTACT_DURATION":"0:01:00","AFTER_CONTACT_WORK_TIME":"0:00:15","FIRST_CONTACT_SOLVE":"TRUE","INCIDENT_STATUS":"RESOLVED","TYPE_OF_RESOLUTION":"SELF-HELP OPTION","SUPPORT_RATING":"3","TIME_STAMP":"2026/01/02 12:00:00"},
+      "changes":{
+        "valid":{}, "incomplete_agent_id":{}, "incomplete_interaction_date":{"DATE_OF_INTERACTION":null},
+        "incomplete_support_area_id":{"CONTACT_REGARDING":null}, "incomplete_interaction_status":{"STATUS_OF_INTERACTION":null}, "incomplete_interaction_type":{"TYPE_OF_INTERACTION":null},
+        "incomplete_customer_type_id":{"CUSTOMER_TYPE":null}, "incomplete_handle_time":{"CONTACT_DURATION":null}, "incomplete_work_time":{"AFTER_CONTACT_WORK_TIME":null},
+        "incomplete_first_contact_resolution":{"FIRST_CONTACT_SOLVE":null}, "incomplete_query_status":{"INCIDENT_STATUS":null}, "incomplete_solution_type":{"TYPE_OF_RESOLUTION":null}, "incomplete_customer_rating":{"SUPPORT_RATING":null},
+        "reject_identity":{}, "reject_negative_duration":{"CONTACT_DURATION":"-1:00:00"}, "reject_rating":{"SUPPORT_RATING":"6"}, "multi_flag":{"CONTACT_DURATION":"-1:00:00","SUPPORT_RATING":"6","TYPE_OF_RESOLUTION":null},
+        "report_transferred":{"STATUS_OF_INTERACTION":"TRANSFERRED"}, "boundary_rating_min":{"SUPPORT_RATING":"1"}, "boundary_rating_max":{"SUPPORT_RATING":"5"}, "boundary_duration_zero":{"CONTACT_DURATION":"0:00:00","AFTER_CONTACT_WORK_TIME":"0:00:00"},
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_INTERACTION":"20260101120000"}], "deletion":[{},{}], "correction":[{"CONTACT_DURATION":"-1:00:00"},{}]
+      }
+    },
+    "gamma": {
+      "key":"TICKET_IDENTIFIER",
+      "base":{"AGENT_NAME":"STHOMPSON","SUPPORT_CATEGORY":"ACCOUNT MANAGEMENT","DATE_OF_CALL":"01022026120000","CALL_STATUS":"COMPLETED","CALL_TYPE":"CALL","TYPE_OF_CUSTOMER":"NEW CUSTOMER","DURATION":"60","WORK_TIME":"15","RESOLVED_IN_FIRST_CONTACT":"1","TICKET_STATUS":"RESOLVED","RESOLUTION_CATEGORY":"SELF-HELP OPTION","RATING":"NEUTRAL"},
+      "changes":{
+        "valid":{}, "incomplete_agent_id":{"AGENT_NAME":null}, "incomplete_interaction_date":{"DATE_OF_CALL":null},
+        "incomplete_support_area_id":{"SUPPORT_CATEGORY":null}, "incomplete_interaction_status":{"CALL_STATUS":null}, "incomplete_interaction_type":{"CALL_TYPE":null},
+        "incomplete_customer_type_id":{"TYPE_OF_CUSTOMER":null}, "incomplete_handle_time":{"DURATION":null}, "incomplete_work_time":{"WORK_TIME":null},
+        "incomplete_first_contact_resolution":{"RESOLVED_IN_FIRST_CONTACT":null}, "incomplete_query_status":{"TICKET_STATUS":null}, "incomplete_solution_type":{"RESOLUTION_CATEGORY":null}, "incomplete_customer_rating":{"RATING":null},
+        "reject_identity":{}, "reject_negative_duration":{"DURATION":"-1"}, "reject_rating":{"RATING":"UNKNOWN"}, "multi_flag":{"DURATION":"-1","RATING":"UNKNOWN","RESOLUTION_CATEGORY":null},
+        "report_transferred":{"CALL_STATUS":"TRANSFERRED"}, "boundary_rating_min":{"RATING":"WORST"}, "boundary_rating_max":{"RATING":"BEST"}, "boundary_duration_zero":{"DURATION":"0","WORK_TIME":"0"},
+        "duplicate_in_batch":{}, "replay":[{},{}], "late_update":[{},{"DATE_OF_CALL":"01012026120000"}], "deletion":[{},{}], "correction":[{"DURATION":"-1"},{}]
+      },
+      "outcome_overrides":{"reject_rating":"gamma_rating"}
+    }
+  }
+}
