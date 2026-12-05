@@ -1,4 +1,4 @@
-"""The SSO bootstrap writes public PKCE redirects and secret references, without a cluster."""
+"""The SSO bootstrap publishes an operator-owned connector without changing it."""
 
 import os
 from pathlib import Path
@@ -18,10 +18,20 @@ class BrowserSsoBootstrap(unittest.TestCase):
             state = root / ".state"
             state.mkdir()
             (state / "sso-domain.txt").write_text("https://demo.example.test")
-            for name in ("engine.yml", "ui.yml"):
-                (state / name).write_text("Secrets:\n  Source_type: FILE\n  Path: /secrets/provider.env\nObject_stores:\n  demo: {}\n")
-            for name in ("provider.env", "engine.env"):
-                (state / name).write_text("EXISTING=value\n")
+            project = root / "project"
+            project.mkdir()
+            connector = project / "craft-connector.yml"
+            original = """Secrets:
+  Source_type: ENVIRONMENT
+Docs_site:
+  External_url: https://demo.example.test
+Auth:
+  Oidc_issuer: https://demo.example.test/dex
+  Oidc_client_id: etl-craft
+  Oidc_bind_by_email: true
+  Browser_state_secret: BROWSER_STATE_SECRET
+"""
+            connector.write_text(original)
             binary = root / "bin"
             binary.mkdir()
             for name, body in (("kubectl", "#!/bin/sh\ncat >/dev/null\n"), ("uv", "#!/bin/sh\nprintf 'test-password-hash\\n'\n")):
@@ -38,18 +48,15 @@ class BrowserSsoBootstrap(unittest.TestCase):
             self.assertIn("/device/callback", client["redirectURIs"])
             self.assertIn("https://demo.example.test/ui/signin/callback", client["redirectURIs"])
             self.assertTrue(client["public"])
-            ui = yaml.safe_load((state / "ui.yml").read_text())
-            self.assertEqual(ui["Auth"]["Browser_state_secret"], "BROWSER_STATE_SECRET")
-            self.assertEqual(ui["Docs_site"]["External_url"], "https://demo.example.test")
-            key = (state / "browser-state-secret").read_text()
-            self.assertGreaterEqual(len(key.encode()), 32)
-            self.assertEqual((state / "browser-state-secret").stat().st_mode & 0o777, 0o600)
-            self.assertNotIn(key, (state / "ui.yml").read_text())
-            self.assertTrue("BROWSER_STATE_SECRET=" + key in (state / "provider.env").read_text())
+            key = state / "browser-state-secret"
+            self.assertGreaterEqual(key.stat().st_size, 32)
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(connector.read_text(), original)
+            key_before = key.read_bytes()
             self.assertEqual((root / ".env.demo-users").stat().st_mode & 0o777, 0o600)
             ingress = yaml.safe_load((state / "sso-ingress.yml").read_text())
             self.assertEqual(ingress["spec"]["rules"][0]["host"], "demo.example.test")
             self.assertEqual({p["path"] for p in ingress["spec"]["rules"][0]["http"]["paths"]}, {"/", "/dex"})
             bootstrap()
-            self.assertTrue(key == (state / "browser-state-secret").read_text())
-            self.assertEqual((state / "provider.env").read_text().count("BROWSER_STATE_SECRET="), 1)
+            self.assertEqual(key.read_bytes(), key_before)
+            self.assertEqual(connector.read_text(), original)

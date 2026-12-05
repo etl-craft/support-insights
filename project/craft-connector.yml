@@ -5,10 +5,10 @@ Secrets:
   Source_type: ENVIRONMENT  # value
   Profile: ETL_CRAFT_PROFILE  # variable
 Orchestration:
-  Project: support_insights  # value
   Api_address: 0.0.0.0:8730  # value
   Log_dir: /state/logs  # value
   Retry_on: TRANSIENT  # value
+  Allowed_auto_restarts: ALLOWED_AUTO_RESTARTS  # variable
   dev:
     Task_timeout_seconds: 1800  # value
     Retries: 2  # value
@@ -49,32 +49,32 @@ Deployment:
   Profile: CONTROLLER_AGENTS  # value
 Engine:
   dev:
-    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_dev  # value
+    Jdbc_url: ENGINE_JDBC_URL  # variable — set to this deployment’s Engine DB address
     Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_dev  # value
     User: etl_craft_dev  # value
     Auth_mode: PASSWORD  # value
-    Secret: ENGINE_SECRET  # variable — set ENGINE_DEV_SECRET
+    Secret: ENGINE_PASSWORD  # variable — supplied only to Engine DB clients
     Schema: etl_craft  # value
   sit:
-    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_sit  # value
+    Jdbc_url: ENGINE_JDBC_URL  # variable — set to this deployment’s Engine DB address
     Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_sit  # value
     User: etl_craft_sit  # value
     Auth_mode: PASSWORD  # value
-    Secret: ENGINE_SECRET  # variable — set ENGINE_SIT_SECRET
+    Secret: ENGINE_PASSWORD  # variable — supplied only to Engine DB clients
     Schema: etl_craft  # value
   uat:
-    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_uat  # value
+    Jdbc_url: ENGINE_JDBC_URL  # variable — set to this deployment’s Engine DB address
     Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft_uat  # value
     User: etl_craft_uat  # value
     Auth_mode: PASSWORD  # value
-    Secret: ENGINE_SECRET  # variable — set ENGINE_UAT_SECRET
+    Secret: ENGINE_PASSWORD  # variable — supplied only to Engine DB clients
     Schema: etl_craft  # value
   prod:
-    Jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft  # value
+    Jdbc_url: ENGINE_JDBC_URL  # variable — set to this deployment’s Engine DB address
     Listen_jdbc_url: jdbc:postgresql://engine-rw.default.svc.cluster.local:5432/etl_craft  # value
     User: etl_craft  # value
     Auth_mode: PASSWORD  # value
-    Secret: ENGINE_SECRET  # variable — set ENGINE_PROD_SECRET
+    Secret: ENGINE_PASSWORD  # variable — supplied only to Engine DB clients
     Schema: etl_craft  # value
 Warehouse:
   Name: Trino  # value
@@ -158,13 +158,33 @@ Object_stores:
     Auth_mode: KEYS  # value
     Access_key_id: LAKE_PROD_ACCESS_KEY_ID  # variable
     Secret_access_key: LAKE_PROD_SECRET_ACCESS_KEY  # variable
-# Flat selectors for PROD's existing keys. Bootstrap renders these two sections for the selected profile.
+# Secrets.Profile selects the environment. Each Profile below names an Object_stores entry.
 Artifacts:
-  Store: s3://bundles/support-insights  # value
-  Profile: lake-prod  # value
+  dev:
+    Store: s3://bundles/support-insights-dev  # value
+    Profile: lake-dev  # value
+  sit:
+    Store: s3://bundles/support-insights-sit  # value
+    Profile: lake-sit  # value
+  uat:
+    Store: s3://bundles/support-insights-uat  # value
+    Profile: lake-uat  # value
+  prod:
+    Store: s3://bundles/support-insights  # value
+    Profile: lake-prod  # value
 Logs:
-  Store: s3://logs/support-insights  # value
-  Profile: lake-prod  # value
+  dev:
+    Store: s3://logs/support-insights-dev  # value
+    Profile: lake-dev  # value
+  sit:
+    Store: s3://logs/support-insights-sit  # value
+    Profile: lake-sit  # value
+  uat:
+    Store: s3://logs/support-insights-uat  # value
+    Profile: lake-uat  # value
+  prod:
+    Store: s3://logs/support-insights  # value
+    Profile: lake-prod  # value
 Retention:
   dev:
     Run_history_days: 3  # value

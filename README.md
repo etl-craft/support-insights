@@ -383,8 +383,9 @@ candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
 
 ## Environments
 
-Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. The project
-entrypoint refuses missing, empty and unrecognized selections before loading credentials.
+Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. When the
+controller, UI or agent loads the connector, etl-craft refuses missing, empty and
+unrecognized selections before loading connection settings.
 The connector keeps the four profiles together. Schedules and calendars belong to each
 project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
 limits, retention, and catalog visibility. Every profile shows task code and definitions.
@@ -397,28 +398,34 @@ A team can disable this per profile with `Docs_site.<profile>.Show_definition: f
 | uat | Approved business validation with small feeds | Off | `dev-team@example.test` |
 | prod | Scheduled workloads, steward uploads, and Gamma webhooks | On | `on-call@example.test` |
 
-The bootstrap renderer selects the environment's artifact and log locations and named
-object store. PROD keeps the existing bundle and log prefixes, Engine DB name and
-warehouse catalog. Other profiles use distinct prefixes, PostgreSQL logins and Trino
-catalogs. Provision the selected `ENGINE_<PROFILE>_SECRET`,
-`LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY`, and
-`PRIVACY_HMAC` in the deployment's secret store. The lower profiles declare
-password-authenticated Trino and use `WAREHOUSE_<PROFILE>_SECRET`.
-The resident PROD profile retains its existing Trino connection until the owner
-approves the TLS and PASSWORD cutover. Alert routing is an audited admin operation. Those
-recipients are separate from the connector's SMTP sender.
+The package selects artifact and log locations from the same connector that the controller,
+UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
+warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
+catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer and the
+controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
+`LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
+through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
+and the warehouse credentials they use. Lower environments declare password-authenticated
+Trino and use `WAREHOUSE_<PROFILE>_SECRET`. The resident PROD profile retains its current
+Trino connection until the owner approves the TLS and PASSWORD cutover.
 
-Only PROD is operated on the shared workstation. DEV, SIT, and UAT are
-available as configuration profiles for separately provisioned deployments. They
-do not reuse PROD's data or identities.
-
-To select a profile for a local command, render the connector first. This selects
-the flat artifact and log settings as well as the package profile.
+For a local command, select the deployment and use the connector directly. Set that
+deployment's connection and credential variables before running a local host command.
 
 ```sh
 export ETL_CRAFT_PROFILE=dev
-python3 infra/bootstrap/render-profile.py > /path/to/dev-project/craft-connector.yml
-etl-craft --config /path/to/dev-project/craft-connector.yml doctor
+export ALLOWED_AUTO_RESTARTS=NONE
+etl-craft --config project/craft-connector.yml --project support_insights doctor
+```
+
+The environment administrator sets the project-scoped alert channel through etl-craft.
+Use `on-call@example.test` for PROD and `dev-team@example.test` for DEV, SIT and UAT.
+The SMTP sender comes from the connector.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights alert-channel set \
+  --name support_team --kind EMAIL --recipients dev-team@example.test \
+  --reason 'Route lower-environment failures to the development team'
 ```
 
 Request access through the deployment admins. They issue a project binding through
@@ -426,10 +433,10 @@ an audited admin command. Developers manage DEV, run SIT, and view UAT and PROD.
 PROD operators can run pipelines. UAT and PROD stewards can upload only to their
 assigned steward pipelines. Deploy identities are project-scoped service accounts.
 
-The existing approved PROD deploy continues to use the pinned package. The profile
-definitions allow other teams to provision environments separately. On this laptop,
-there are no additional environments to promote through or run recovery drills in.
-Use read-only, bounded acceptance against the resident PROD deployment.
+Slice 1 supplies the four profile definitions. Slice 2 provisions and verifies four
+concurrent isolated deployments on the shared data platforms. The resident PROD
+deployment supports read-only, bounded acceptance. Run recovery drills in SIT after
+its isolated deployment is available.
 
 ## Start the stack
 
@@ -452,6 +459,7 @@ kubectl apply -f infra/kubernetes/services.yml
 sh infra/bootstrap/sources.sh
 sh infra/bootstrap/warehouse.sh
 sh infra/bootstrap/tls.sh
+export ALLOWED_AUTO_RESTARTS=NONE
 sh infra/bootstrap/configure.sh
 kubectl apply --dry-run=server -f infra/bootstrap/admin.yml
 kubectl apply -f infra/bootstrap/admin.yml
@@ -466,8 +474,7 @@ Create the first admin through the package CLI. For setup, pipe your chosen pass
 stdin (a single line); login prompts for it interactively:
 
 ```sh
-kubectl exec craft-admin -- sh -c "sed '/^  Project:/d' /project/craft-connector.yml > /state/bootstrap.yml"
-kubectl exec -i craft-admin -- etl-craft --config /state/bootstrap.yml setup --admin-name admin --password-stdin
+kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
 kubectl exec -it craft-admin -- etl-craft login
 kubectl exec craft-admin -- etl-craft project add --project support_insights --reason 'Demo bootstrap'
 kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
@@ -532,7 +539,7 @@ ci/install.sh "$PWD/.state/cli"
 export PATH="$PWD/.state/cli/venv/bin:$PATH"
 export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
 etl-craft --api http://localhost:8080 alert-channel set --project support_insights \
-  --name support_team --kind EMAIL --recipients support-team@example.test --reason 'Demo failure alerts'
+  --name support_team --kind EMAIL --recipients on-call@example.test --reason 'Demo failure alerts'
 bootstrap_project=$(mktemp -d)
 cp project/craft-connector.yml "$bootstrap_project/"
 cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"
@@ -553,10 +560,8 @@ etl-craft --api http://localhost:8080 deploy --project support_insights --projec
 etl-craft --api http://localhost:8080 --project support_insights run \
   --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference
 # Wait for this exact SI_REFERENCE run to end SUCCESS before enabling schedules.
-sed -i 's/Allowed_auto_restarts: NONE/Allowed_auto_restarts: SCHEDULE|ALWAYS/' .state/engine.yml .state/ui.yml
-kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.yml \
-  --from-file=ui.yml=.state/ui.yml --from-file=agent.yml=.state/agent.yml \
-  --from-literal=api-url=https://traefik.kube-system.svc --dry-run=client -o yaml | kubectl apply -f -
+kubectl patch configmap support-insights-environment --type merge \
+  -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 # A new deployment has no catalog: build it once the warehouse tables exist.
 etl-craft --api http://localhost:8080 --project support_insights lineage --re-parse
@@ -1283,17 +1288,24 @@ checked all 11 pipelines and 108 tasks with zero failures/warnings.
 
 ## Browser single sign-on
 
-After installing a package with browser-redirect SSO support, run
-`sh infra/bootstrap/sso.sh` using the HTTPS origin stored in `.state/sso-domain.txt`
-(or pass that origin once). The script registers the public Dex client's browser callback
-at `<origin>/ui/signin/callback`, keeps `/device/callback` for CLI login, and routes `/dex`
-to Dex and the rest to the UI through one public ingress. Forward the existing tunnel to
-that ingress, rather than directly to Dex. Dex's Google callback remains `<origin>/dex/callback`.
+To enable optional browser SSO, set `Docs_site.External_url` to the public HTTPS origin
+in `project/craft-connector.yml`. Between `Docs_site` and `Object_stores`, add the
+following top-level section with the same origin before `/dex`.
 
-The script generates `.state/browser-state-secret` once, adds `BROWSER_STATE_SECRET` to the
-existing secret sources, and configures `Auth.Browser_state_secret` as that variable name in
-`.state/ui.yml`. The existing `Docs_site.External_url` carries the same public origin.
-No secret value goes into YAML or Git. Local test-user credentials are kept in ignored
-`.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the local test user or
-Google, and return directly to the app; CLI device login still uses its approval code.
-Google may require the owner's interactive login when automation is refused.
+```yaml
+Auth:
+  Oidc_issuer: https://your-domain.example/dex  # value
+  Oidc_client_id: etl-craft  # value
+  Oidc_bind_by_email: true  # value
+  Browser_state_secret: BROWSER_STATE_SECRET  # variable
+```
+
+Run `sh infra/bootstrap/sso.sh https://your-domain.example`. The script registers the
+browser callback at `<origin>/ui/signin/callback` and retains `/device/callback` for CLI
+login. Forward the tunnel to the shared ingress that routes `/dex` to Dex and other
+paths to the UI. Dex's Google callback is `<origin>/dex/callback`.
+
+The script generates the browser state key once, publishes its Kubernetes secret, and
+mounts the team-written connector as supplied. Local test-user credentials are kept in
+ignored `.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the test
+user or Google, and return to the app. The CLI still uses device approval.

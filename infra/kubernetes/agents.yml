@@ -45,7 +45,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -137,7 +137,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -229,7 +229,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -321,7 +321,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -413,7 +413,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -505,7 +505,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -597,7 +597,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -689,7 +689,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -781,7 +781,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -873,7 +873,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -965,7 +965,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -1057,7 +1057,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state

@@ -15,6 +15,28 @@ url = urlsplit(sys.argv[1])
 if url.scheme != "https" or not url.hostname or url.path not in ("", "/") or url.username or url.password or url.query or url.fragment:
     raise SystemExit("SSO domain must be an HTTPS origin without credentials, query or fragment")
 PY_DOMAIN
+python3 - "$domain" <<'PY_CONNECTOR'
+from pathlib import Path
+import sys
+import yaml
+
+path = Path("project/craft-connector.yml")
+domain = sys.argv[1]
+connector = yaml.safe_load(path.read_text())
+expected = {
+    "Auth": {
+        "Oidc_issuer": domain + "/dex",
+        "Oidc_client_id": "etl-craft",
+        "Oidc_bind_by_email": True,
+        "Browser_state_secret": "BROWSER_STATE_SECRET",
+    },
+    "Docs_site": {"External_url": domain},
+}
+for section, settings in expected.items():
+    for key, value in settings.items():
+        if connector.get(section, {}).get(key) != value:
+            raise SystemExit(f"{path}: expected {section}.{key}={value!r}; edit the shared connector before enabling SSO")
+PY_CONNECTOR
 mkdir -p .state
 chmod 700 .state
 umask 077
@@ -88,48 +110,27 @@ PY_INGRESS
 kubectl apply -f .state/sso-ingress.yml
 kubectl apply -f infra/kubernetes/dex.yml
 kubectl rollout restart deployment/dex
-# etl-craft signs people in through this issuer; the first sign-in of an invited email binds its subject.
-for file in .state/engine.yml .state/ui.yml; do
-  python3 - "$file" "$domain" <<'PY'
-import re, sys
-path, domain = sys.argv[1], sys.argv[2]
-text = open(path).read()
-text = re.sub(r"\nAuth:\n(?:  .*\n)+", "\n", text)
-browser_secret = "  Browser_state_secret: BROWSER_STATE_SECRET  # variable\n" if path.endswith("ui.yml") else ""
-block = f"Auth:\n  Oidc_issuer: {domain}/dex  # value\n  Oidc_client_id: etl-craft  # value\n  Oidc_bind_by_email: true  # value\n{browser_secret}"
-text = text.replace("\nObject_stores:\n", "\n" + block + "Object_stores:\n", 1)
-open(path, "w").write(text)
-PY
-done
-python3 - "$domain" <<'PY_SECRET'
-import secrets, sys
+# The team configures the registered issuer and public origin in its shared connector.
+python3 - <<'PY_SECRET'
+import secrets
 from pathlib import Path
-import yaml
-root = Path(".state")
-key_file = root / "browser-state-secret"
+
+key_file = Path(".state/browser-state-secret")
 if not key_file.exists():
     key_file.write_text(secrets.token_urlsafe(48))
 key_file.chmod(0o600)
 if len(key_file.read_text().strip().encode()) < 32:
     raise SystemExit(".state/browser-state-secret must contain at least 32 bytes; replace it with a random secret")
-for name in ("engine.env", "provider.env"):
-    path = root / name
-    lines = [line for line in path.read_text().splitlines() if not line.startswith("BROWSER_STATE_SECRET=")]
-    path.write_text("\n".join(lines) + "\nBROWSER_STATE_SECRET=" + key_file.read_text().strip() + "\n")
-    path.chmod(0o600)
-for name in ("engine.yml", "ui.yml"):
-    path = root / name
-    data = yaml.safe_load(path.read_text())
-    site = data.setdefault("Docs_site", {})
-    site.pop("Domain", None)
-    site["External_url"] = sys.argv[1]
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
 PY_SECRET
-kubectl create secret generic etl-craft-engine --from-env-file=.state/engine.env --dry-run=client -o yaml | kubectl apply -f -
-kubectl create secret generic etl-craft-provider --from-file=provider.env=.state/provider.env --dry-run=client -o yaml | kubectl apply -f -
-kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.yml \
-  --from-file=ui.yml=.state/ui.yml --from-file=agent.yml=.state/agent.yml \
-  --from-literal=api-url=https://traefik.kube-system.svc --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic etl-craft-browser-state \
+  --from-file=BROWSER_STATE_SECRET=.state/browser-state-secret \
+  --dry-run=client -o yaml | kubectl apply -f -
+python3 - <<'PY_CONFIGMAP' | kubectl patch configmap etl-craft-config --type merge --patch-file /dev/stdin
+import json
+from pathlib import Path
+
+print(json.dumps({"data": {"craft-connector.yml": Path("project/craft-connector.yml").read_text()}}))
+PY_CONFIGMAP
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 kubectl rollout status deployment/dex --timeout=180s
 echo "Dex is running. Serve it at $domain with:"

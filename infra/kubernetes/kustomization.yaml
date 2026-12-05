@@ -22,9 +22,6 @@ patches:
         rollingUpdate:
           maxSurge: 0
           maxUnavailable: 1
-    - op: replace
-      path: /spec/template/spec/containers/0/volumeMounts/1/subPath
-      value: ui.yml
 - target:
     kind: Deployment
     name: agent-ingestion-.*
@@ -92,24 +89,6 @@ patches:
         name: ca
         configMap:
           name: demo-ca
-- target:
-    kind: Deployment
-    name: etl-craft-(controller|ui)
-  patch: |
-    - op: add
-      path: /spec/template/spec/containers/0/volumeMounts/-
-      value:
-        name: provider
-        mountPath: /secrets
-        readOnly: true
-    - op: add
-      path: /spec/template/spec/volumes/-
-      value:
-        name: provider
-        secret:
-          secretName: etl-craft-provider
-          defaultMode: 288
-
 - target:
     kind: Deployment
     name: etl-craft-(controller|ui)

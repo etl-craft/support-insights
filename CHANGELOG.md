@@ -2,9 +2,10 @@
 
 ## [Unreleased]
 
-- Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
+- S8.K slice 1 (#541). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
   catalog, and retention settings. Pin etl-craft at b7f346b2 (#539). Resident PROD
   acceptance only reads runs and views. Full acceptance requires a disposable runner.
+  The controller, UI and agents read one connector file with native storage profiles.
 
 - Client generators issue interaction IDs from a growing sequence starting at 100,001 instead of
   wrapping inside a fixed 10,000-key space. Every batch now brings new interactions, and one input
