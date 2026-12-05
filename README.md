@@ -400,6 +400,26 @@ A team can disable this per profile with `Docs_site.<profile>.Show_definition: f
 | uat | Approved business validation with small feeds | Off | `dev-team@example.test` |
 | prod | Scheduled workloads, steward uploads, and Gamma webhooks | On | `on-call@example.test` |
 
+Each environment deploys the same config files; everything that differs between environments
+lives in the connector profile:
+
+| Setting | dev | sit | uat | prod |
+| --- | --- | --- | --- | --- |
+| `Orchestration.Task_timeout_seconds` | 1800 | 1200 | 900 | 600 |
+| `Orchestration.Retries` | 2 | 2 | 1 | 1 |
+| `Orchestration.Enforce_sla` (SLA_BREACH alerts) | off | off | on | on |
+| `Orchestration.Db_pool_size` | 2 | 2 | 2 | 10 |
+
+The config files carry every column the package defines, including the empty ones, so a
+reviewer sees each choice. `tables.csv` and `columns.csv` document every table and column
+(the catalog shows them). `pipelines.csv` sets `SLA_IN_HOURS` from measured PROD durations:
+a quarter hour for the 15-minute Alpha and Beta loads, an hour for SI_DM and maintenance,
+half an hour for reference and views. Gamma has none: a run lasts as long as its object
+events keep arriving. The alert tasks of scheduled pipelines subscribe to
+`FAILURE|SLA_BREACH|LOST`, the upload-driven ones to `FAILURE|LOST`. The project uses no
+business calendar: support runs every day, so `calendars.csv` and `calendar_holidays.csv`
+hold only their headers.
+
 The package selects artifact and log locations from the same connector that the controller,
 UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
 warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
