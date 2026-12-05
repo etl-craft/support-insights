@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- The config files carry every package column. Every table and column has documentation.
+  Pipelines have SLAs taken from measured PROD durations, and alert tasks subscribe to
+  `SLA_BREACH` and `LOST` as well as `FAILURE`. UAT and PROD enforce SLAs; DEV and SIT do not.
+  Empty `calendars.csv` and `calendar_holidays.csv` record that the project uses no calendar.
+
 - Ingestion agents read MongoDB and Gamma source credentials from a dedicated Kubernetes Secret.
   The Gamma reader is restricted to reading the Gamma source bucket. The local acceptance image
   includes PyYAML for the view checks. Roadmap links use heading anchors instead of line numbers,

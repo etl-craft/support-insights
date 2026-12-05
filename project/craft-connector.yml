@@ -10,6 +10,7 @@ Orchestration:
   Retry_on: TRANSIENT  # value
   Allowed_auto_restarts: ALLOWED_AUTO_RESTARTS  # variable
   dev:
+    Enforce_sla: false  # value
     Task_timeout_seconds: 1800  # value
     Retries: 2  # value
     Db_pool_size: 2  # value
@@ -19,6 +20,7 @@ Orchestration:
       From_address: etl-craft-dev@example.test  # value
       Tls_mode: NONE  # value
   sit:
+    Enforce_sla: false  # value
     Task_timeout_seconds: 1200  # value
     Retries: 2  # value
     Db_pool_size: 2  # value
@@ -28,6 +30,7 @@ Orchestration:
       From_address: etl-craft-sit@example.test  # value
       Tls_mode: NONE  # value
   uat:
+    Enforce_sla: true  # value
     Task_timeout_seconds: 900  # value
     Retries: 1  # value
     Db_pool_size: 2  # value
@@ -37,6 +40,7 @@ Orchestration:
       From_address: etl-craft-uat@example.test  # value
       Tls_mode: NONE  # value
   prod:
+    Enforce_sla: true  # value
     Task_timeout_seconds: 600  # value
     Retries: 1  # value
     Db_pool_size: 10  # value

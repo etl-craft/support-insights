@@ -1,588 +1,588 @@
-CATALOG_NAME,SCHEMA_NAME,TABLE_NAME,COLUMN_NAME,DATA_TYPE,COLUMN_POSITION,IS_NULLABLE,ACTIVE_FLAG
-warehouse,lnd,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,Y
-warehouse,lnd,client_alpha_cs_data,interaction_id,VARCHAR,2,Y,Y
-warehouse,lnd,client_alpha_cs_data,support_category,VARCHAR,3,Y,Y
-warehouse,lnd,client_alpha_cs_data,agent_pseudo_name,VARCHAR,4,Y,Y
-warehouse,lnd,client_alpha_cs_data,contact_date,VARCHAR,5,Y,Y
-warehouse,lnd,client_alpha_cs_data,interaction_status,VARCHAR,6,Y,Y
-warehouse,lnd,client_alpha_cs_data,interaction_type,VARCHAR,7,Y,Y
-warehouse,lnd,client_alpha_cs_data,type_of_customer,VARCHAR,8,Y,Y
-warehouse,lnd,client_alpha_cs_data,interaction_duration,VARCHAR,9,Y,Y
-warehouse,lnd,client_alpha_cs_data,total_time,VARCHAR,10,Y,Y
-warehouse,lnd,client_alpha_cs_data,status_of_customer_incident,VARCHAR,11,Y,Y
-warehouse,lnd,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,12,Y,Y
-warehouse,lnd,client_alpha_cs_data,solution_type,VARCHAR,13,Y,Y
-warehouse,lnd,client_alpha_cs_data,rating,VARCHAR,14,Y,Y
-warehouse,lnd,client_alpha_cs_data,serial_number,BIGINT,15,Y,Y
-warehouse,lnd,client_alpha_cs_data,landing_task_id,BIGINT,16,Y,Y
-warehouse,lnd,client_alpha_cs_data,item_key,VARCHAR,17,Y,Y
-warehouse,lnd,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,Y
-warehouse,lnd,client_beta_cs_data,support_identifier,VARCHAR,2,Y,Y
-warehouse,lnd,client_beta_cs_data,contact_regarding,VARCHAR,3,Y,Y
-warehouse,lnd,client_beta_cs_data,agent_code,VARCHAR,4,Y,Y
-warehouse,lnd,client_beta_cs_data,date_of_interaction,VARCHAR,5,Y,Y
-warehouse,lnd,client_beta_cs_data,status_of_interaction,VARCHAR,6,Y,Y
-warehouse,lnd,client_beta_cs_data,type_of_interaction,VARCHAR,7,Y,Y
-warehouse,lnd,client_beta_cs_data,customer_type,VARCHAR,8,Y,Y
-warehouse,lnd,client_beta_cs_data,contact_duration,VARCHAR,9,Y,Y
-warehouse,lnd,client_beta_cs_data,after_contact_work_time,VARCHAR,10,Y,Y
-warehouse,lnd,client_beta_cs_data,incident_status,VARCHAR,11,Y,Y
-warehouse,lnd,client_beta_cs_data,first_contact_solve,VARCHAR,12,Y,Y
-warehouse,lnd,client_beta_cs_data,type_of_resolution,VARCHAR,13,Y,Y
-warehouse,lnd,client_beta_cs_data,support_rating,VARCHAR,14,Y,Y
-warehouse,lnd,client_beta_cs_data,time_stamp,VARCHAR,15,Y,Y
-warehouse,lnd,client_beta_cs_data,source_partition,BIGINT,16,Y,Y
-warehouse,lnd,client_beta_cs_data,source_offset,BIGINT,17,Y,Y
-warehouse,lnd,client_beta_cs_data,landing_task_id,BIGINT,18,Y,Y
-warehouse,lnd,client_beta_cs_data,item_key,VARCHAR,19,Y,Y
-warehouse,lnd,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,Y
-warehouse,lnd,client_gamma_cs_data,ticket_identifier,VARCHAR,2,Y,Y
-warehouse,lnd,client_gamma_cs_data,support_category,VARCHAR,3,Y,Y
-warehouse,lnd,client_gamma_cs_data,agent_name,VARCHAR,4,Y,Y
-warehouse,lnd,client_gamma_cs_data,date_of_call,VARCHAR,5,Y,Y
-warehouse,lnd,client_gamma_cs_data,call_status,VARCHAR,6,Y,Y
-warehouse,lnd,client_gamma_cs_data,call_type,VARCHAR,7,Y,Y
-warehouse,lnd,client_gamma_cs_data,type_of_customer,VARCHAR,8,Y,Y
-warehouse,lnd,client_gamma_cs_data,duration,VARCHAR,9,Y,Y
-warehouse,lnd,client_gamma_cs_data,work_time,VARCHAR,10,Y,Y
-warehouse,lnd,client_gamma_cs_data,ticket_status,VARCHAR,11,Y,Y
-warehouse,lnd,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,12,Y,Y
-warehouse,lnd,client_gamma_cs_data,resolution_category,VARCHAR,13,Y,Y
-warehouse,lnd,client_gamma_cs_data,rating,VARCHAR,14,Y,Y
-warehouse,lnd,client_gamma_cs_data,source_object,VARCHAR,15,Y,Y
-warehouse,lnd,client_gamma_cs_data,source_etag,VARCHAR,16,Y,Y
-warehouse,lnd,client_gamma_cs_data,source_row,BIGINT,17,Y,Y
-warehouse,lnd,client_gamma_cs_data,landing_task_id,BIGINT,18,Y,Y
-warehouse,lnd,client_gamma_cs_data,item_key,VARCHAR,19,Y,Y
-warehouse,lnd,steward_ds_agents,agent_id,BIGINT,1,Y,Y
-warehouse,lnd,steward_ds_agents,first_name,VARCHAR,2,Y,Y
-warehouse,lnd,steward_ds_agents,middle_name,VARCHAR,3,Y,Y
-warehouse,lnd,steward_ds_agents,last_name,VARCHAR,4,Y,Y
-warehouse,lnd,steward_ds_agents,pseudo_code,VARCHAR,5,Y,Y
-warehouse,lnd,steward_ds_agents,source_id,BIGINT,6,Y,Y
-warehouse,lnd,steward_ds_agents,is_active,BOOLEAN,7,Y,Y
-warehouse,lnd,steward_ds_agents,upload_id,BIGINT,8,Y,Y
-warehouse,lnd,steward_ds_agents,locked,BOOLEAN,9,Y,Y
-warehouse,lnd,steward_ds_agents,landing_task_id,BIGINT,10,Y,Y
-warehouse,lnd,steward_ds_agents,item_key,VARCHAR,11,Y,Y
-warehouse,lnd,steward_ds_customer_types,customer_type_id,BIGINT,1,Y,Y
-warehouse,lnd,steward_ds_customer_types,customer_type_name,VARCHAR,2,Y,Y
-warehouse,lnd,steward_ds_customer_types,source_id,BIGINT,3,Y,Y
-warehouse,lnd,steward_ds_customer_types,description,VARCHAR,4,Y,Y
-warehouse,lnd,steward_ds_customer_types,is_active,BOOLEAN,5,Y,Y
-warehouse,lnd,steward_ds_customer_types,upload_id,BIGINT,6,Y,Y
-warehouse,lnd,steward_ds_customer_types,locked,BOOLEAN,7,Y,Y
-warehouse,lnd,steward_ds_customer_types,landing_task_id,BIGINT,8,Y,Y
-warehouse,lnd,steward_ds_customer_types,item_key,VARCHAR,9,Y,Y
-warehouse,lnd,steward_ds_support_areas,support_area_id,BIGINT,1,Y,Y
-warehouse,lnd,steward_ds_support_areas,support_area_name,VARCHAR,2,Y,Y
-warehouse,lnd,steward_ds_support_areas,source_id,BIGINT,3,Y,Y
-warehouse,lnd,steward_ds_support_areas,description,VARCHAR,4,Y,Y
-warehouse,lnd,steward_ds_support_areas,is_active,BOOLEAN,5,Y,Y
-warehouse,lnd,steward_ds_support_areas,upload_id,BIGINT,6,Y,Y
-warehouse,lnd,steward_ds_support_areas,locked,BOOLEAN,7,Y,Y
-warehouse,lnd,steward_ds_support_areas,landing_task_id,BIGINT,8,Y,Y
-warehouse,lnd,steward_ds_support_areas,item_key,VARCHAR,9,Y,Y
-warehouse,lnd,steward_cs_data,source_id,BIGINT,1,Y,Y
-warehouse,lnd,steward_cs_data,source_system_identifier,VARCHAR,2,Y,Y
-warehouse,lnd,steward_cs_data,agent_id,BIGINT,3,Y,Y
-warehouse,lnd,steward_cs_data,interaction_date,TIMESTAMP(6),4,Y,Y
-warehouse,lnd,steward_cs_data,support_area_id,BIGINT,5,Y,Y
-warehouse,lnd,steward_cs_data,interaction_status,VARCHAR,6,Y,Y
-warehouse,lnd,steward_cs_data,interaction_type,VARCHAR,7,Y,Y
-warehouse,lnd,steward_cs_data,customer_type_id,BIGINT,8,Y,Y
-warehouse,lnd,steward_cs_data,handle_time,BIGINT,9,Y,Y
-warehouse,lnd,steward_cs_data,work_time,BIGINT,10,Y,Y
-warehouse,lnd,steward_cs_data,first_contact_resolution,BOOLEAN,11,Y,Y
-warehouse,lnd,steward_cs_data,query_status,VARCHAR,12,Y,Y
-warehouse,lnd,steward_cs_data,solution_type,VARCHAR,13,Y,Y
-warehouse,lnd,steward_cs_data,customer_rating,BIGINT,14,Y,Y
-warehouse,lnd,steward_cs_data,upload_id,BIGINT,15,Y,Y
-warehouse,lnd,steward_cs_data,locked,BOOLEAN,16,Y,Y
-warehouse,lnd,steward_cs_data,landing_task_id,BIGINT,17,Y,Y
-warehouse,lnd,steward_cs_data,item_key,VARCHAR,18,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,business_rule_result_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,business_rule_run_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,business_rule_id,BIGINT,3,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,business_rule_key,VARCHAR,4,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,status,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,active_flag,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,start_date,TIMESTAMP(6) WITH TIME ZONE,7,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,end_date,TIMESTAMP(6) WITH TIME ZONE,8,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,target_catalog_name,VARCHAR,9,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,target_schema_name,VARCHAR,10,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,target_table_name,VARCHAR,11,Y,Y
-warehouse,aud_mirror,aud_business_rules_results,updated_at,TIMESTAMP(6) WITH TIME ZONE,12,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,business_rule_run_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,business_rule_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,task_run_id,BIGINT,3,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,5,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,status,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,passed,VARCHAR,8,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,observed,VARCHAR,9,Y,Y
-warehouse,aud_mirror,aud_business_rules_run_log,detail,VARCHAR,10,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,change_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,current_flag,VARCHAR,4,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,operation,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,actor,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,actor_kind,VARCHAR,7,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,migration,VARCHAR,8,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_id,BIGINT,9,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_code,VARCHAR,10,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_name,VARCHAR,11,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,description,VARCHAR,12,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,run_schedule,VARCHAR,13,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,sla_in_hours,"DECIMAL(38,10)",14,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,refresh_type,VARCHAR,15,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,active_flag,VARCHAR,16,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_parameters,VARCHAR,17,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,created_by,VARCHAR,18,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,create_date,TIMESTAMP(6) WITH TIME ZONE,19,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,updated_by,VARCHAR,20,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,21,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,schedule_timezone,VARCHAR,22,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,catchup,VARCHAR,23,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,max_catchup_runs,BIGINT,24,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,overlap_policy,VARCHAR,25,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,schedule_start_date,DATE,26,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,max_parallel_tasks,BIGINT,27,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,priority,BIGINT,28,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,project_id,BIGINT,29,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,30,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,block_on_reparse_error,VARCHAR,31,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,start_condition,VARCHAR,32,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,consume_repairs,VARCHAR,33,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,calendar_id,BIGINT,34,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,non_business_day,VARCHAR,35,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,stewardable_flag,VARCHAR,36,Y,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,auto_restart_condition,VARCHAR,37,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,change_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,current_flag,VARCHAR,4,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,operation,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,actor,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,actor_kind,VARCHAR,7,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,migration,VARCHAR,8,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,task_id,BIGINT,9,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,task_code,VARCHAR,10,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,task_type,VARCHAR,11,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,pipeline_id,BIGINT,12,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,handler,VARCHAR,13,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,run_condition,VARCHAR,14,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,active_flag,VARCHAR,15,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,created_by,VARCHAR,16,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,create_date,TIMESTAMP(6) WITH TIME ZONE,17,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_by,VARCHAR,18,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,19,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,target_table_id,BIGINT,20,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,target_active_flag,VARCHAR,21,Y,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,22,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,pipeline_run_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,pipeline_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,3,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,status,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,sla_status,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,run_date,DATE,7,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,backfill,VARCHAR,8,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,run_key,VARCHAR,9,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,trigger_kind,VARCHAR,10,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,owner_id,VARCHAR,11,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,lease_expires_at,TIMESTAMP(6) WITH TIME ZONE,12,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,output_revision,BIGINT,13,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,config_sha256,VARCHAR,14,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,started_by,VARCHAR,15,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,started_by_kind,VARCHAR,16,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,ended_by,VARCHAR,17,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,ended_by_kind,VARCHAR,18,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,repair_pending,VARCHAR,19,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,writer,VARCHAR,20,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,task_selection,VARCHAR,21,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,exclusive_run,VARCHAR,22,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,triggered_by_task_run_id,BIGINT,23,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,sso_group_ids,VARCHAR,24,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,bundle_id,VARCHAR,25,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,metadata_version,VARCHAR,26,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,metadata_snapshot,VARCHAR,27,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,28,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,sla_breached_at,TIMESTAMP(6) WITH TIME ZONE,29,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,run_label,VARCHAR,30,Y,Y
-warehouse,aud_mirror,aud_task_attempts,attempt_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_task_attempts,task_run_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_task_attempts,attempt_number,BIGINT,3,Y,Y
-warehouse,aud_mirror,aud_task_attempts,status,VARCHAR,4,Y,Y
-warehouse,aud_mirror,aud_task_attempts,owner_id,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_task_attempts,lease_expires_at,TIMESTAMP(6) WITH TIME ZONE,6,Y,Y
-warehouse,aud_mirror,aud_task_attempts,heartbeat_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,Y
-warehouse,aud_mirror,aud_task_attempts,queued_at,TIMESTAMP(6) WITH TIME ZONE,8,Y,Y
-warehouse,aud_mirror,aud_task_attempts,claimed_at,TIMESTAMP(6) WITH TIME ZONE,9,Y,Y
-warehouse,aud_mirror,aud_task_attempts,started_at,TIMESTAMP(6) WITH TIME ZONE,10,Y,Y
-warehouse,aud_mirror,aud_task_attempts,ended_at,TIMESTAMP(6) WITH TIME ZONE,11,Y,Y
-warehouse,aud_mirror,aud_task_attempts,host,VARCHAR,12,Y,Y
-warehouse,aud_mirror,aud_task_attempts,pid,BIGINT,13,Y,Y
-warehouse,aud_mirror,aud_task_attempts,process_start,VARCHAR,14,Y,Y
-warehouse,aud_mirror,aud_task_attempts,exit_code,BIGINT,15,Y,Y
-warehouse,aud_mirror,aud_task_attempts,source_count,BIGINT,16,Y,Y
-warehouse,aud_mirror,aud_task_attempts,insert_count,BIGINT,18,Y,Y
-warehouse,aud_mirror,aud_task_attempts,update_count,BIGINT,19,Y,Y
-warehouse,aud_mirror,aud_task_attempts,delete_count,BIGINT,20,Y,Y
-warehouse,aud_mirror,aud_task_attempts,rows_written,BIGINT,21,Y,Y
-warehouse,aud_mirror,aud_task_attempts,error_message,VARCHAR,22,Y,Y
-warehouse,aud_mirror,aud_task_attempts,task_log,VARCHAR,23,Y,Y
-warehouse,aud_mirror,aud_task_attempts,log_path,VARCHAR,24,Y,Y
-warehouse,aud_mirror,aud_task_attempts,requested_by,VARCHAR,25,Y,Y
-warehouse,aud_mirror,aud_task_attempts,requested_by_kind,VARCHAR,26,Y,Y
-warehouse,aud_mirror,aud_task_attempts,not_before,TIMESTAMP(6) WITH TIME ZONE,27,Y,Y
-warehouse,aud_mirror,aud_task_attempts,retryable,BOOLEAN,28,Y,Y
-warehouse,aud_mirror,aud_task_attempts,reject_count,BIGINT,29,Y,Y
-warehouse,aud_mirror,aud_task_attempts,watermark_from,VARCHAR,30,Y,Y
-warehouse,aud_mirror,aud_task_attempts,watermark_to,VARCHAR,31,Y,Y
-warehouse,aud_mirror,aud_task_attempts,failure_class,VARCHAR,32,Y,Y
-warehouse,aud_mirror,aud_task_attempts,failure_source,VARCHAR,33,Y,Y
-warehouse,aud_mirror,aud_task_attempts,failure_code,VARCHAR,34,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_sequence,BIGINT,35,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_offset,BIGINT,36,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_line,BIGINT,37,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_step,VARCHAR,38,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_error_class,VARCHAR,39,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_exit_code,VARCHAR,40,Y,Y
-warehouse,aud_mirror,aud_task_attempts,first_error_failure_class,VARCHAR,41,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_sequence,BIGINT,42,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_offset,BIGINT,43,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_line,BIGINT,44,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_step,VARCHAR,45,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_error_class,VARCHAR,46,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_exit_code,VARCHAR,47,Y,Y
-warehouse,aud_mirror,aud_task_attempts,last_error_failure_class,VARCHAR,48,Y,Y
-warehouse,aud_mirror,aud_task_attempts,peak_rss_bytes,BIGINT,49,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cpu_seconds,"DECIMAL(38,10)",50,Y,Y
-warehouse,aud_mirror,aud_task_attempts,retry_on,VARCHAR,51,Y,Y
-warehouse,aud_mirror,aud_task_attempts,pool,VARCHAR,52,Y,Y
-warehouse,aud_mirror,aud_task_attempts,slot_kind,VARCHAR,53,Y,Y
-warehouse,aud_mirror,aud_task_attempts,priority,BIGINT,54,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cancel_requested_at,TIMESTAMP(6) WITH TIME ZONE,55,Y,Y
-warehouse,aud_mirror,aud_task_attempts,cancel_acknowledged_at,TIMESTAMP(6) WITH TIME ZONE,56,Y,Y
-warehouse,aud_mirror,aud_task_attempts,force_flag,VARCHAR,57,Y,Y
-warehouse,aud_mirror,aud_task_attempts,rerun_flag,VARCHAR,58,Y,Y
-warehouse,aud_mirror,aud_task_attempts,reserved_cpu,"DECIMAL(38,10)",59,Y,Y
-warehouse,aud_mirror,aud_task_attempts,reserved_memory_mb,BIGINT,60,Y,Y
-warehouse,aud_mirror,aud_task_attempts,log_removed_at,TIMESTAMP(6) WITH TIME ZONE,61,Y,Y
-warehouse,aud_mirror,aud_task_attempts,updated_at,TIMESTAMP(6) WITH TIME ZONE,62,Y,Y
-warehouse,aud_mirror,aud_task_attempts,duplicate_count,BIGINT,63,Y,Y
-warehouse,aud_mirror,aud_task_attempts,agent_instance_id,VARCHAR,64,Y,Y
-warehouse,aud_mirror,aud_task_run_log,task_run_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_task_run_log,task_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_task_run_log,pipeline_run_id,BIGINT,3,Y,Y
-warehouse,aud_mirror,aud_task_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,Y
-warehouse,aud_mirror,aud_task_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,5,Y,Y
-warehouse,aud_mirror,aud_task_run_log,status,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_task_run_log,source_count,BIGINT,7,Y,Y
-warehouse,aud_mirror,aud_task_run_log,insert_count,BIGINT,9,Y,Y
-warehouse,aud_mirror,aud_task_run_log,update_count,BIGINT,10,Y,Y
-warehouse,aud_mirror,aud_task_run_log,delete_count,BIGINT,11,Y,Y
-warehouse,aud_mirror,aud_task_run_log,error_message,VARCHAR,12,Y,Y
-warehouse,aud_mirror,aud_task_run_log,task_log,VARCHAR,13,Y,Y
-warehouse,aud_mirror,aud_task_run_log,attempt_count,BIGINT,14,Y,Y
-warehouse,aud_mirror,aud_task_run_log,rows_written,BIGINT,15,Y,Y
-warehouse,aud_mirror,aud_task_run_log,reject_count,BIGINT,16,Y,Y
-warehouse,aud_mirror,aud_task_run_log,watermark_from,VARCHAR,17,Y,Y
-warehouse,aud_mirror,aud_task_run_log,watermark_to,VARCHAR,18,Y,Y
-warehouse,aud_mirror,aud_task_run_log,trigger_generation,BIGINT,19,Y,Y
-warehouse,aud_mirror,aud_task_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,20,Y,Y
-warehouse,aud_mirror,aud_task_run_log,duplicate_count,BIGINT,21,Y,Y
-warehouse,aud_mirror,aud_task_run_log,task_run_label,VARCHAR,22,Y,Y
-warehouse,aud_mirror,aud_uploads,upload_id,BIGINT,1,Y,Y
-warehouse,aud_mirror,aud_uploads,pipeline_id,BIGINT,2,Y,Y
-warehouse,aud_mirror,aud_uploads,account,VARCHAR,3,Y,Y
-warehouse,aud_mirror,aud_uploads,file_name,VARCHAR,4,Y,Y
-warehouse,aud_mirror,aud_uploads,stored_name,VARCHAR,5,Y,Y
-warehouse,aud_mirror,aud_uploads,archive_location,VARCHAR,6,Y,Y
-warehouse,aud_mirror,aud_uploads,archived_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,Y
-warehouse,aud_mirror,aud_uploads,sha256,VARCHAR,8,Y,Y
-warehouse,aud_mirror,aud_uploads,size_bytes,BIGINT,9,Y,Y
-warehouse,aud_mirror,aud_uploads,pipeline_run_id,BIGINT,10,Y,Y
-warehouse,aud_mirror,aud_uploads,status,VARCHAR,11,Y,Y
-warehouse,aud_mirror,aud_uploads,reason,VARCHAR,12,Y,Y
-warehouse,aud_mirror,aud_uploads,uploaded_at,TIMESTAMP(6) WITH TIME ZONE,13,Y,Y
-warehouse,aud_mirror,aud_uploads,taken_at,TIMESTAMP(6) WITH TIME ZONE,14,Y,Y
-warehouse,aud_mirror,aud_uploads,ended_at,TIMESTAMP(6) WITH TIME ZONE,15,Y,Y
-warehouse,ds,sources,source_id,BIGINT,1,Y,Y
-warehouse,ds,sources,source_name,VARCHAR,2,Y,Y
-warehouse,ds,sources,source_file_type,VARCHAR,3,Y,Y
-warehouse,ds,sources,data_nature,VARCHAR,4,Y,Y
-warehouse,ds,sources,description,VARCHAR,5,Y,Y
-warehouse,ds,sources,is_active,BOOLEAN,6,Y,Y
-warehouse,ds,sources,pipeline_run_id,BIGINT,7,Y,Y
-warehouse,ds,sources,pipeline_id,BIGINT,8,Y,Y
-warehouse,ds,sources,task_run_id,BIGINT,9,Y,Y
-warehouse,ds,sources,row_id,BIGINT,10,,Y
-warehouse,aud_mirror,aud_pipelines_run_log,full_refresh,VARCHAR,31,Y,Y
-warehouse,aud_mirror,aud_pipelines_run_log,full_refresh_plan,VARCHAR,32,Y,Y
-warehouse,info,data_dictionary,source_id,INTEGER,1,Y,Y
-warehouse,info,data_dictionary,field_name,VARCHAR,2,Y,Y
-warehouse,info,data_dictionary,values_allowed,VARCHAR,3,Y,Y
-warehouse,info,data_dictionary,description,VARCHAR,4,Y,Y
-warehouse,info,data_dictionary,example,VARCHAR,5,Y,Y
-warehouse,info,data_dictionary,pipeline_run_id,BIGINT,6,Y,Y
-warehouse,info,data_dictionary,pipeline_id,BIGINT,7,Y,Y
-warehouse,info,data_dictionary,task_run_id,BIGINT,8,Y,Y
-warehouse,info,data_dictionary,row_id,BIGINT,9,,Y
-warehouse,cdc,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,cdc,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,cdc,client_alpha_cs_data,interaction_id,VARCHAR,3,,Y
-warehouse,cdc,client_alpha_cs_data,support_category,VARCHAR,4,,Y
-warehouse,cdc,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Y
-warehouse,cdc,client_alpha_cs_data,contact_date,VARCHAR,6,,Y
-warehouse,cdc,client_alpha_cs_data,interaction_status,VARCHAR,7,,Y
-warehouse,cdc,client_alpha_cs_data,interaction_type,VARCHAR,8,,Y
-warehouse,cdc,client_alpha_cs_data,type_of_customer,VARCHAR,9,,Y
-warehouse,cdc,client_alpha_cs_data,interaction_duration,VARCHAR,10,,Y
-warehouse,cdc,client_alpha_cs_data,total_time,VARCHAR,11,,Y
-warehouse,cdc,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Y
-warehouse,cdc,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
-warehouse,cdc,client_alpha_cs_data,solution_type,VARCHAR,14,,Y
-warehouse,cdc,client_alpha_cs_data,rating,VARCHAR,15,,Y
-warehouse,cdc,client_alpha_cs_data,serial_number,BIGINT,16,,Y
-warehouse,cdc,client_beta_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,cdc,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,cdc,client_beta_cs_data,support_identifier,VARCHAR,3,,Y
-warehouse,cdc,client_beta_cs_data,contact_regarding,VARCHAR,4,,Y
-warehouse,cdc,client_beta_cs_data,agent_code,VARCHAR,5,,Y
-warehouse,cdc,client_beta_cs_data,date_of_interaction,VARCHAR,6,,Y
-warehouse,cdc,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Y
-warehouse,cdc,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Y
-warehouse,cdc,client_beta_cs_data,customer_type,VARCHAR,9,,Y
-warehouse,cdc,client_beta_cs_data,contact_duration,VARCHAR,10,,Y
-warehouse,cdc,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,Y
-warehouse,cdc,client_beta_cs_data,incident_status,VARCHAR,12,,Y
-warehouse,cdc,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Y
-warehouse,cdc,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Y
-warehouse,cdc,client_beta_cs_data,support_rating,VARCHAR,15,,Y
-warehouse,cdc,client_beta_cs_data,time_stamp,VARCHAR,16,,Y
-warehouse,cdc,client_beta_cs_data,source_partition,BIGINT,17,,Y
-warehouse,cdc,client_beta_cs_data,source_offset,BIGINT,18,,Y
-warehouse,cdc,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,cdc,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,cdc,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Y
-warehouse,cdc,client_gamma_cs_data,support_category,VARCHAR,4,,Y
-warehouse,cdc,client_gamma_cs_data,agent_name,VARCHAR,5,,Y
-warehouse,cdc,client_gamma_cs_data,date_of_call,VARCHAR,6,,Y
-warehouse,cdc,client_gamma_cs_data,call_status,VARCHAR,7,,Y
-warehouse,cdc,client_gamma_cs_data,call_type,VARCHAR,8,,Y
-warehouse,cdc,client_gamma_cs_data,type_of_customer,VARCHAR,9,,Y
-warehouse,cdc,client_gamma_cs_data,duration,VARCHAR,10,,Y
-warehouse,cdc,client_gamma_cs_data,work_time,VARCHAR,11,,Y
-warehouse,cdc,client_gamma_cs_data,ticket_status,VARCHAR,12,,Y
-warehouse,cdc,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
-warehouse,cdc,client_gamma_cs_data,resolution_category,VARCHAR,14,,Y
-warehouse,cdc,client_gamma_cs_data,rating,VARCHAR,15,,Y
-warehouse,cdc,client_gamma_cs_data,source_object,VARCHAR,16,,Y
-warehouse,cdc,client_gamma_cs_data,source_etag,VARCHAR,17,,Y
-warehouse,cdc,client_gamma_cs_data,source_row,BIGINT,18,,Y
-warehouse,cdc,steward_cs_data,source_id,BIGINT,1,,Y
-warehouse,cdc,steward_cs_data,source_system_identifier,VARCHAR,2,,Y
-warehouse,cdc,steward_cs_data,agent_id,BIGINT,3,,Y
-warehouse,cdc,steward_cs_data,interaction_date,TIMESTAMP(6),4,,Y
-warehouse,cdc,steward_cs_data,support_area_id,BIGINT,5,,Y
-warehouse,cdc,steward_cs_data,interaction_status,VARCHAR,6,,Y
-warehouse,cdc,steward_cs_data,interaction_type,VARCHAR,7,,Y
-warehouse,cdc,steward_cs_data,customer_type_id,BIGINT,8,,Y
-warehouse,cdc,steward_cs_data,handle_time,BIGINT,9,,Y
-warehouse,cdc,steward_cs_data,work_time,BIGINT,10,,Y
-warehouse,cdc,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Y
-warehouse,cdc,steward_cs_data,query_status,VARCHAR,12,,Y
-warehouse,cdc,steward_cs_data,solution_type,VARCHAR,13,,Y
-warehouse,cdc,steward_cs_data,customer_rating,BIGINT,14,,Y
-warehouse,cdc,steward_cs_data,upload_id,BIGINT,15,,Y
-warehouse,cdc,steward_cs_data,locked,BOOLEAN,16,,Y
-warehouse,dm,customer_support_fact,source_id,BIGINT,1,,Y
-warehouse,dm,customer_support_fact,source_system_identifier,VARCHAR,2,,Y
-warehouse,dm,customer_support_fact,agent_id,BIGINT,3,,Y
-warehouse,dm,customer_support_fact,interaction_date,TIMESTAMP(6),4,,Y
-warehouse,dm,customer_support_fact,support_area_id,BIGINT,5,,Y
-warehouse,dm,customer_support_fact,interaction_status,VARCHAR,6,,Y
-warehouse,dm,customer_support_fact,interaction_type,VARCHAR,7,,Y
-warehouse,dm,customer_support_fact,customer_type_id,BIGINT,8,,Y
-warehouse,dm,customer_support_fact,handle_time,BIGINT,9,,Y
-warehouse,dm,customer_support_fact,work_time,BIGINT,10,,Y
-warehouse,dm,customer_support_fact,first_contact_resolution,BOOLEAN,11,,Y
-warehouse,dm,customer_support_fact,query_status,VARCHAR,12,,Y
-warehouse,dm,customer_support_fact,solution_type,VARCHAR,13,,Y
-warehouse,dm,customer_support_fact,customer_rating,BIGINT,14,,Y
-warehouse,dm,customer_support_fact,agent_name,VARCHAR,15,,Y
-warehouse,dm,customer_support_fact,support_area_name,VARCHAR,16,,Y
-warehouse,dm,customer_support_fact,customer_type_name,VARCHAR,17,,Y
-warehouse,dm,customer_support_fact,source_record_id,BIGINT,18,,Y
-warehouse,dm,customer_support_fact,source_pipeline_run_id,BIGINT,19,,Y
-warehouse,dm,customer_support_fact,source_task_run_id,BIGINT,20,,Y
-warehouse,dm,customer_support_fact,ods_changed_at,TIMESTAMP(6) WITH TIME ZONE,21,,Y
-warehouse,dwh,ds_agents,agent_id,BIGINT,1,,Y
-warehouse,dwh,ds_agents,first_name,VARCHAR,2,,Y
-warehouse,dwh,ds_agents,middle_name,VARCHAR,3,,Y
-warehouse,dwh,ds_agents,last_name,VARCHAR,4,,Y
-warehouse,dwh,ds_agents,pseudo_code,VARCHAR,5,,Y
-warehouse,dwh,ds_agents,source_id,BIGINT,6,,Y
-warehouse,dwh,ds_agents,is_active,BOOLEAN,7,,Y
-warehouse,dwh,ds_agents,upload_id,BIGINT,8,,Y
-warehouse,dwh,ds_customer_types,customer_type_id,BIGINT,1,,Y
-warehouse,dwh,ds_customer_types,customer_type_name,VARCHAR,2,,Y
-warehouse,dwh,ds_customer_types,source_id,BIGINT,3,,Y
-warehouse,dwh,ds_customer_types,description,VARCHAR,4,,Y
-warehouse,dwh,ds_customer_types,is_active,BOOLEAN,5,,Y
-warehouse,dwh,ds_customer_types,upload_id,BIGINT,6,,Y
-warehouse,dwh,ds_sources,source_id,BIGINT,1,,Y
-warehouse,dwh,ds_sources,source_name,VARCHAR,2,,Y
-warehouse,dwh,ds_sources,source_file_type,VARCHAR,3,,Y
-warehouse,dwh,ds_sources,data_nature,VARCHAR,4,,Y
-warehouse,dwh,ds_sources,description,VARCHAR,5,,Y
-warehouse,dwh,ds_sources,is_active,BOOLEAN,6,,Y
-warehouse,dwh,ds_support_areas,support_area_id,BIGINT,1,,Y
-warehouse,dwh,ds_support_areas,support_area_name,VARCHAR,2,,Y
-warehouse,dwh,ds_support_areas,source_id,BIGINT,3,,Y
-warehouse,dwh,ds_support_areas,description,VARCHAR,4,,Y
-warehouse,dwh,ds_support_areas,is_active,BOOLEAN,5,,Y
-warehouse,dwh,ds_support_areas,upload_id,BIGINT,6,,Y
-warehouse,dwh,info_data_dictionary,source_id,INTEGER,1,,Y
-warehouse,dwh,info_data_dictionary,field_name,VARCHAR,2,,Y
-warehouse,dwh,info_data_dictionary,values_allowed,VARCHAR,3,,Y
-warehouse,dwh,info_data_dictionary,description,VARCHAR,4,,Y
-warehouse,dwh,info_data_dictionary,example,VARCHAR,5,,Y
-warehouse,ods,agents,agent_id,BIGINT,1,,Y
-warehouse,ods,agents,first_name,VARCHAR,2,,Y
-warehouse,ods,agents,middle_name,VARCHAR,3,,Y
-warehouse,ods,agents,last_name,VARCHAR,4,,Y
-warehouse,ods,agents,pseudo_code,VARCHAR,5,,Y
-warehouse,ods,agents,source_id,BIGINT,6,,Y
-warehouse,ods,agents,is_active,BOOLEAN,7,,Y
-warehouse,ods,agents,upload_id,BIGINT,8,,Y
-warehouse,ods,agents,source_record_id,BIGINT,9,,Y
-warehouse,ods,agents,source_pipeline_run_id,BIGINT,10,,Y
-warehouse,ods,agents,source_task_run_id,BIGINT,11,,Y
-warehouse,ods,customer_types,customer_type_id,BIGINT,1,,Y
-warehouse,ods,customer_types,customer_type_name,VARCHAR,2,,Y
-warehouse,ods,customer_types,source_id,BIGINT,3,,Y
-warehouse,ods,customer_types,description,VARCHAR,4,,Y
-warehouse,ods,customer_types,is_active,BOOLEAN,5,,Y
-warehouse,ods,customer_types,upload_id,BIGINT,6,,Y
-warehouse,ods,customer_types,source_record_id,BIGINT,7,,Y
-warehouse,ods,customer_types,source_pipeline_run_id,BIGINT,8,,Y
-warehouse,ods,customer_types,source_task_run_id,BIGINT,9,,Y
-warehouse,ods,interactions,source_id,BIGINT,1,,Y
-warehouse,ods,interactions,source_system_identifier,VARCHAR,2,,Y
-warehouse,ods,interactions,agent_id,BIGINT,3,,Y
-warehouse,ods,interactions,interaction_date,TIMESTAMP(6),4,,Y
-warehouse,ods,interactions,support_area_id,BIGINT,5,,Y
-warehouse,ods,interactions,interaction_status,VARCHAR,6,,Y
-warehouse,ods,interactions,interaction_type,VARCHAR,7,,Y
-warehouse,ods,interactions,customer_type_id,BIGINT,8,,Y
-warehouse,ods,interactions,handle_time,BIGINT,9,,Y
-warehouse,ods,interactions,work_time,BIGINT,10,,Y
-warehouse,ods,interactions,first_contact_resolution,BOOLEAN,11,,Y
-warehouse,ods,interactions,query_status,VARCHAR,12,,Y
-warehouse,ods,interactions,solution_type,VARCHAR,13,,Y
-warehouse,ods,interactions,customer_rating,BIGINT,14,,Y
-warehouse,ods,interactions,upload_id,BIGINT,15,,Y
-warehouse,ods,interactions,source_record_id,BIGINT,16,,Y
-warehouse,ods,interactions,source_pipeline_run_id,BIGINT,17,,Y
-warehouse,ods,interactions,source_task_run_id,BIGINT,18,,Y
-warehouse,ods,support_areas,support_area_id,BIGINT,1,,Y
-warehouse,ods,support_areas,support_area_name,VARCHAR,2,,Y
-warehouse,ods,support_areas,source_id,BIGINT,3,,Y
-warehouse,ods,support_areas,description,VARCHAR,4,,Y
-warehouse,ods,support_areas,is_active,BOOLEAN,5,,Y
-warehouse,ods,support_areas,upload_id,BIGINT,6,,Y
-warehouse,ods,support_areas,source_record_id,BIGINT,7,,Y
-warehouse,ods,support_areas,source_pipeline_run_id,BIGINT,8,,Y
-warehouse,ods,support_areas,source_task_run_id,BIGINT,9,,Y
-warehouse,pre_ods,customer_support_stage,source_id,BIGINT,1,,Y
-warehouse,pre_ods,customer_support_stage,source_system_identifier,VARCHAR,2,,Y
-warehouse,pre_ods,customer_support_stage,agent_id,BIGINT,3,,Y
-warehouse,pre_ods,customer_support_stage,interaction_date,TIMESTAMP(6),4,,Y
-warehouse,pre_ods,customer_support_stage,support_area_id,BIGINT,5,,Y
-warehouse,pre_ods,customer_support_stage,interaction_status,VARCHAR,6,,Y
-warehouse,pre_ods,customer_support_stage,interaction_type,VARCHAR,7,,Y
-warehouse,pre_ods,customer_support_stage,customer_type_id,BIGINT,8,,Y
-warehouse,pre_ods,customer_support_stage,handle_time,BIGINT,9,,Y
-warehouse,pre_ods,customer_support_stage,work_time,BIGINT,10,,Y
-warehouse,pre_ods,customer_support_stage,first_contact_resolution,BOOLEAN,11,,Y
-warehouse,pre_ods,customer_support_stage,query_status,VARCHAR,12,,Y
-warehouse,pre_ods,customer_support_stage,solution_type,VARCHAR,13,,Y
-warehouse,pre_ods,customer_support_stage,customer_rating,BIGINT,14,,Y
-warehouse,pre_ods,customer_support_stage,load_source,VARCHAR,15,,Y
-warehouse,pre_ods,customer_support_stage,source_record_id,BIGINT,16,,Y
-warehouse,pre_ods,customer_support_stage,source_pipeline_run_id,BIGINT,17,,Y
-warehouse,pre_ods,customer_support_stage,source_task_run_id,BIGINT,18,,Y
-warehouse,pre_ods,customer_support_stage,upload_id,BIGINT,19,,Y
-warehouse,pre_ods,customer_support_stage,locked,BOOLEAN,20,,Y
-warehouse,prs,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,prs,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,prs,client_alpha_cs_data,interaction_id,VARCHAR,3,,Y
-warehouse,prs,client_alpha_cs_data,support_category,VARCHAR,4,,Y
-warehouse,prs,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Y
-warehouse,prs,client_alpha_cs_data,contact_date,VARCHAR,6,,Y
-warehouse,prs,client_alpha_cs_data,interaction_status,VARCHAR,7,,Y
-warehouse,prs,client_alpha_cs_data,interaction_type,VARCHAR,8,,Y
-warehouse,prs,client_alpha_cs_data,type_of_customer,VARCHAR,9,,Y
-warehouse,prs,client_alpha_cs_data,interaction_duration,VARCHAR,10,,Y
-warehouse,prs,client_alpha_cs_data,total_time,VARCHAR,11,,Y
-warehouse,prs,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Y
-warehouse,prs,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
-warehouse,prs,client_alpha_cs_data,solution_type,VARCHAR,14,,Y
-warehouse,prs,client_alpha_cs_data,rating,VARCHAR,15,,Y
-warehouse,prs,client_alpha_cs_data,serial_number,BIGINT,16,,Y
-warehouse,prs,client_beta_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,prs,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,prs,client_beta_cs_data,support_identifier,VARCHAR,3,,Y
-warehouse,prs,client_beta_cs_data,contact_regarding,VARCHAR,4,,Y
-warehouse,prs,client_beta_cs_data,agent_code,VARCHAR,5,,Y
-warehouse,prs,client_beta_cs_data,date_of_interaction,VARCHAR,6,,Y
-warehouse,prs,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Y
-warehouse,prs,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Y
-warehouse,prs,client_beta_cs_data,customer_type,VARCHAR,9,,Y
-warehouse,prs,client_beta_cs_data,contact_duration,VARCHAR,10,,Y
-warehouse,prs,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,Y
-warehouse,prs,client_beta_cs_data,incident_status,VARCHAR,12,,Y
-warehouse,prs,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Y
-warehouse,prs,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Y
-warehouse,prs,client_beta_cs_data,support_rating,VARCHAR,15,,Y
-warehouse,prs,client_beta_cs_data,time_stamp,VARCHAR,16,,Y
-warehouse,prs,client_beta_cs_data,source_partition,BIGINT,17,,Y
-warehouse,prs,client_beta_cs_data,source_offset,BIGINT,18,,Y
-warehouse,prs,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,Y
-warehouse,prs,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,Y
-warehouse,prs,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Y
-warehouse,prs,client_gamma_cs_data,support_category,VARCHAR,4,,Y
-warehouse,prs,client_gamma_cs_data,agent_name,VARCHAR,5,,Y
-warehouse,prs,client_gamma_cs_data,date_of_call,VARCHAR,6,,Y
-warehouse,prs,client_gamma_cs_data,call_status,VARCHAR,7,,Y
-warehouse,prs,client_gamma_cs_data,call_type,VARCHAR,8,,Y
-warehouse,prs,client_gamma_cs_data,type_of_customer,VARCHAR,9,,Y
-warehouse,prs,client_gamma_cs_data,duration,VARCHAR,10,,Y
-warehouse,prs,client_gamma_cs_data,work_time,VARCHAR,11,,Y
-warehouse,prs,client_gamma_cs_data,ticket_status,VARCHAR,12,,Y
-warehouse,prs,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,Y
-warehouse,prs,client_gamma_cs_data,resolution_category,VARCHAR,14,,Y
-warehouse,prs,client_gamma_cs_data,rating,VARCHAR,15,,Y
-warehouse,prs,client_gamma_cs_data,source_object,VARCHAR,16,,Y
-warehouse,prs,client_gamma_cs_data,source_etag,VARCHAR,17,,Y
-warehouse,prs,client_gamma_cs_data,source_row,BIGINT,18,,Y
-warehouse,prs,steward_cs_data,source_id,BIGINT,1,,Y
-warehouse,prs,steward_cs_data,source_system_identifier,VARCHAR,2,,Y
-warehouse,prs,steward_cs_data,agent_id,BIGINT,3,,Y
-warehouse,prs,steward_cs_data,interaction_date,TIMESTAMP(6),4,,Y
-warehouse,prs,steward_cs_data,support_area_id,BIGINT,5,,Y
-warehouse,prs,steward_cs_data,interaction_status,VARCHAR,6,,Y
-warehouse,prs,steward_cs_data,interaction_type,VARCHAR,7,,Y
-warehouse,prs,steward_cs_data,customer_type_id,BIGINT,8,,Y
-warehouse,prs,steward_cs_data,handle_time,BIGINT,9,,Y
-warehouse,prs,steward_cs_data,work_time,BIGINT,10,,Y
-warehouse,prs,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Y
-warehouse,prs,steward_cs_data,query_status,VARCHAR,12,,Y
-warehouse,prs,steward_cs_data,solution_type,VARCHAR,13,,Y
-warehouse,prs,steward_cs_data,customer_rating,BIGINT,14,,Y
-warehouse,prs,steward_cs_data,upload_id,BIGINT,15,,Y
+CATALOG_NAME,SCHEMA_NAME,TABLE_NAME,COLUMN_NAME,DATA_TYPE,COLUMN_POSITION,IS_NULLABLE,DOCUMENTATION,ACTIVE_FLAG
+warehouse,lnd,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,lnd,client_alpha_cs_data,interaction_id,VARCHAR,2,Y,Alpha's native interaction ID.,Y
+warehouse,lnd,client_alpha_cs_data,support_category,VARCHAR,3,Y,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,lnd,client_alpha_cs_data,agent_pseudo_name,VARCHAR,4,Y,Alpha's pseudonym for the agent; mapped to an agent through ds.agents.pseudo_code.,Y
+warehouse,lnd,client_alpha_cs_data,contact_date,VARCHAR,5,Y,"Alpha's contact time as text, DD/MM/YYYY HH:MM:SS.",Y
+warehouse,lnd,client_alpha_cs_data,interaction_status,VARCHAR,6,Y,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,lnd,client_alpha_cs_data,interaction_type,VARCHAR,7,Y,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,lnd,client_alpha_cs_data,type_of_customer,VARCHAR,8,Y,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,lnd,client_alpha_cs_data,interaction_duration,VARCHAR,9,Y,"Alpha's handle time in seconds, as text.",Y
+warehouse,lnd,client_alpha_cs_data,total_time,VARCHAR,10,Y,"Alpha's handle plus after-contact time in seconds, as text; work time is total minus duration.",Y
+warehouse,lnd,client_alpha_cs_data,status_of_customer_incident,VARCHAR,11,Y,Alpha's query status after the contact.,Y
+warehouse,lnd,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,12,Y,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,lnd,client_alpha_cs_data,solution_type,VARCHAR,13,Y,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,lnd,client_alpha_cs_data,rating,VARCHAR,14,Y,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,lnd,client_alpha_cs_data,serial_number,BIGINT,15,Y,Alpha's delivery sequence number; the landing reads documents above the last one seen.,Y
+warehouse,lnd,client_alpha_cs_data,landing_task_id,BIGINT,16,Y,Task that landed the row.,Y
+warehouse,lnd,client_alpha_cs_data,item_key,VARCHAR,17,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,lnd,client_beta_cs_data,support_identifier,VARCHAR,2,Y,Beta's native interaction ID.,Y
+warehouse,lnd,client_beta_cs_data,contact_regarding,VARCHAR,3,Y,Beta's label for what the contact was about.,Y
+warehouse,lnd,client_beta_cs_data,agent_code,VARCHAR,4,Y,Beta's agent code; mapped through ds.agents.pseudo_code.,Y
+warehouse,lnd,client_beta_cs_data,date_of_interaction,VARCHAR,5,Y,"Beta's contact time as text, YYYYMMDDHHMMSS.",Y
+warehouse,lnd,client_beta_cs_data,status_of_interaction,VARCHAR,6,Y,Beta's contact outcome.,Y
+warehouse,lnd,client_beta_cs_data,type_of_interaction,VARCHAR,7,Y,Beta's contact channel.,Y
+warehouse,lnd,client_beta_cs_data,customer_type,VARCHAR,8,Y,Beta's customer segment label.,Y
+warehouse,lnd,client_beta_cs_data,contact_duration,VARCHAR,9,Y,"Beta's handle time as H:MM:SS or whole seconds, as text.",Y
+warehouse,lnd,client_beta_cs_data,after_contact_work_time,VARCHAR,10,Y,"Beta's after-contact work time as H:MM:SS or whole seconds, as text.",Y
+warehouse,lnd,client_beta_cs_data,incident_status,VARCHAR,11,Y,Beta's query status after the contact.,Y
+warehouse,lnd,client_beta_cs_data,first_contact_solve,VARCHAR,12,Y,Beta's first-contact resolution flag: TRUE or FALSE.,Y
+warehouse,lnd,client_beta_cs_data,type_of_resolution,VARCHAR,13,Y,Beta's solution type.,Y
+warehouse,lnd,client_beta_cs_data,support_rating,VARCHAR,14,Y,"Beta's satisfaction rating 1-5, as text.",Y
+warehouse,lnd,client_beta_cs_data,time_stamp,VARCHAR,15,Y,Beta's message time as text.,Y
+warehouse,lnd,client_beta_cs_data,source_partition,BIGINT,16,Y,Kafka partition the message was read from.,Y
+warehouse,lnd,client_beta_cs_data,source_offset,BIGINT,17,Y,Kafka offset of the message within its partition.,Y
+warehouse,lnd,client_beta_cs_data,landing_task_id,BIGINT,18,Y,Task that landed the row.,Y
+warehouse,lnd,client_beta_cs_data,item_key,VARCHAR,19,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,1,Y,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,lnd,client_gamma_cs_data,ticket_identifier,VARCHAR,2,Y,Gamma's native ticket ID.,Y
+warehouse,lnd,client_gamma_cs_data,support_category,VARCHAR,3,Y,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,lnd,client_gamma_cs_data,agent_name,VARCHAR,4,Y,Gamma's agent name as sent; mapped through ds.agents.pseudo_code.,Y
+warehouse,lnd,client_gamma_cs_data,date_of_call,VARCHAR,5,Y,"Gamma's contact time as text, MMDDYYYYHHMMSS.",Y
+warehouse,lnd,client_gamma_cs_data,call_status,VARCHAR,6,Y,Gamma's contact outcome.,Y
+warehouse,lnd,client_gamma_cs_data,call_type,VARCHAR,7,Y,Gamma's contact channel.,Y
+warehouse,lnd,client_gamma_cs_data,type_of_customer,VARCHAR,8,Y,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,lnd,client_gamma_cs_data,duration,VARCHAR,9,Y,"Gamma's handle time in seconds, as text.",Y
+warehouse,lnd,client_gamma_cs_data,work_time,VARCHAR,10,Y,"Gamma's after-contact work time in seconds, as text.",Y
+warehouse,lnd,client_gamma_cs_data,ticket_status,VARCHAR,11,Y,Gamma's query status after the contact.,Y
+warehouse,lnd,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,12,Y,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,lnd,client_gamma_cs_data,resolution_category,VARCHAR,13,Y,Gamma's solution type.,Y
+warehouse,lnd,client_gamma_cs_data,rating,VARCHAR,14,Y,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,lnd,client_gamma_cs_data,source_object,VARCHAR,15,Y,MinIO object key the row was read from.,Y
+warehouse,lnd,client_gamma_cs_data,source_etag,VARCHAR,16,Y,ETag of that object version; a changed object is read again.,Y
+warehouse,lnd,client_gamma_cs_data,source_row,BIGINT,17,Y,Row number within the object.,Y
+warehouse,lnd,client_gamma_cs_data,landing_task_id,BIGINT,18,Y,Task that landed the row.,Y
+warehouse,lnd,client_gamma_cs_data,item_key,VARCHAR,19,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,steward_ds_agents,agent_id,BIGINT,1,Y,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,lnd,steward_ds_agents,first_name,VARCHAR,2,Y,Agent's first name.,Y
+warehouse,lnd,steward_ds_agents,middle_name,VARCHAR,3,Y,Agent's middle name or initial.,Y
+warehouse,lnd,steward_ds_agents,last_name,VARCHAR,4,Y,Agent's last name.,Y
+warehouse,lnd,steward_ds_agents,pseudo_code,VARCHAR,5,Y,The code or pseudonym the client uses for this agent in its feed.,Y
+warehouse,lnd,steward_ds_agents,source_id,BIGINT,6,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,lnd,steward_ds_agents,is_active,BOOLEAN,7,Y,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,lnd,steward_ds_agents,upload_id,BIGINT,8,Y,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,lnd,steward_ds_agents,locked,BOOLEAN,9,Y,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,lnd,steward_ds_agents,landing_task_id,BIGINT,10,Y,Task that landed the row.,Y
+warehouse,lnd,steward_ds_agents,item_key,VARCHAR,11,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,steward_ds_customer_types,customer_type_id,BIGINT,1,Y,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,lnd,steward_ds_customer_types,customer_type_name,VARCHAR,2,Y,Customer type's name.,Y
+warehouse,lnd,steward_ds_customer_types,source_id,BIGINT,3,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,lnd,steward_ds_customer_types,description,VARCHAR,4,Y,"Description of the row, as written in configuration or the seed.",Y
+warehouse,lnd,steward_ds_customer_types,is_active,BOOLEAN,5,Y,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,lnd,steward_ds_customer_types,upload_id,BIGINT,6,Y,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,lnd,steward_ds_customer_types,locked,BOOLEAN,7,Y,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,lnd,steward_ds_customer_types,landing_task_id,BIGINT,8,Y,Task that landed the row.,Y
+warehouse,lnd,steward_ds_customer_types,item_key,VARCHAR,9,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,steward_ds_support_areas,support_area_id,BIGINT,1,Y,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,lnd,steward_ds_support_areas,support_area_name,VARCHAR,2,Y,Support area's name.,Y
+warehouse,lnd,steward_ds_support_areas,source_id,BIGINT,3,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,lnd,steward_ds_support_areas,description,VARCHAR,4,Y,"Description of the row, as written in configuration or the seed.",Y
+warehouse,lnd,steward_ds_support_areas,is_active,BOOLEAN,5,Y,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,lnd,steward_ds_support_areas,upload_id,BIGINT,6,Y,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,lnd,steward_ds_support_areas,locked,BOOLEAN,7,Y,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,lnd,steward_ds_support_areas,landing_task_id,BIGINT,8,Y,Task that landed the row.,Y
+warehouse,lnd,steward_ds_support_areas,item_key,VARCHAR,9,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,lnd,steward_cs_data,source_id,BIGINT,1,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,lnd,steward_cs_data,source_system_identifier,VARCHAR,2,Y,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,lnd,steward_cs_data,agent_id,BIGINT,3,Y,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,lnd,steward_cs_data,interaction_date,TIMESTAMP(6),4,Y,When the customer contacted support.,Y
+warehouse,lnd,steward_cs_data,support_area_id,BIGINT,5,Y,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,lnd,steward_cs_data,interaction_status,VARCHAR,6,Y,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,lnd,steward_cs_data,interaction_type,VARCHAR,7,Y,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,lnd,steward_cs_data,customer_type_id,BIGINT,8,Y,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,lnd,steward_cs_data,handle_time,BIGINT,9,Y,Seconds the agent spent with the customer.,Y
+warehouse,lnd,steward_cs_data,work_time,BIGINT,10,Y,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,lnd,steward_cs_data,first_contact_resolution,BOOLEAN,11,Y,Whether the issue was resolved in the first contact.,Y
+warehouse,lnd,steward_cs_data,query_status,VARCHAR,12,Y,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,lnd,steward_cs_data,solution_type,VARCHAR,13,Y,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,lnd,steward_cs_data,customer_rating,BIGINT,14,Y,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,lnd,steward_cs_data,upload_id,BIGINT,15,Y,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,lnd,steward_cs_data,locked,BOOLEAN,16,Y,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,lnd,steward_cs_data,landing_task_id,BIGINT,17,Y,Task that landed the row.,Y
+warehouse,lnd,steward_cs_data,item_key,VARCHAR,18,Y,The landing batch this row belongs to (a Kafka offset range or a Gamma object); a later landing of the same item replaces it.,Y
+warehouse,aud_mirror,aud_business_rules_results,business_rule_result_id,BIGINT,1,Y,Result row.,Y
+warehouse,aud_mirror,aud_business_rules_results,business_rule_run_id,BIGINT,2,Y,Execution of the rule within a task run.,Y
+warehouse,aud_mirror,aud_business_rules_results,business_rule_id,BIGINT,3,Y,Business rule.,Y
+warehouse,aud_mirror,aud_business_rules_results,business_rule_key,VARCHAR,4,Y,Key of the row the rule flagged.,Y
+warehouse,aud_mirror,aud_business_rules_results,status,VARCHAR,5,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_business_rules_results,active_flag,VARCHAR,6,Y,Y when the row is current.,Y
+warehouse,aud_mirror,aud_business_rules_results,start_date,TIMESTAMP(6) WITH TIME ZONE,7,Y,When this version became effective.,Y
+warehouse,aud_mirror,aud_business_rules_results,end_date,TIMESTAMP(6) WITH TIME ZONE,8,Y,When this version stopped being effective; empty while current.,Y
+warehouse,aud_mirror,aud_business_rules_results,target_catalog_name,VARCHAR,9,Y,Catalog of the checked table.,Y
+warehouse,aud_mirror,aud_business_rules_results,target_schema_name,VARCHAR,10,Y,Schema of the checked table.,Y
+warehouse,aud_mirror,aud_business_rules_results,target_table_name,VARCHAR,11,Y,Checked table.,Y
+warehouse,aud_mirror,aud_business_rules_results,updated_at,TIMESTAMP(6) WITH TIME ZONE,12,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,business_rule_run_id,BIGINT,1,Y,Execution of the rule within a task run.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,business_rule_id,BIGINT,2,Y,Business rule.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,task_run_id,BIGINT,3,Y,Task run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,When this version became effective.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,5,Y,When this version stopped being effective; empty while current.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,status,VARCHAR,6,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,passed,VARCHAR,8,Y,Whether the rule passed.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,observed,VARCHAR,9,Y,Value the rule observed.,Y
+warehouse,aud_mirror,aud_business_rules_run_log,detail,VARCHAR,10,Y,Detail of the rule's evaluation.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,change_id,BIGINT,1,Y,Configuration change that produced this version.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,When this version became current.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,When this version stopped being current.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,current_flag,VARCHAR,4,Y,Y for the current version.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,operation,VARCHAR,5,Y,What the change did to the configuration row.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,actor,VARCHAR,6,Y,"Who made the change: an account, a service, sql:<database user> or the engine.",Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,actor_kind,VARCHAR,7,Y,"Kind of actor: USER, SERVICE or SYSTEM.",Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,migration,VARCHAR,8,Y,"Project migration that made the change, if any.",Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_id,BIGINT,9,Y,Pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_code,VARCHAR,10,Y,Pipeline's code.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_name,VARCHAR,11,Y,Pipeline's name.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,description,VARCHAR,12,Y,"Description of the row, as written in configuration or the seed.",Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,run_schedule,VARCHAR,13,Y,Cron schedule of the pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,sla_in_hours,"DECIMAL(38,10)",14,Y,How long a run may take.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,refresh_type,VARCHAR,15,Y,INCREMENTAL or FULL.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,active_flag,VARCHAR,16,Y,Y when the row is current.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,pipeline_parameters,VARCHAR,17,Y,Parameters passed to every task of the pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,created_by,VARCHAR,18,Y,Actor that created the row.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,create_date,TIMESTAMP(6) WITH TIME ZONE,19,Y,When the row was created.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,updated_by,VARCHAR,20,Y,Actor that last changed the row.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,21,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,schedule_timezone,VARCHAR,22,Y,Time zone of the schedule.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,catchup,VARCHAR,23,Y,Whether missed schedule ticks are caught up.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,max_catchup_runs,BIGINT,24,Y,Most catch-up runs started at once.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,overlap_policy,VARCHAR,25,Y,What happens when a tick arrives while a run is in progress.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,schedule_start_date,DATE,26,Y,First date the schedule applies.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,max_parallel_tasks,BIGINT,27,Y,Most tasks of the pipeline running at once.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,priority,BIGINT,28,Y,Scheduling priority; higher runs first.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,project_id,BIGINT,29,Y,Project.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,30,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,block_on_reparse_error,VARCHAR,31,Y,Whether a re-parse error blocks the pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,start_condition,VARCHAR,32,Y,Condition on other pipelines that starts this pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,consume_repairs,VARCHAR,33,Y,Whether a repaired upstream run counts as fresh input.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,calendar_id,BIGINT,34,Y,Calendar the pipeline's schedule follows.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,non_business_day,VARCHAR,35,Y,What a schedule tick on a non-business day does: SKIP or NEXT_BUSINESS_DAY.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,stewardable_flag,VARCHAR,36,Y,Whether stewards may upload to the pipeline.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,auto_restart_condition,VARCHAR,37,Y,When the pipeline restarts by itself after a failure.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,change_id,BIGINT,1,Y,Configuration change that produced this version.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,When this version became current.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,When this version stopped being current.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,current_flag,VARCHAR,4,Y,Y for the current version.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,operation,VARCHAR,5,Y,What the change did to the configuration row.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,actor,VARCHAR,6,Y,"Who made the change: an account, a service, sql:<database user> or the engine.",Y
+warehouse,aud_mirror,aud_cfg_tasks_history,actor_kind,VARCHAR,7,Y,"Kind of actor: USER, SERVICE or SYSTEM.",Y
+warehouse,aud_mirror,aud_cfg_tasks_history,migration,VARCHAR,8,Y,"Project migration that made the change, if any.",Y
+warehouse,aud_mirror,aud_cfg_tasks_history,task_id,BIGINT,9,Y,Task.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,task_code,VARCHAR,10,Y,Task's code.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,task_type,VARCHAR,11,Y,Task type.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,pipeline_id,BIGINT,12,Y,Pipeline.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,handler,VARCHAR,13,Y,"Task handler, such as SQL, PYTHON, SQL_SCRIPT or ALERT.",Y
+warehouse,aud_mirror,aud_cfg_tasks_history,run_condition,VARCHAR,14,Y,Condition that decides whether the task runs.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,active_flag,VARCHAR,15,Y,Y when the row is current.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,created_by,VARCHAR,16,Y,Actor that created the row.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,create_date,TIMESTAMP(6) WITH TIME ZONE,17,Y,When the row was created.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_by,VARCHAR,18,Y,Actor that last changed the row.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_date,TIMESTAMP(6) WITH TIME ZONE,19,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,target_table_id,BIGINT,20,Y,Task's target table.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,target_active_flag,VARCHAR,21,Y,Whether the task's target table is active.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,updated_at,TIMESTAMP(6) WITH TIME ZONE,22,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,pipeline_run_id,BIGINT,1,Y,Pipeline run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,pipeline_id,BIGINT,2,Y,Pipeline.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,3,Y,When this version became effective.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,When this version stopped being effective; empty while current.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,status,VARCHAR,5,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,sla_status,VARCHAR,6,Y,MET or BREACHED.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,run_date,DATE,7,Y,Logical date of the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,backfill,VARCHAR,8,Y,Y when the run is a backfill of a past logical date.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,run_key,VARCHAR,9,Y,Caller-supplied key that identifies the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,trigger_kind,VARCHAR,10,Y,"What started the run: SCHEDULE, MANUAL, BACKFILL, ORCHESTRATOR, STAND_IN, PIPELINE_TASK or RESTART.",Y
+warehouse,aud_mirror,aud_pipelines_run_log,owner_id,VARCHAR,11,Y,Process that owns the run or attempt.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,lease_expires_at,TIMESTAMP(6) WITH TIME ZONE,12,Y,When the owner's lease expires unless renewed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,output_revision,BIGINT,13,Y,Revision of the run's published output; a repair publishes a new one.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,config_sha256,VARCHAR,14,Y,Checksum of the connection settings the run used.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,started_by,VARCHAR,15,Y,Actor that started the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,started_by_kind,VARCHAR,16,Y,Kind of actor that started the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,ended_by,VARCHAR,17,Y,Actor that ended the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,ended_by_kind,VARCHAR,18,Y,Kind of actor that ended the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,repair_pending,VARCHAR,19,Y,Y while a repair of the run is pending.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,writer,VARCHAR,20,Y,Process that wrote the run's ending.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,task_selection,VARCHAR,21,Y,Tasks a manual run selected; empty for the whole pipeline.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,exclusive_run,VARCHAR,22,Y,Y when the run held the pipeline's exclusive execution.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,triggered_by_task_run_id,BIGINT,23,Y,Task run that triggered this run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,sso_group_ids,VARCHAR,24,Y,Identity provider groups of the account that started the run.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,bundle_id,VARCHAR,25,Y,Published project bundle the run executed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,metadata_version,VARCHAR,26,Y,Configuration version the run executed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,metadata_snapshot,VARCHAR,27,Y,Configuration snapshot the run executed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,28,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,sla_breached_at,TIMESTAMP(6) WITH TIME ZONE,29,Y,When the run passed its SLA.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,run_label,VARCHAR,30,Y,Readable label of the run.,Y
+warehouse,aud_mirror,aud_task_attempts,attempt_id,BIGINT,1,Y,Task attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,task_run_id,BIGINT,2,Y,Task run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_task_attempts,attempt_number,BIGINT,3,Y,"Attempt's number within its task run, from 1.",Y
+warehouse,aud_mirror,aud_task_attempts,status,VARCHAR,4,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_task_attempts,owner_id,VARCHAR,5,Y,Process that owns the run or attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,lease_expires_at,TIMESTAMP(6) WITH TIME ZONE,6,Y,When the owner's lease expires unless renewed.,Y
+warehouse,aud_mirror,aud_task_attempts,heartbeat_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,Last lease renewal.,Y
+warehouse,aud_mirror,aud_task_attempts,queued_at,TIMESTAMP(6) WITH TIME ZONE,8,Y,When the attempt was queued.,Y
+warehouse,aud_mirror,aud_task_attempts,claimed_at,TIMESTAMP(6) WITH TIME ZONE,9,Y,When an agent claimed the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,started_at,TIMESTAMP(6) WITH TIME ZONE,10,Y,When the attempt started.,Y
+warehouse,aud_mirror,aud_task_attempts,ended_at,TIMESTAMP(6) WITH TIME ZONE,11,Y,When it ended.,Y
+warehouse,aud_mirror,aud_task_attempts,host,VARCHAR,12,Y,Host that ran the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,pid,BIGINT,13,Y,Process ID of the task process.,Y
+warehouse,aud_mirror,aud_task_attempts,process_start,VARCHAR,14,Y,"Process birth identity, used to verify the PID before signalling.",Y
+warehouse,aud_mirror,aud_task_attempts,exit_code,BIGINT,15,Y,Exit code of the task process.,Y
+warehouse,aud_mirror,aud_task_attempts,source_count,BIGINT,16,Y,Rows the task read.,Y
+warehouse,aud_mirror,aud_task_attempts,insert_count,BIGINT,18,Y,Rows inserted.,Y
+warehouse,aud_mirror,aud_task_attempts,update_count,BIGINT,19,Y,Rows updated.,Y
+warehouse,aud_mirror,aud_task_attempts,delete_count,BIGINT,20,Y,Rows the task deleted.,Y
+warehouse,aud_mirror,aud_task_attempts,rows_written,BIGINT,21,Y,Rows written.,Y
+warehouse,aud_mirror,aud_task_attempts,error_message,VARCHAR,22,Y,"Error that ended the attempt or task run, with its remedy.",Y
+warehouse,aud_mirror,aud_task_attempts,task_log,VARCHAR,23,Y,Summary of the task's log.,Y
+warehouse,aud_mirror,aud_task_attempts,log_path,VARCHAR,24,Y,Location of the attempt log.,Y
+warehouse,aud_mirror,aud_task_attempts,requested_by,VARCHAR,25,Y,Actor that requested the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,requested_by_kind,VARCHAR,26,Y,Kind of actor that requested the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,not_before,TIMESTAMP(6) WITH TIME ZONE,27,Y,Earliest time a retry may start.,Y
+warehouse,aud_mirror,aud_task_attempts,retryable,BOOLEAN,28,Y,Whether the failed attempt may be retried.,Y
+warehouse,aud_mirror,aud_task_attempts,reject_count,BIGINT,29,Y,Rows rejected.,Y
+warehouse,aud_mirror,aud_task_attempts,watermark_from,VARCHAR,30,Y,Lower bound of the watermark window the task read.,Y
+warehouse,aud_mirror,aud_task_attempts,watermark_to,VARCHAR,31,Y,Upper bound of the watermark window the task read.,Y
+warehouse,aud_mirror,aud_task_attempts,failure_class,VARCHAR,32,Y,"TRANSIENT, PERMANENT or UNKNOWN for a failed attempt.",Y
+warehouse,aud_mirror,aud_task_attempts,failure_source,VARCHAR,33,Y,Where the failure was raised.,Y
+warehouse,aud_mirror,aud_task_attempts,failure_code,VARCHAR,34,Y,Machine-readable failure code.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_sequence,BIGINT,35,Y,Event sequence of the first error.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_offset,BIGINT,36,Y,Byte offset of the first error in the attempt log.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_line,BIGINT,37,Y,Log line of the first error.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_step,VARCHAR,38,Y,Step that raised the first error.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_error_class,VARCHAR,39,Y,Class of the attempt's first error.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_exit_code,VARCHAR,40,Y,Exit code of the first error.,Y
+warehouse,aud_mirror,aud_task_attempts,first_error_failure_class,VARCHAR,41,Y,Failure class of the first error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_sequence,BIGINT,42,Y,Event sequence of the last error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_offset,BIGINT,43,Y,Byte offset of the last error in the attempt log.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_line,BIGINT,44,Y,Log line of the last error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_step,VARCHAR,45,Y,Step that raised the last error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_error_class,VARCHAR,46,Y,Class of the attempt's last error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_exit_code,VARCHAR,47,Y,Exit code of the last error.,Y
+warehouse,aud_mirror,aud_task_attempts,last_error_failure_class,VARCHAR,48,Y,Failure class of the last error.,Y
+warehouse,aud_mirror,aud_task_attempts,peak_rss_bytes,BIGINT,49,Y,Peak memory of the task process.,Y
+warehouse,aud_mirror,aud_task_attempts,cpu_seconds,"DECIMAL(38,10)",50,Y,CPU time the attempt used.,Y
+warehouse,aud_mirror,aud_task_attempts,retry_on,VARCHAR,51,Y,"Which failures the task retries: NONE, TRANSIENT, TRANSIENT_AND_UNKNOWN or ANY.",Y
+warehouse,aud_mirror,aud_task_attempts,pool,VARCHAR,52,Y,Agent pool that ran the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,slot_kind,VARCHAR,53,Y,Kind of execution slot: python or warehouse.,Y
+warehouse,aud_mirror,aud_task_attempts,priority,BIGINT,54,Y,Scheduling priority; higher runs first.,Y
+warehouse,aud_mirror,aud_task_attempts,cancel_requested_at,TIMESTAMP(6) WITH TIME ZONE,55,Y,When cancellation was requested.,Y
+warehouse,aud_mirror,aud_task_attempts,cancel_acknowledged_at,TIMESTAMP(6) WITH TIME ZONE,56,Y,When the attempt acknowledged a cancellation.,Y
+warehouse,aud_mirror,aud_task_attempts,force_flag,VARCHAR,57,Y,Y when the attempt was forced past its conditions.,Y
+warehouse,aud_mirror,aud_task_attempts,rerun_flag,VARCHAR,58,Y,Y when the attempt reruns a task that had already ended.,Y
+warehouse,aud_mirror,aud_task_attempts,reserved_cpu,"DECIMAL(38,10)",59,Y,CPUs reserved for the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,reserved_memory_mb,BIGINT,60,Y,Memory reserved for the attempt.,Y
+warehouse,aud_mirror,aud_task_attempts,log_removed_at,TIMESTAMP(6) WITH TIME ZONE,61,Y,When retention removed the attempt log.,Y
+warehouse,aud_mirror,aud_task_attempts,updated_at,TIMESTAMP(6) WITH TIME ZONE,62,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_task_attempts,duplicate_count,BIGINT,63,Y,Duplicate source rows the task found.,Y
+warehouse,aud_mirror,aud_task_attempts,agent_instance_id,VARCHAR,64,Y,Agent process that ran the attempt; empty for local execution.,Y
+warehouse,aud_mirror,aud_task_run_log,task_run_id,BIGINT,1,Y,Task run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_task_run_log,task_id,BIGINT,2,Y,Task.,Y
+warehouse,aud_mirror,aud_task_run_log,pipeline_run_id,BIGINT,3,Y,Pipeline run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_task_run_log,start_date,TIMESTAMP(6) WITH TIME ZONE,4,Y,When this version became effective.,Y
+warehouse,aud_mirror,aud_task_run_log,end_date,TIMESTAMP(6) WITH TIME ZONE,5,Y,When this version stopped being effective; empty while current.,Y
+warehouse,aud_mirror,aud_task_run_log,status,VARCHAR,6,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_task_run_log,source_count,BIGINT,7,Y,Rows the task read.,Y
+warehouse,aud_mirror,aud_task_run_log,insert_count,BIGINT,9,Y,Rows inserted.,Y
+warehouse,aud_mirror,aud_task_run_log,update_count,BIGINT,10,Y,Rows updated.,Y
+warehouse,aud_mirror,aud_task_run_log,delete_count,BIGINT,11,Y,Rows the task deleted.,Y
+warehouse,aud_mirror,aud_task_run_log,error_message,VARCHAR,12,Y,"Error that ended the attempt or task run, with its remedy.",Y
+warehouse,aud_mirror,aud_task_run_log,task_log,VARCHAR,13,Y,Summary of the task's log.,Y
+warehouse,aud_mirror,aud_task_run_log,attempt_count,BIGINT,14,Y,Attempts the task run took.,Y
+warehouse,aud_mirror,aud_task_run_log,rows_written,BIGINT,15,Y,Rows written.,Y
+warehouse,aud_mirror,aud_task_run_log,reject_count,BIGINT,16,Y,Rows rejected.,Y
+warehouse,aud_mirror,aud_task_run_log,watermark_from,VARCHAR,17,Y,Lower bound of the watermark window the task read.,Y
+warehouse,aud_mirror,aud_task_run_log,watermark_to,VARCHAR,18,Y,Upper bound of the watermark window the task read.,Y
+warehouse,aud_mirror,aud_task_run_log,trigger_generation,BIGINT,19,Y,Generation of the trigger that started the task run.,Y
+warehouse,aud_mirror,aud_task_run_log,updated_at,TIMESTAMP(6) WITH TIME ZONE,20,Y,When the row last changed.,Y
+warehouse,aud_mirror,aud_task_run_log,duplicate_count,BIGINT,21,Y,Duplicate source rows the task found.,Y
+warehouse,aud_mirror,aud_task_run_log,task_run_label,VARCHAR,22,Y,Readable label of the task run.,Y
+warehouse,aud_mirror,aud_uploads,upload_id,BIGINT,1,Y,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,aud_mirror,aud_uploads,pipeline_id,BIGINT,2,Y,Pipeline.,Y
+warehouse,aud_mirror,aud_uploads,account,VARCHAR,3,Y,Account that uploaded the file.,Y
+warehouse,aud_mirror,aud_uploads,file_name,VARCHAR,4,Y,Uploaded file's original name.,Y
+warehouse,aud_mirror,aud_uploads,stored_name,VARCHAR,5,Y,Name the upload is stored under.,Y
+warehouse,aud_mirror,aud_uploads,archive_location,VARCHAR,6,Y,Where the uploaded file was archived.,Y
+warehouse,aud_mirror,aud_uploads,archived_at,TIMESTAMP(6) WITH TIME ZONE,7,Y,When the upload was archived.,Y
+warehouse,aud_mirror,aud_uploads,sha256,VARCHAR,8,Y,Checksum of the uploaded file.,Y
+warehouse,aud_mirror,aud_uploads,size_bytes,BIGINT,9,Y,Size of the uploaded file.,Y
+warehouse,aud_mirror,aud_uploads,pipeline_run_id,BIGINT,10,Y,Pipeline run that wrote or is described by the row.,Y
+warehouse,aud_mirror,aud_uploads,status,VARCHAR,11,Y,Outcome or current state.,Y
+warehouse,aud_mirror,aud_uploads,reason,VARCHAR,12,Y,Reason recorded for the action.,Y
+warehouse,aud_mirror,aud_uploads,uploaded_at,TIMESTAMP(6) WITH TIME ZONE,13,Y,When the file was uploaded.,Y
+warehouse,aud_mirror,aud_uploads,taken_at,TIMESTAMP(6) WITH TIME ZONE,14,Y,When the upload was taken for processing.,Y
+warehouse,aud_mirror,aud_uploads,ended_at,TIMESTAMP(6) WITH TIME ZONE,15,Y,When it ended.,Y
+warehouse,ds,sources,source_id,BIGINT,1,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,ds,sources,source_name,VARCHAR,2,Y,"Registered name of the source system, such as CLIENT_ALPHA.",Y
+warehouse,ds,sources,source_file_type,VARCHAR,3,Y,"Format the source delivers, such as JSON for Alpha, XML for Beta and CSV for Gamma.",Y
+warehouse,ds,sources,data_nature,VARCHAR,4,Y,"How the source delivers data, such as INCREMENTAL.",Y
+warehouse,ds,sources,description,VARCHAR,5,Y,What data the source system supplies.,Y
+warehouse,ds,sources,is_active,BOOLEAN,6,Y,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,ds,sources,pipeline_run_id,BIGINT,7,Y,Pipeline run that wrote or is described by the row.,Y
+warehouse,ds,sources,pipeline_id,BIGINT,8,Y,Pipeline.,Y
+warehouse,ds,sources,task_run_id,BIGINT,9,Y,Task run that wrote or is described by the row.,Y
+warehouse,ds,sources,row_id,BIGINT,10,,etl-craft's ROW_ID of the row.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,full_refresh,VARCHAR,31,Y,Y when the run rebuilt its targets from history.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,full_refresh_plan,VARCHAR,32,Y,Targets the full refresh rebuilt.,Y
+warehouse,info,data_dictionary,source_id,INTEGER,1,Y,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,info,data_dictionary,field_name,VARCHAR,2,Y,Reported field the dictionary entry describes.,Y
+warehouse,info,data_dictionary,values_allowed,VARCHAR,3,Y,"The values the field may take, or its range.",Y
+warehouse,info,data_dictionary,description,VARCHAR,4,Y,"Description of the row, as written in configuration or the seed.",Y
+warehouse,info,data_dictionary,example,VARCHAR,5,Y,An example value.,Y
+warehouse,info,data_dictionary,pipeline_run_id,BIGINT,6,Y,Pipeline run that wrote or is described by the row.,Y
+warehouse,info,data_dictionary,pipeline_id,BIGINT,7,Y,Pipeline.,Y
+warehouse,info,data_dictionary,task_run_id,BIGINT,8,Y,Task run that wrote or is described by the row.,Y
+warehouse,info,data_dictionary,row_id,BIGINT,9,,etl-craft's ROW_ID of the row.,Y
+warehouse,cdc,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,cdc,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,cdc,client_alpha_cs_data,interaction_id,VARCHAR,3,,Alpha's native interaction ID.,Y
+warehouse,cdc,client_alpha_cs_data,support_category,VARCHAR,4,,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,cdc,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Alpha's pseudonym for the agent; mapped to an agent through ds.agents.pseudo_code.,Y
+warehouse,cdc,client_alpha_cs_data,contact_date,VARCHAR,6,,"Alpha's contact time as text, DD/MM/YYYY HH:MM:SS.",Y
+warehouse,cdc,client_alpha_cs_data,interaction_status,VARCHAR,7,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,cdc,client_alpha_cs_data,interaction_type,VARCHAR,8,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,cdc,client_alpha_cs_data,type_of_customer,VARCHAR,9,,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,cdc,client_alpha_cs_data,interaction_duration,VARCHAR,10,,"Alpha's handle time in seconds, as text.",Y
+warehouse,cdc,client_alpha_cs_data,total_time,VARCHAR,11,,"Alpha's handle plus after-contact time in seconds, as text; work time is total minus duration.",Y
+warehouse,cdc,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Alpha's query status after the contact.,Y
+warehouse,cdc,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,cdc,client_alpha_cs_data,solution_type,VARCHAR,14,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,cdc,client_alpha_cs_data,rating,VARCHAR,15,,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,cdc,client_alpha_cs_data,serial_number,BIGINT,16,,Alpha's delivery sequence number; the landing reads documents above the last one seen.,Y
+warehouse,cdc,client_beta_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,cdc,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,cdc,client_beta_cs_data,support_identifier,VARCHAR,3,,Beta's native interaction ID.,Y
+warehouse,cdc,client_beta_cs_data,contact_regarding,VARCHAR,4,,Beta's label for what the contact was about.,Y
+warehouse,cdc,client_beta_cs_data,agent_code,VARCHAR,5,,Beta's agent code; mapped through ds.agents.pseudo_code.,Y
+warehouse,cdc,client_beta_cs_data,date_of_interaction,VARCHAR,6,,"Beta's contact time as text, YYYYMMDDHHMMSS.",Y
+warehouse,cdc,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Beta's contact outcome.,Y
+warehouse,cdc,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Beta's contact channel.,Y
+warehouse,cdc,client_beta_cs_data,customer_type,VARCHAR,9,,Beta's customer segment label.,Y
+warehouse,cdc,client_beta_cs_data,contact_duration,VARCHAR,10,,"Beta's handle time as H:MM:SS or whole seconds, as text.",Y
+warehouse,cdc,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,"Beta's after-contact work time as H:MM:SS or whole seconds, as text.",Y
+warehouse,cdc,client_beta_cs_data,incident_status,VARCHAR,12,,Beta's query status after the contact.,Y
+warehouse,cdc,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Beta's first-contact resolution flag: TRUE or FALSE.,Y
+warehouse,cdc,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Beta's solution type.,Y
+warehouse,cdc,client_beta_cs_data,support_rating,VARCHAR,15,,"Beta's satisfaction rating 1-5, as text.",Y
+warehouse,cdc,client_beta_cs_data,time_stamp,VARCHAR,16,,Beta's message time as text.,Y
+warehouse,cdc,client_beta_cs_data,source_partition,BIGINT,17,,Kafka partition the message was read from.,Y
+warehouse,cdc,client_beta_cs_data,source_offset,BIGINT,18,,Kafka offset of the message within its partition.,Y
+warehouse,cdc,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,cdc,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,cdc,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Gamma's native ticket ID.,Y
+warehouse,cdc,client_gamma_cs_data,support_category,VARCHAR,4,,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,cdc,client_gamma_cs_data,agent_name,VARCHAR,5,,Gamma's agent name as sent; mapped through ds.agents.pseudo_code.,Y
+warehouse,cdc,client_gamma_cs_data,date_of_call,VARCHAR,6,,"Gamma's contact time as text, MMDDYYYYHHMMSS.",Y
+warehouse,cdc,client_gamma_cs_data,call_status,VARCHAR,7,,Gamma's contact outcome.,Y
+warehouse,cdc,client_gamma_cs_data,call_type,VARCHAR,8,,Gamma's contact channel.,Y
+warehouse,cdc,client_gamma_cs_data,type_of_customer,VARCHAR,9,,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,cdc,client_gamma_cs_data,duration,VARCHAR,10,,"Gamma's handle time in seconds, as text.",Y
+warehouse,cdc,client_gamma_cs_data,work_time,VARCHAR,11,,"Gamma's after-contact work time in seconds, as text.",Y
+warehouse,cdc,client_gamma_cs_data,ticket_status,VARCHAR,12,,Gamma's query status after the contact.,Y
+warehouse,cdc,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,cdc,client_gamma_cs_data,resolution_category,VARCHAR,14,,Gamma's solution type.,Y
+warehouse,cdc,client_gamma_cs_data,rating,VARCHAR,15,,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,cdc,client_gamma_cs_data,source_object,VARCHAR,16,,MinIO object key the row was read from.,Y
+warehouse,cdc,client_gamma_cs_data,source_etag,VARCHAR,17,,ETag of that object version; a changed object is read again.,Y
+warehouse,cdc,client_gamma_cs_data,source_row,BIGINT,18,,Row number within the object.,Y
+warehouse,cdc,steward_cs_data,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,cdc,steward_cs_data,source_system_identifier,VARCHAR,2,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,cdc,steward_cs_data,agent_id,BIGINT,3,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,cdc,steward_cs_data,interaction_date,TIMESTAMP(6),4,,When the customer contacted support.,Y
+warehouse,cdc,steward_cs_data,support_area_id,BIGINT,5,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,cdc,steward_cs_data,interaction_status,VARCHAR,6,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,cdc,steward_cs_data,interaction_type,VARCHAR,7,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,cdc,steward_cs_data,customer_type_id,BIGINT,8,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,cdc,steward_cs_data,handle_time,BIGINT,9,,Seconds the agent spent with the customer.,Y
+warehouse,cdc,steward_cs_data,work_time,BIGINT,10,,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,cdc,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Whether the issue was resolved in the first contact.,Y
+warehouse,cdc,steward_cs_data,query_status,VARCHAR,12,,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,cdc,steward_cs_data,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,cdc,steward_cs_data,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,cdc,steward_cs_data,upload_id,BIGINT,15,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,cdc,steward_cs_data,locked,BOOLEAN,16,,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,dm,customer_support_fact,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dm,customer_support_fact,source_system_identifier,VARCHAR,2,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,dm,customer_support_fact,agent_id,BIGINT,3,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,dm,customer_support_fact,interaction_date,TIMESTAMP(6),4,,When the customer contacted support.,Y
+warehouse,dm,customer_support_fact,support_area_id,BIGINT,5,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,dm,customer_support_fact,interaction_status,VARCHAR,6,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,dm,customer_support_fact,interaction_type,VARCHAR,7,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,dm,customer_support_fact,customer_type_id,BIGINT,8,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,dm,customer_support_fact,handle_time,BIGINT,9,,Seconds the agent spent with the customer.,Y
+warehouse,dm,customer_support_fact,work_time,BIGINT,10,,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,dm,customer_support_fact,first_contact_resolution,BOOLEAN,11,,Whether the issue was resolved in the first contact.,Y
+warehouse,dm,customer_support_fact,query_status,VARCHAR,12,,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,dm,customer_support_fact,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,dm,customer_support_fact,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,dm,customer_support_fact,agent_name,VARCHAR,15,,Agent's full name at publication time.,Y
+warehouse,dm,customer_support_fact,support_area_name,VARCHAR,16,,Support area's name.,Y
+warehouse,dm,customer_support_fact,customer_type_name,VARCHAR,17,,Customer type's name.,Y
+warehouse,dm,customer_support_fact,source_record_id,BIGINT,18,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,dm,customer_support_fact,source_pipeline_run_id,BIGINT,19,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,dm,customer_support_fact,source_task_run_id,BIGINT,20,,Task run that loaded the source row this row was built from.,Y
+warehouse,dm,customer_support_fact,ods_changed_at,TIMESTAMP(6) WITH TIME ZONE,21,,When the interaction or a reference it uses last changed in ODS; the SI_DM watermark that decides which window publishes it.,Y
+warehouse,dwh,ds_agents,agent_id,BIGINT,1,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,dwh,ds_agents,first_name,VARCHAR,2,,Agent's first name.,Y
+warehouse,dwh,ds_agents,middle_name,VARCHAR,3,,Agent's middle name or initial.,Y
+warehouse,dwh,ds_agents,last_name,VARCHAR,4,,Agent's last name.,Y
+warehouse,dwh,ds_agents,pseudo_code,VARCHAR,5,,The code or pseudonym the client uses for this agent in its feed.,Y
+warehouse,dwh,ds_agents,source_id,BIGINT,6,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dwh,ds_agents,is_active,BOOLEAN,7,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,dwh,ds_agents,upload_id,BIGINT,8,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,dwh,ds_customer_types,customer_type_id,BIGINT,1,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,dwh,ds_customer_types,customer_type_name,VARCHAR,2,,Customer type's name.,Y
+warehouse,dwh,ds_customer_types,source_id,BIGINT,3,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dwh,ds_customer_types,description,VARCHAR,4,,"Description of the row, as written in configuration or the seed.",Y
+warehouse,dwh,ds_customer_types,is_active,BOOLEAN,5,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,dwh,ds_customer_types,upload_id,BIGINT,6,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,dwh,ds_sources,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dwh,ds_sources,source_name,VARCHAR,2,,"Registered name of the source system, such as CLIENT_ALPHA.",Y
+warehouse,dwh,ds_sources,source_file_type,VARCHAR,3,,"Format the source delivers, such as JSON for Alpha, XML for Beta and CSV for Gamma.",Y
+warehouse,dwh,ds_sources,data_nature,VARCHAR,4,,"How the source delivers data, such as INCREMENTAL.",Y
+warehouse,dwh,ds_sources,description,VARCHAR,5,,What data the source system supplies.,Y
+warehouse,dwh,ds_sources,is_active,BOOLEAN,6,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,dwh,ds_support_areas,support_area_id,BIGINT,1,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,dwh,ds_support_areas,support_area_name,VARCHAR,2,,Support area's name.,Y
+warehouse,dwh,ds_support_areas,source_id,BIGINT,3,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dwh,ds_support_areas,description,VARCHAR,4,,"Description of the row, as written in configuration or the seed.",Y
+warehouse,dwh,ds_support_areas,is_active,BOOLEAN,5,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,dwh,ds_support_areas,upload_id,BIGINT,6,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,dwh,info_data_dictionary,source_id,INTEGER,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,dwh,info_data_dictionary,field_name,VARCHAR,2,,Reported field the dictionary entry describes.,Y
+warehouse,dwh,info_data_dictionary,values_allowed,VARCHAR,3,,"The values the field may take, or its range.",Y
+warehouse,dwh,info_data_dictionary,description,VARCHAR,4,,"Description of the row, as written in configuration or the seed.",Y
+warehouse,dwh,info_data_dictionary,example,VARCHAR,5,,An example value.,Y
+warehouse,ods,agents,agent_id,BIGINT,1,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,ods,agents,first_name,VARCHAR,2,,Agent's first name.,Y
+warehouse,ods,agents,middle_name,VARCHAR,3,,Agent's middle name or initial.,Y
+warehouse,ods,agents,last_name,VARCHAR,4,,Agent's last name.,Y
+warehouse,ods,agents,pseudo_code,VARCHAR,5,,The code or pseudonym the client uses for this agent in its feed.,Y
+warehouse,ods,agents,source_id,BIGINT,6,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,ods,agents,is_active,BOOLEAN,7,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,ods,agents,upload_id,BIGINT,8,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,ods,agents,source_record_id,BIGINT,9,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,ods,agents,source_pipeline_run_id,BIGINT,10,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,ods,agents,source_task_run_id,BIGINT,11,,Task run that loaded the source row this row was built from.,Y
+warehouse,ods,customer_types,customer_type_id,BIGINT,1,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,ods,customer_types,customer_type_name,VARCHAR,2,,Customer type's name.,Y
+warehouse,ods,customer_types,source_id,BIGINT,3,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,ods,customer_types,description,VARCHAR,4,,"Description of the row, as written in configuration or the seed.",Y
+warehouse,ods,customer_types,is_active,BOOLEAN,5,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,ods,customer_types,upload_id,BIGINT,6,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,ods,customer_types,source_record_id,BIGINT,7,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,ods,customer_types,source_pipeline_run_id,BIGINT,8,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,ods,customer_types,source_task_run_id,BIGINT,9,,Task run that loaded the source row this row was built from.,Y
+warehouse,ods,interactions,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,ods,interactions,source_system_identifier,VARCHAR,2,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,ods,interactions,agent_id,BIGINT,3,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,ods,interactions,interaction_date,TIMESTAMP(6),4,,When the customer contacted support.,Y
+warehouse,ods,interactions,support_area_id,BIGINT,5,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,ods,interactions,interaction_status,VARCHAR,6,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,ods,interactions,interaction_type,VARCHAR,7,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,ods,interactions,customer_type_id,BIGINT,8,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,ods,interactions,handle_time,BIGINT,9,,Seconds the agent spent with the customer.,Y
+warehouse,ods,interactions,work_time,BIGINT,10,,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,ods,interactions,first_contact_resolution,BOOLEAN,11,,Whether the issue was resolved in the first contact.,Y
+warehouse,ods,interactions,query_status,VARCHAR,12,,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,ods,interactions,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,ods,interactions,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,ods,interactions,upload_id,BIGINT,15,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,ods,interactions,source_record_id,BIGINT,16,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,ods,interactions,source_pipeline_run_id,BIGINT,17,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,ods,interactions,source_task_run_id,BIGINT,18,,Task run that loaded the source row this row was built from.,Y
+warehouse,ods,support_areas,support_area_id,BIGINT,1,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,ods,support_areas,support_area_name,VARCHAR,2,,Support area's name.,Y
+warehouse,ods,support_areas,source_id,BIGINT,3,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,ods,support_areas,description,VARCHAR,4,,"Description of the row, as written in configuration or the seed.",Y
+warehouse,ods,support_areas,is_active,BOOLEAN,5,,Whether the reference row is in use; inactive rows stop matching new interactions.,Y
+warehouse,ods,support_areas,upload_id,BIGINT,6,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,ods,support_areas,source_record_id,BIGINT,7,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,ods,support_areas,source_pipeline_run_id,BIGINT,8,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,ods,support_areas,source_task_run_id,BIGINT,9,,Task run that loaded the source row this row was built from.,Y
+warehouse,pre_ods,customer_support_stage,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,pre_ods,customer_support_stage,source_system_identifier,VARCHAR,2,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,pre_ods,customer_support_stage,agent_id,BIGINT,3,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,pre_ods,customer_support_stage,interaction_date,TIMESTAMP(6),4,,When the customer contacted support.,Y
+warehouse,pre_ods,customer_support_stage,support_area_id,BIGINT,5,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,pre_ods,customer_support_stage,interaction_status,VARCHAR,6,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,pre_ods,customer_support_stage,interaction_type,VARCHAR,7,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,pre_ods,customer_support_stage,customer_type_id,BIGINT,8,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,pre_ods,customer_support_stage,handle_time,BIGINT,9,,Seconds the agent spent with the customer.,Y
+warehouse,pre_ods,customer_support_stage,work_time,BIGINT,10,,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,pre_ods,customer_support_stage,first_contact_resolution,BOOLEAN,11,,Whether the issue was resolved in the first contact.,Y
+warehouse,pre_ods,customer_support_stage,query_status,VARCHAR,12,,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,pre_ods,customer_support_stage,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,pre_ods,customer_support_stage,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,pre_ods,customer_support_stage,load_source,VARCHAR,15,,"Which feed produced the staged row: ALPHA, BETA, GAMMA or STEWARD.",Y
+warehouse,pre_ods,customer_support_stage,source_record_id,BIGINT,16,,"ROW_ID of the CDC or landing row this row was built from, for tracing a value back to its delivery.",Y
+warehouse,pre_ods,customer_support_stage,source_pipeline_run_id,BIGINT,17,,Pipeline run that loaded the source row this row was built from.,Y
+warehouse,pre_ods,customer_support_stage,source_task_run_id,BIGINT,18,,Task run that loaded the source row this row was built from.,Y
+warehouse,pre_ods,customer_support_stage,upload_id,BIGINT,19,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,pre_ods,customer_support_stage,locked,BOOLEAN,20,,Whether the steward asked to lock the supplied values against later source loads (LOCKED in the upload).,Y
+warehouse,prs,client_alpha_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,prs,client_alpha_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,prs,client_alpha_cs_data,interaction_id,VARCHAR,3,,Alpha's native interaction ID.,Y
+warehouse,prs,client_alpha_cs_data,support_category,VARCHAR,4,,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,prs,client_alpha_cs_data,agent_pseudo_name,VARCHAR,5,,Alpha's pseudonym for the agent; mapped to an agent through ds.agents.pseudo_code.,Y
+warehouse,prs,client_alpha_cs_data,contact_date,VARCHAR,6,,"Alpha's contact time as text, DD/MM/YYYY HH:MM:SS.",Y
+warehouse,prs,client_alpha_cs_data,interaction_status,VARCHAR,7,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,prs,client_alpha_cs_data,interaction_type,VARCHAR,8,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,prs,client_alpha_cs_data,type_of_customer,VARCHAR,9,,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,prs,client_alpha_cs_data,interaction_duration,VARCHAR,10,,"Alpha's handle time in seconds, as text.",Y
+warehouse,prs,client_alpha_cs_data,total_time,VARCHAR,11,,"Alpha's handle plus after-contact time in seconds, as text; work time is total minus duration.",Y
+warehouse,prs,client_alpha_cs_data,status_of_customer_incident,VARCHAR,12,,Alpha's query status after the contact.,Y
+warehouse,prs,client_alpha_cs_data,resolved_in_first_contact,VARCHAR,13,,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,prs,client_alpha_cs_data,solution_type,VARCHAR,14,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,prs,client_alpha_cs_data,rating,VARCHAR,15,,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,prs,client_alpha_cs_data,serial_number,BIGINT,16,,Alpha's delivery sequence number; the landing reads documents above the last one seen.,Y
+warehouse,prs,client_beta_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,prs,client_beta_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,prs,client_beta_cs_data,support_identifier,VARCHAR,3,,Beta's native interaction ID.,Y
+warehouse,prs,client_beta_cs_data,contact_regarding,VARCHAR,4,,Beta's label for what the contact was about.,Y
+warehouse,prs,client_beta_cs_data,agent_code,VARCHAR,5,,Beta's agent code; mapped through ds.agents.pseudo_code.,Y
+warehouse,prs,client_beta_cs_data,date_of_interaction,VARCHAR,6,,"Beta's contact time as text, YYYYMMDDHHMMSS.",Y
+warehouse,prs,client_beta_cs_data,status_of_interaction,VARCHAR,7,,Beta's contact outcome.,Y
+warehouse,prs,client_beta_cs_data,type_of_interaction,VARCHAR,8,,Beta's contact channel.,Y
+warehouse,prs,client_beta_cs_data,customer_type,VARCHAR,9,,Beta's customer segment label.,Y
+warehouse,prs,client_beta_cs_data,contact_duration,VARCHAR,10,,"Beta's handle time as H:MM:SS or whole seconds, as text.",Y
+warehouse,prs,client_beta_cs_data,after_contact_work_time,VARCHAR,11,,"Beta's after-contact work time as H:MM:SS or whole seconds, as text.",Y
+warehouse,prs,client_beta_cs_data,incident_status,VARCHAR,12,,Beta's query status after the contact.,Y
+warehouse,prs,client_beta_cs_data,first_contact_solve,VARCHAR,13,,Beta's first-contact resolution flag: TRUE or FALSE.,Y
+warehouse,prs,client_beta_cs_data,type_of_resolution,VARCHAR,14,,Beta's solution type.,Y
+warehouse,prs,client_beta_cs_data,support_rating,VARCHAR,15,,"Beta's satisfaction rating 1-5, as text.",Y
+warehouse,prs,client_beta_cs_data,time_stamp,VARCHAR,16,,Beta's message time as text.,Y
+warehouse,prs,client_beta_cs_data,source_partition,BIGINT,17,,Kafka partition the message was read from.,Y
+warehouse,prs,client_beta_cs_data,source_offset,BIGINT,18,,Kafka offset of the message within its partition.,Y
+warehouse,prs,client_gamma_cs_data,source_system_identifier,VARCHAR,1,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,prs,client_gamma_cs_data,source_timestamp,TIMESTAMP(6) WITH TIME ZONE,2,,"When the source system created or sent the record (Mongo created_at, Kafka message time, Gamma file stamp).",Y
+warehouse,prs,client_gamma_cs_data,ticket_identifier,VARCHAR,3,,Gamma's native ticket ID.,Y
+warehouse,prs,client_gamma_cs_data,support_category,VARCHAR,4,,The client's label for what the contact was about; mapped to a support area.,Y
+warehouse,prs,client_gamma_cs_data,agent_name,VARCHAR,5,,Gamma's agent name as sent; mapped through ds.agents.pseudo_code.,Y
+warehouse,prs,client_gamma_cs_data,date_of_call,VARCHAR,6,,"Gamma's contact time as text, MMDDYYYYHHMMSS.",Y
+warehouse,prs,client_gamma_cs_data,call_status,VARCHAR,7,,Gamma's contact outcome.,Y
+warehouse,prs,client_gamma_cs_data,call_type,VARCHAR,8,,Gamma's contact channel.,Y
+warehouse,prs,client_gamma_cs_data,type_of_customer,VARCHAR,9,,The client's label for the customer segment; mapped to a customer type.,Y
+warehouse,prs,client_gamma_cs_data,duration,VARCHAR,10,,"Gamma's handle time in seconds, as text.",Y
+warehouse,prs,client_gamma_cs_data,work_time,VARCHAR,11,,"Gamma's after-contact work time in seconds, as text.",Y
+warehouse,prs,client_gamma_cs_data,ticket_status,VARCHAR,12,,Gamma's query status after the contact.,Y
+warehouse,prs,client_gamma_cs_data,resolved_in_first_contact,VARCHAR,13,,"The client's first-contact resolution flag as sent: YES/NO from Alpha, 1/0 from Gamma.",Y
+warehouse,prs,client_gamma_cs_data,resolution_category,VARCHAR,14,,Gamma's solution type.,Y
+warehouse,prs,client_gamma_cs_data,rating,VARCHAR,15,,"The client's satisfaction rating as sent: 1-10 from Alpha, WORST to BEST from Gamma; normalized to 1-5 downstream.",Y
+warehouse,prs,client_gamma_cs_data,source_object,VARCHAR,16,,MinIO object key the row was read from.,Y
+warehouse,prs,client_gamma_cs_data,source_etag,VARCHAR,17,,ETag of that object version; a changed object is read again.,Y
+warehouse,prs,client_gamma_cs_data,source_row,BIGINT,18,,Row number within the object.,Y
+warehouse,prs,steward_cs_data,source_id,BIGINT,1,,The registered source system (ds.sources.source_id): which client or steward feed the row came from.,Y
+warehouse,prs,steward_cs_data,source_system_identifier,VARCHAR,2,,"Business key of the interaction across sources: the client name and its native ID, such as CLIENT_ALPHA-100123.",Y
+warehouse,prs,steward_cs_data,agent_id,BIGINT,3,,Agent who handled the interaction (ods.agents.agent_id).,Y
+warehouse,prs,steward_cs_data,interaction_date,TIMESTAMP(6),4,,When the customer contacted support.,Y
+warehouse,prs,steward_cs_data,support_area_id,BIGINT,5,,What the contact was about (ods.support_areas.support_area_id).,Y
+warehouse,prs,steward_cs_data,interaction_status,VARCHAR,6,,"Outcome of the contact: COMPLETED, DROPPED or TRANSFERRED.",Y
+warehouse,prs,steward_cs_data,interaction_type,VARCHAR,7,,"Channel of the contact: CALL, CHAT or EMAIL.",Y
+warehouse,prs,steward_cs_data,customer_type_id,BIGINT,8,,Customer segment (ods.customer_types.customer_type_id).,Y
+warehouse,prs,steward_cs_data,handle_time,BIGINT,9,,Seconds the agent spent with the customer.,Y
+warehouse,prs,steward_cs_data,work_time,BIGINT,10,,"Seconds of after-contact work (notes, follow-up).",Y
+warehouse,prs,steward_cs_data,first_contact_resolution,BOOLEAN,11,,Whether the issue was resolved in the first contact.,Y
+warehouse,prs,steward_cs_data,query_status,VARCHAR,12,,State of the customer's query after the contact: RESOLVED or PENDING RESOLUTION.,Y
+warehouse,prs,steward_cs_data,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
+warehouse,prs,steward_cs_data,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
+warehouse,prs,steward_cs_data,upload_id,BIGINT,15,,Steward upload that supplied the row; empty for source feeds.,Y

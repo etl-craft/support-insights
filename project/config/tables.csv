@@ -1,42 +1,42 @@
-CATALOG_NAME,SCHEMA_NAME,TABLE_NAME,OBJECT_KIND,REJECT_RETENTION_DAYS,SNAPSHOT_RETENTION_DAYS,ORPHAN_RETENTION_DAYS,ACTIVE_FLAG
-warehouse,pre_ods,customer_support_stage,,,,,Y
-warehouse,ods,interactions,,,,,Y
-warehouse,ods,agents,,,,,Y
-warehouse,ods,support_areas,,,,,Y
-warehouse,ods,customer_types,,,,,Y
-warehouse,dm,customer_support_fact,,,,,Y
-warehouse,dwh,ds_agents,,,,,Y
-warehouse,dwh,ds_customer_types,,,,,Y
-warehouse,dwh,ds_support_areas,,,,,Y
-warehouse,dwh,ds_sources,,,,,Y
-warehouse,dwh,info_data_dictionary,,,,,Y
-warehouse,lnd,client_alpha_cs_data,,,,,Y
-warehouse,prs,client_alpha_cs_data,,,,,Y
-warehouse,cdc,client_alpha_cs_data,,,,,Y
-warehouse,lnd,client_beta_cs_data,,,,,Y
-warehouse,prs,client_beta_cs_data,,,,,Y
-warehouse,cdc,client_beta_cs_data,,,,,Y
-warehouse,lnd,client_gamma_cs_data,,,,,Y
-warehouse,prs,client_gamma_cs_data,,,,,Y
-warehouse,cdc,client_gamma_cs_data,,,,,Y
-warehouse,lnd,steward_ds_agents,,,,,Y
-warehouse,lnd,steward_ds_customer_types,,,,,Y
-warehouse,lnd,steward_ds_support_areas,,,,,Y
-warehouse,lnd,steward_cs_data,,,,,Y
-warehouse,prs,steward_cs_data,,,,,Y
-warehouse,cdc,steward_cs_data,,,,,Y
-warehouse,ds,agents,,,,,Y
-warehouse,ds,customer_types,,,,,Y
-warehouse,ds,support_areas,,,,,Y
-warehouse,ds,sources,,,,,Y
-warehouse,info,data_dictionary,,,,,Y
-warehouse,vw,customer_support_fact_view,VIEW,,,,Y
-warehouse,vw,data_metrics_view,VIEW,,,,Y
-warehouse,aud_mirror,aud_business_rules_results,,,7,7,Y
-warehouse,aud_mirror,aud_business_rules_run_log,,,7,7,Y
-warehouse,aud_mirror,aud_cfg_pipelines_history,,,7,7,Y
-warehouse,aud_mirror,aud_cfg_tasks_history,,,7,7,Y
-warehouse,aud_mirror,aud_pipelines_run_log,,,7,7,Y
-warehouse,aud_mirror,aud_task_attempts,,,7,7,Y
-warehouse,aud_mirror,aud_task_run_log,,,7,7,Y
-warehouse,aud_mirror,aud_uploads,TABLE,,7,7,Y
+CATALOG_NAME,SCHEMA_NAME,TABLE_NAME,OBJECT_KIND,REJECT_RETENTION_DAYS,SNAPSHOT_RETENTION_DAYS,ORPHAN_RETENTION_DAYS,DOCUMENTATION,ACTIVE_FLAG
+warehouse,pre_ods,customer_support_stage,,,,,"Every client's and steward's interactions of the current run in one typed shape, resolved to reference keys. Each feed's business rules check rows here (REJECT, INCOMPLETE and REPORT) before the ODS merge.",Y
+warehouse,ods,interactions,,,,,"Current state of every support interaction from Alpha, Beta, Gamma and steward corrections, one row per source and source identifier (SCD1). Values a steward uploaded are locked against later source loads until released.",Y
+warehouse,ods,agents,,,,,"Current support agents per source, resolved from the reference seed and steward uploads (SCD1). Interactions reference agents by agent_id.",Y
+warehouse,ods,support_areas,,,,,Current support areas (what a contact is about) per source (SCD1).,Y
+warehouse,ods,customer_types,,,,,Current customer types (segments such as retail or business) per source (SCD1).,Y
+warehouse,dm,customer_support_fact,,,,,"The reporting fact: one version per interaction change with agent, area and customer type names denormalized (SCD2). SI_DM publishes each ODS window exactly once; ACTIVE_FLAG='Y' marks the current version.",Y
+warehouse,dwh,ds_agents,,,,,"History of the agents reference data (SCD2): every accepted change from the seed, steward uploads and service refreshes.",Y
+warehouse,dwh,ds_customer_types,,,,,History of the customer types reference data (SCD2).,Y
+warehouse,dwh,ds_support_areas,,,,,History of the support areas reference data (SCD2).,Y
+warehouse,dwh,ds_sources,,,,,History of the registered source systems (SCD2).,Y
+warehouse,dwh,info_data_dictionary,,,,,History of the business data dictionary (SCD2).,Y
+warehouse,lnd,client_alpha_cs_data,,,,,"Alpha's raw MongoDB documents as landed, text exactly as the source sent it, one batch per run. Replaced on each landing; PRS keeps the history.",Y
+warehouse,prs,client_alpha_cs_data,,,,,"Persistent store of every Alpha document ever landed, with its run lineage; the replay source for full refreshes.",Y
+warehouse,cdc,client_alpha_cs_data,,,,,"Alpha documents that are new or changed since the previous run, compared by business key; only these continue to PRE_ODS.",Y
+warehouse,lnd,client_beta_cs_data,,,,,"Beta's raw Kafka messages as landed, one batch per partition offset range.",Y
+warehouse,prs,client_beta_cs_data,,,,,"Persistent store of every Beta message ever landed, with partition and offset; the replay source for full refreshes.",Y
+warehouse,cdc,client_beta_cs_data,,,,,Beta messages that are new or changed since the previous run.,Y
+warehouse,lnd,client_gamma_cs_data,,,,,"Gamma's raw CSV rows from MinIO objects announced by webhook events, one batch per object.",Y
+warehouse,prs,client_gamma_cs_data,,,,,"Persistent store of every Gamma row ever landed, with its object, ETag and row number.",Y
+warehouse,cdc,client_gamma_cs_data,,,,,Gamma rows that are new or changed since the previous run.,Y
+warehouse,lnd,steward_ds_agents,,,,,"Agent rows from the latest accepted steward XLSX upload, typed and validated.",Y
+warehouse,lnd,steward_ds_customer_types,,,,,Customer type rows from the latest accepted steward pipe-delimited upload.,Y
+warehouse,lnd,steward_ds_support_areas,,,,,Support area rows from the latest accepted steward CSV upload.,Y
+warehouse,lnd,steward_cs_data,,,,,"Interaction corrections from the latest accepted steward CSV upload, in ODS's typed shape.",Y
+warehouse,prs,steward_cs_data,,,,,Persistent store of every accepted steward interaction correction.,Y
+warehouse,cdc,steward_cs_data,,,,,Steward corrections that differ from the previous upload for the same key.,Y
+warehouse,ds,agents,,,,,The reference seed of support agents per source: the mapping from each client's agent code or pseudonym to an agent.,Y
+warehouse,ds,customer_types,,,,,The reference seed of customer types per source: the mapping from each client's customer type label.,Y
+warehouse,ds,support_areas,,,,,The reference seed of support areas per source: the mapping from each client's category label.,Y
+warehouse,ds,sources,,,,,"The registered source systems: one row per client feed or steward upload, with its file type and nature.",Y
+warehouse,info,data_dictionary,,,,,"The business data dictionary: each reported field's meaning, allowed values and an example, maintained as a seed.",Y
+warehouse,vw,customer_support_fact_view,VIEW,,,,Reporting view over the current fact versions with readable names; what dashboards query.,Y
+warehouse,vw,data_metrics_view,VIEW,,,,"Data quality per client run: rows received, load rejects, rule rejects and the resulting validity percentage, from the mirrored audit tables.",Y
+warehouse,aud_mirror,aud_business_rules_results,,,7,7,"Mirror of etl-craft's business rule results: each flagged row and rule, refreshed by Cloning for reporting in the warehouse.",Y
+warehouse,aud_mirror,aud_business_rules_run_log,,,7,7,Mirror of etl-craft's business rule executions per task run.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,,,7,7,Mirror of the typed history of pipeline configuration: every version with its actor.,Y
+warehouse,aud_mirror,aud_cfg_tasks_history,,,7,7,Mirror of the typed history of task configuration.,Y
+warehouse,aud_mirror,aud_pipelines_run_log,,,7,7,"Mirror of etl-craft's pipeline runs: status, timing, trigger, SLA and lineage of each run.",Y
+warehouse,aud_mirror,aud_task_attempts,,,7,7,"Mirror of every task attempt: placement, resources, outcome, counts and first and last error.",Y
+warehouse,aud_mirror,aud_task_run_log,,,7,7,Mirror of task runs: one row per task per pipeline run with its final counts and status.,Y
+warehouse,aud_mirror,aud_uploads,TABLE,,7,7,"Mirror of steward uploads: file, checksum, uploader, outcome and archive location.",Y
