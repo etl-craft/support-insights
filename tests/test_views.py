@@ -9,6 +9,8 @@ import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 
+import yaml
+
 from pipeline_oracle import query_rows, stage_validity, trino_connection
 
 PROJECT = Path(__file__).parents[1] / "project"
@@ -166,9 +168,14 @@ class Views(unittest.TestCase):
                     self.assertTrue(values.get("LINEAGE_COLUMNS"))
 
     def test_cloning_mirrors_the_audit_tables_into_the_warehouse_schema(self):
-        connector = re.sub(r" +#.*", "", (PROJECT / "craft-connector.yml").read_text())
-        self.assertRegex(connector, r"(?m)^Cloning:\n  Every_minutes: \d+\n  dev:\n    Enabled: true\n    Scope: AUD\n")
-        self.assertIn("Schema: aud_mirror", connector)
+        connector = yaml.safe_load((PROJECT / "craft-connector.yml").read_text())
+        cloning = connector["Cloning"]
+        self.assertGreater(cloning["Every_minutes"], 0)
+        for profile in ("dev", "sit", "uat", "prod"):
+            with self.subTest(profile=profile):
+                self.assertIs(cloning[profile]["Enabled"], profile in {"sit", "prod"})
+                self.assertEqual(cloning[profile]["Scope"], "AUD")
+                self.assertEqual(connector["Warehouse"][profile]["Schema"], "aud_mirror")
 
 
 @unittest.skipUnless(

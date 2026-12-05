@@ -113,7 +113,8 @@ Once the corrected delivery is in CDC, rerun the failed append together with its
 tasks. For Beta, use the failed run's ID:
 
 ```sh
-etl-craft run --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta_cdc_to_preods \
+etl-craft --api http://localhost:8080 --project support_insights run \
+  --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta_cdc_to_preods \
   --rerun --with-downstream --reason 'Corrected duration is in CDC'
 ```
 
@@ -411,6 +412,8 @@ Trino connection until the owner approves the TLS and PASSWORD cutover.
 
 For a local command, select the deployment and use the connector directly. Set that
 deployment's connection and credential variables before running a local host command.
+Use `--project support_insights` for project actions. Engine DB setup uses the same connector
+before the project is registered.
 
 ```sh
 export ETL_CRAFT_PROFILE=dev

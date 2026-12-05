@@ -272,7 +272,13 @@ def test_permission_to_upload_is_required(demo, owner):
     with pytest.raises(PermissionDeniedError) as refusal:
         send(principal(owner, VIEW), BUSINESS, path)
     reason = str(refusal.value)
-    for part in (VIEW, BUSINESS, "action 'upload'", "needs viewer role or a binding", "CAN_MANAGE"):
+    for part in (
+        VIEW,
+        BUSINESS,
+        "action 'upload'",
+        "roles that include it: CAN_UPLOAD, CAN_RUN, CAN_MANAGE",
+        "ask an administrator or CAN_MANAGE holder to bind one of them",
+    ):
         assert part in reason
     assert demo.audit(
         "SELECT account, status, pipeline_run_id, reason FROM aud_uploads WHERE account=?", (VIEW,)
