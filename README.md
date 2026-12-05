@@ -387,7 +387,8 @@ candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
 Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. When the
 controller, UI or agent loads the connector, etl-craft refuses missing, empty and
 unrecognized selections before loading connection settings.
-The connector keeps the four profiles together. Schedules and calendars belong to each
+The connector keeps the four profiles together. `Profile` selects the environment.
+`Deployment.Topology` selects the sizing shape, and `Object_store` names a store. Schedules and calendars belong to each
 project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
 limits, retention, and catalog visibility. Every profile shows task code and definitions.
 A team can disable this per profile with `Docs_site.<profile>.Show_definition: false`.
@@ -406,9 +407,18 @@ catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer 
 controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
 `LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
 through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
-and the warehouse credentials they use. Lower environments declare password-authenticated
+and the warehouse credentials they use. The in-cluster agent API URL goes through Traefik
+for TLS. Lower environments declare password-authenticated
 Trino and use `WAREHOUSE_<PROFILE>_SECRET`. The resident PROD profile retains its current
 Trino connection until the owner approves the TLS and PASSWORD cutover.
+
+The ingestion agents receive MongoDB and Gamma source credentials from the
+`etl-craft-source-credentials` Kubernetes Secret. The scripts read their environment.
+The demo operator rotates the source accounts through `infra/bootstrap/configure.sh` and
+restarts the ingestion agents so they read the new Secret version.
+Alpha uses a read-only MongoDB identity for the Support Insights database. Gamma uses a
+read-only identity for the Gamma bucket.
+The generator retains its publishing credentials and the lake retains its own key.
 
 For a local command, select the deployment and use the connector directly. Set that
 deployment's connection and credential variables before running a local host command.
@@ -441,6 +451,38 @@ concurrent isolated deployments on the shared data platforms. The resident PROD
 deployment supports read-only, bounded acceptance. Run recovery drills in SIT after
 its isolated deployment is available.
 
+### Roll out an approved PROD change
+
+Capture the current ConfigMaps, Kubernetes Secrets, image references, and bootstrap state
+in a private `.state/rollout-<UTC>/` directory. Record the project's environment metadata
+and the currently published bundle if the rollout changes either one. Keep the directory
+out of Git and out of logs.
+
+Pause the project through the package, using the PROD API and operator credentials.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes pause \
+  --active-runs FINISH --reason 'Approved Support Insights PROD rollout' --format json
+```
+
+Record the control IDs. Wait with a deadline for every `IN-PROGRESS` and `QUEUED` run to
+leave those states, including an admitted Gamma run waiting for an event. If a run cannot
+finish, stop the rollout and report the run ID. Do not cancel the run to make the check pass.
+
+Apply the approved image and configuration. Verify the running pods, run `etl-craft doctor`,
+and check the connector profile and the project's type, name, and governance. Resume the
+pipelines through the same API and record the resume control IDs.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
+  --then wait --reason 'Resume after Support Insights PROD verification' --format json
+```
+
+After one complete cycle, run the full default PROD acceptance. Record the run IDs and
+timings. If the rollout or acceptance fails, restore the backed-up configuration, Secrets,
+image references, and bootstrap state. Replace the affected pods so they load the previous
+Secret versions, verify the restored deployment, and resume the pipelines.
+
 ## Start the stack
 
 This section describes the existing bootstrap on a fresh, explicitly provisioned PROD
@@ -455,6 +497,7 @@ without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_W
 candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
 
 ```sh
+export ETL_CRAFT_PROFILE=prod
 sh infra/bootstrap/cluster.sh
 sh infra/bootstrap/build.sh
 kubectl apply --dry-run=server -f infra/kubernetes/services.yml
@@ -479,7 +522,9 @@ stdin (a single line); login prompts for it interactively:
 ```sh
 kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
 kubectl exec -it craft-admin -- etl-craft login
-kubectl exec craft-admin -- etl-craft project add --project support_insights --reason 'Demo bootstrap'
+kubectl exec craft-admin -- etl-craft --yes project add --project support_insights \
+  --environment-type PROD --environment-name 'Support Insights PROD' --governance STRICT \
+  --reason 'Demo bootstrap'
 kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
 kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
 ```
@@ -573,10 +618,9 @@ kubectl exec craft-admin -- etl-craft logout
 kubectl delete pod craft-admin
 ```
 
-Source credentials live
-in the FILE provider mounted on controller/API pods only. The controller/API host configuration resides on the project PVC, so uploads and processed
-uploads share one mount across both UI copies and the controller. The project guide covers
-maintenance pauses and source policies.
+The controller/API host configuration resides on the project PVC. Uploads and processed uploads
+share one mount across both UI copies and the controller. The project guide covers maintenance
+pauses and source policies.
 
 ## Configuration through CI
 
@@ -911,9 +955,8 @@ run 43, ingestion attempt 381 loaded all 1,250 rows. All four partition items su
 The measured pod was `agent-ingestion-02-594bb4447f-gvwkx`, UID
 `c3e1d835-ec22-420f-b639-241150c40ec5`, running the pinned ingestion image. The peak covers
 its lifetime, including previous attempts and parent SDK imports. These are actual container
-measurements including agent and child, not task reservation estimates. Provider files and
-source-password environment variables are absent from the agent container; declared credentials reach its admitted
-child through the task-secret pipe.
+measurements including agent and child, not task reservation estimates. The current ingestion
+deployments pass source-reader credentials to their task processes through the environment.
 
 The idle snapshot follows the Beta run and removal of the admin pod. The post-batch snapshot
 follows the three small client deliveries (runs 44–46). Both contain 33 pods and include all

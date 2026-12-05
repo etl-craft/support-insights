@@ -22,7 +22,8 @@ admin="kubectl exec -i craft-admin -- env -u ETL_CRAFT_TOKEN etl-craft"
 [ -s .state/admin-password ] || openssl rand -hex 16 | tr -d '\n' > .state/admin-password
 $admin setup --admin-name admin --password-stdin < .state/admin-password
 $admin login --name admin --password-stdin < .state/admin-password
-$admin project add --project support_insights --reason 'Demo bootstrap'
+$admin --yes project add --project support_insights --environment-type PROD \
+  --environment-name 'Support Insights PROD' --governance STRICT --reason 'Demo bootstrap'
 $admin pool add --name ingestion --reason 'Demo ingestion capacity'
 $admin pool add --name warehouse --reason 'Demo warehouse capacity'
 sh infra/bootstrap/enroll.sh

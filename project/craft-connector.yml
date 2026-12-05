@@ -46,7 +46,7 @@ Orchestration:
       From_address: etl-craft-prod@example.test  # value
       Tls_mode: NONE  # value
 Deployment:
-  Profile: CONTROLLER_AGENTS  # value
+  Topology: CONTROLLER_AGENTS  # value
 Engine:
   dev:
     Jdbc_url: ENGINE_JDBC_URL  # variable — set to this deployment’s Engine DB address
@@ -158,33 +158,33 @@ Object_stores:
     Auth_mode: KEYS  # value
     Access_key_id: LAKE_PROD_ACCESS_KEY_ID  # variable
     Secret_access_key: LAKE_PROD_SECRET_ACCESS_KEY  # variable
-# Secrets.Profile selects the environment. Each Profile below names an Object_stores entry.
+# Secrets.Profile selects the environment. Object_store names the Object_stores entry.
 Artifacts:
   dev:
     Store: s3://bundles/support-insights-dev  # value
-    Profile: lake-dev  # value
+    Object_store: lake-dev  # value
   sit:
     Store: s3://bundles/support-insights-sit  # value
-    Profile: lake-sit  # value
+    Object_store: lake-sit  # value
   uat:
     Store: s3://bundles/support-insights-uat  # value
-    Profile: lake-uat  # value
+    Object_store: lake-uat  # value
   prod:
     Store: s3://bundles/support-insights  # value
-    Profile: lake-prod  # value
+    Object_store: lake-prod  # value
 Logs:
   dev:
     Store: s3://logs/support-insights-dev  # value
-    Profile: lake-dev  # value
+    Object_store: lake-dev  # value
   sit:
     Store: s3://logs/support-insights-sit  # value
-    Profile: lake-sit  # value
+    Object_store: lake-sit  # value
   uat:
     Store: s3://logs/support-insights-uat  # value
-    Profile: lake-uat  # value
+    Object_store: lake-uat  # value
   prod:
     Store: s3://logs/support-insights  # value
-    Profile: lake-prod  # value
+    Object_store: lake-prod  # value
 Retention:
   dev:
     Run_history_days: 3  # value

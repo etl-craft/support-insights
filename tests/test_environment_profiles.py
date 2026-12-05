@@ -48,10 +48,14 @@ def test_selected_profile_resolves_connections_stores_and_catalog(monkeypatch, p
     db = "etl_craft" if profile == "prod" else f"etl_craft_{profile}"
     catalog = "warehouse" if profile == "prod" else f"warehouse_{profile}"
     suffix = "" if profile == "prod" else f"-{profile}"
-    monkeypatch.setenv("ENGINE_JDBC_URL", f"jdbc:postgresql://engine.example.test/{db}")
+    monkeypatch.setenv("ENGINE_JDBC_URL", "jdbc:postgresql://engine.example.test/fallback")
+    monkeypatch.setenv(
+        f"ENGINE_{profile.upper()}_JDBC_URL", f"jdbc:postgresql://engine.example.test/{db}"
+    )
     monkeypatch.setenv("ENGINE_PASSWORD", "test-value")
     monkeypatch.setenv(f"WAREHOUSE_{profile.upper()}_SECRET", "test-value")
     config = load_config(CONNECTOR)
+    assert config.deployment == "CONTROLLER_AGENTS"
     assert config.engine.name == config.warehouse.name == profile
     assert config.engine.jdbc_url.endswith(f"/{db}")
     assert config.engine.user == db
@@ -67,6 +71,9 @@ def test_selected_profile_resolves_connections_stores_and_catalog(monkeypatch, p
     assert config.artifacts.store == f"s3://bundles/support-insights{suffix}"
     assert config.logs.store == f"s3://logs/support-insights{suffix}"
     assert config.artifacts.profile == config.logs.profile == f"lake-{profile}"
+    store = config.object_stores[config.artifacts.profile]
+    assert store.access_key_id == f"LAKE_{profile.upper()}_ACCESS_KEY_ID"
+    assert store.secret_access_key == f"LAKE_{profile.upper()}_SECRET_ACCESS_KEY"
     assert config.email.from_address == f"etl-craft-{profile}@example.test"
     assert config.docs_site.show_definition
     assert config.cloning.enabled == (profile in {"sit", "prod"})
@@ -74,7 +81,6 @@ def test_selected_profile_resolves_connections_stores_and_catalog(monkeypatch, p
     assert (
         config.limits.task_timeout_seconds == dict(zip(PROFILES, (1800, 1200, 900, 600)))[profile]
     )
-
 
 
 @pytest.mark.parametrize("profile", PROFILES)
@@ -97,3 +103,29 @@ def test_agent_bootstrap_needs_no_engine_or_object_store_credentials(monkeypatch
     monkeypatch.setenv("ENGINE_JDBC_URL", "jdbc:postgresql://engine.example.test/etl")
     with pytest.raises(ConfigurationError, match="ENGINE_PASSWORD"):
         load_config(CONNECTOR)
+
+
+
+def test_source_secret_is_available_only_to_ingestion_agents():
+    import yaml
+
+    manifests = ROOT / "infra/kubernetes"
+    secret = "etl-craft-source-credentials"
+    pods = [
+        doc
+        for name in ("agents.yml", "roles.yml")
+        for doc in yaml.safe_load_all((manifests / name).read_text())
+        if doc and doc["kind"] == "Deployment"
+    ]
+    readers = []
+    for pod in pods:
+        for container in pod["spec"]["template"]["spec"]["containers"]:
+            names = {entry.get("secretRef", {}).get("name") for entry in container.get("envFrom", [])}
+            pool = pod["metadata"].get("labels", {}).get("pool")
+            if pool in {"ingestion", "warehouse"}:
+                assert names.isdisjoint({"etl-craft-engine", "etl-craft-provider"})
+            if secret in names:
+                readers.append(pool)
+    assert readers and set(readers) == {"ingestion"}
+    bootstrap = yaml.safe_load((ROOT / "infra/bootstrap/admin.yml").read_text())
+    assert secret not in yaml.safe_dump(bootstrap)

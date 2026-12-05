@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Ingestion agents read MongoDB and Gamma source credentials from a dedicated Kubernetes Secret.
+  The Gamma reader is restricted to reading the Gamma source bucket. The local acceptance image
+  includes PyYAML for the view checks.
+
 - S8.K slice 1 ([#541](https://github.com/etl-craft/etl-craft/pull/541)). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
   catalog, and retention settings. Pin etl-craft to 4457b75e (#542), building on
   b7f346b2 (#539). Resident PROD

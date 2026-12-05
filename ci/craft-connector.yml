@@ -15,7 +15,7 @@ Orchestration:
     From_address: etl-craft@example.test  # value
     Tls_mode: NONE  # value
 Deployment:
-  Profile: LAPTOP  # value
+  Topology: LAPTOP  # value
 Engine:
   dev:
     Jdbc_url: jdbc:sqlite:ci-engine.db  # value

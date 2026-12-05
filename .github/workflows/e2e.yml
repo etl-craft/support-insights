@@ -66,7 +66,7 @@ jobs:
         run: |
           mkdir -p results/checks results/scenarios results/logs
           PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
-            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
+            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes" \
             python3 ci/acceptance.py results --since "$STARTED_AT" --target disposable
       - name: Collect the catalog and run logs
         if: always() && steps.fresh.outcome == 'success'

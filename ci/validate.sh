@@ -33,10 +33,6 @@ open(f"{folder}/bootstrap.yml", "w").write(re.sub(r"  Email:\n(    .*\n)+", "", 
 PY
 cd "$work/project"
 
-# Declared secret names get placeholder values: validate checks that they exist, never their value.
-for name in $(awk -F, '$3=="SECRETS" {print $4}' config/task_parameters.csv | tr '|' '\n' | sort -u); do
-  export "$name=ci-placeholder"
-done
 export PRIVACY_HMAC=ci-placeholder
 XDG_CONFIG_HOME="$work/xdg"; export XDG_CONFIG_HOME
 password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
@@ -45,9 +41,10 @@ etl-craft --config bootstrap.yml init-db > /dev/null
 printf '%s\n' "$password" | etl-craft --config bootstrap.yml setup --admin-name ci-admin --password-stdin > /dev/null
 printf '%s\n' "$password" | etl-craft --config bootstrap.yml login --name ci-admin --password-stdin
 etl-craft --config bootstrap.yml project add --project support_insights --name "Support Insights" \
-  --environment-type CUSTOM --reason "ci validation" > /dev/null
+  --environment-type DEV --environment-name "Support Insights CI Validation" \
+  --governance RELAXED --reason "ci validation" > /dev/null
 etl-craft --config bootstrap.yml alert-channel set --project support_insights \
-  --name support_team --kind EMAIL --recipients support-team@example.test --reason "ci validation"
+  --name support_team --kind EMAIL --recipients dev-team@example.test --reason "ci validation"
 for pool in $(awk -F, '$3=="POOL" {print $4}' config/task_parameters.csv | sort -u); do
   etl-craft --config bootstrap.yml pool add --name "$pool" --reason "ci validation" > /dev/null
 done

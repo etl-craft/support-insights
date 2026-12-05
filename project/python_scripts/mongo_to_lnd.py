@@ -1,5 +1,7 @@
 """Stream Alpha's monotonic deliveries into the declared landing batch."""
 
+import os
+
 from etl_craft.scripting import Offset, ScriptResult
 from pymongo import MongoClient
 from source_rows import raw
@@ -14,8 +16,8 @@ def run(task):
     with MongoClient(
         host="mongodb",
         port=27017,
-        username=task.secret("MONGO_USER"),
-        password=task.secret("MONGO_PASSWORD"),
+        username=os.environ["MONGO_USER"],
+        password=os.environ["MONGO_PASSWORD"],
         authSource="admin",
         serverSelectionTimeoutMS=30000,
         tz_aware=True,

@@ -18,8 +18,6 @@ spec:
         name: support-insights-environment
     - secretRef:
         name: etl-craft-engine
-    - secretRef:
-        name: etl-craft-provider
     env:
     - name: ENGINE_JDBC_URL
       valueFrom:

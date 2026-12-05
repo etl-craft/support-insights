@@ -67,8 +67,6 @@ spec:
         envFrom:
         - secretRef:
             name: etl-craft-engine
-        - secretRef:
-            name: etl-craft-provider
         ports:
         - name: http
           containerPort: 8730
@@ -158,8 +156,6 @@ spec:
         envFrom:
         - secretRef:
             name: etl-craft-engine
-        - secretRef:
-            name: etl-craft-provider
         - secretRef:
             name: etl-craft-browser-state
             optional: true

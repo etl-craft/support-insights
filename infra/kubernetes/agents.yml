@@ -25,7 +25,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
-        envFrom: []
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -117,7 +119,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
-        envFrom: []
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -209,7 +213,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
-        envFrom: []
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
