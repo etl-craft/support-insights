@@ -4,11 +4,12 @@
 
 - Ingestion agents read MongoDB and Gamma source credentials from a dedicated Kubernetes Secret.
   The Gamma reader is restricted to reading the Gamma source bucket. The local acceptance image
-  includes PyYAML for the view checks.
+  includes PyYAML for the view checks. Roadmap links use heading anchors instead of line numbers,
+  so they stay correct when the pin moves.
 
 - S8.K slice 1 ([#541](https://github.com/etl-craft/etl-craft/pull/541)). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
-  catalog, and retention settings. Pin etl-craft to 4457b75e (#542), building on
-  b7f346b2 (#539). Resident PROD
+  catalog, and retention settings. Pin etl-craft to 27d06cc4 (#546), with #542 profiled
+  connectors, #543 `Object_store` and `Deployment.Topology`, and #539. Resident PROD
   acceptance only reads runs and views. Full acceptance requires a disposable runner.
   The controller, UI and agents read one connector file with native storage profiles.
 
