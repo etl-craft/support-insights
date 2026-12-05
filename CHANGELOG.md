@@ -2,8 +2,9 @@
 
 ## [Unreleased]
 
-- S8.K slice 1 (#541). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
-  catalog, and retention settings. Pin etl-craft at b7f346b2 (#539). Resident PROD
+- S8.K slice 1 ([#541](https://github.com/etl-craft/etl-craft/pull/541)). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
+  catalog, and retention settings. Pin etl-craft to 4457b75e (#542), building on
+  b7f346b2 (#539). Resident PROD
   acceptance only reads runs and views. Full acceptance requires a disposable runner.
   The controller, UI and agents read one connector file with native storage profiles.
 

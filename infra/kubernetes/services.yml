@@ -637,7 +637,7 @@ spec:
         envFrom:
         - configMapRef:
             name: support-insights-environment
-        image: support-insights-generator:b7f346b2f36266a46d9ab544eb3d1b712edc6e81
+        image: support-insights-generator:4457b75e6e21a08f4c0cdae6c0eb4ad3788b3569
         resources:
           requests:
             cpu: 20m
