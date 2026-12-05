@@ -79,9 +79,10 @@ backend belongs to a different deployment design.
 The controller and both UI copies read their host configuration under the shared project
 PVC mount. Its `uploads/` and `processed_uploads/` directories therefore support atomic
 rename within one mount. Upload receipts survive pod replacement, and every API copy can serve the
-exact receipt to an admitted agent. Source credentials stay in the controller/API FILE
-provider; ingestion scripts declare SECRETS and call `task.secret()`. Agents receive only
-the declared values for their fenced attempt through the private task-process pipe.
+exact receipt to an admitted agent. Ingestion scripts read their source credentials from
+their environment. The ingestion agents receive those variables from
+`etl-craft-source-credentials`. The demo operator rotates the source accounts and
+refreshes that Kubernetes Secret through bootstrap.
 
 ## Scheduled mart windows
 

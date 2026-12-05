@@ -1,5 +1,5 @@
 # Full-stack acceptance for a release candidate. It recreates the demo from nothing with the
-# candidate wheel (replacing the running demo), delivers fixed source batches, waits for the
+# candidate wheel on a runner without a resident demo, delivers fixed source batches, waits for the
 # scheduled client runs and SI_DM, runs the acceptance checks, uploads logs and the catalog, and
 # writes the release results manifest. Manual only; it never runs on pull_request. After it, issue
 # the deploy token again (infra/bootstrap/deploy-token.sh): the Engine DB is new.
@@ -42,11 +42,23 @@ jobs:
           echo "$WHEEL_SHA256  $RUNNER_TEMP/wheel/$name" | sha256sum -c -
           echo "ETL_CRAFT_WHEEL=$RUNNER_TEMP/wheel/$name" >> "$GITHUB_ENV"
           echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-      - name: Recreate the demo from nothing
+      - name: Create a fresh disposable demo
+        id: fresh
+        env:
+          ETL_CRAFT_PROFILE: prod
+          LAKE_PROD_ACCESS_KEY_ID: ${{ secrets.LAKE_PROD_ACCESS_KEY_ID }}
+          LAKE_PROD_SECRET_ACCESS_KEY: ${{ secrets.LAKE_PROD_SECRET_ACCESS_KEY }}
         run: |
           [ -n "${SI_STATE:-}" ] || { echo 'SI_STATE is unset; start the runner with infra/bootstrap/runner.sh' >&2; exit 1; }
+          existing=$(k3d cluster list -o json)
+          present=$(jq -r 'any(.[]; .name == "support-insights")' <<< "$existing")
+          if [ "$present" != false ]; then
+            echo "support-insights already exists; expected a disposable runner with no resident cluster; use a separate runner" >&2
+            exit 1
+          fi
+          : "${LAKE_PROD_ACCESS_KEY_ID:?set the disposable runner lake access key ID}"
+          : "${LAKE_PROD_SECRET_ACCESS_KEY:?set the disposable runner lake secret access key}"
           ln -sfn "$SI_STATE" .state
-          k3d cluster delete support-insights
           sh infra/bootstrap/up.sh
       - name: Deliver fixed batches and wait for the client runs and SI_DM
         run: sh ci/e2e-batches.sh
@@ -54,10 +66,10 @@ jobs:
         run: |
           mkdir -p results/checks results/scenarios results/logs
           PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
-            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
-            python3 ci/acceptance.py results --since "$STARTED_AT"
+            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes" \
+            python3 ci/acceptance.py results --since "$STARTED_AT" --target disposable
       - name: Collect the catalog and run logs
-        if: always()
+        if: always() && steps.fresh.outcome == 'success'
         run: |
           mkdir -p results/catalog results/logs
           kubectl exec deploy/etl-craft-controller -c controller -- \
@@ -86,5 +98,5 @@ jobs:
           path: example-support-insights.json
           retention-days: 90
       - name: Hand the credentials back to the workstation owner
-        if: always()
+        if: always() && steps.fresh.outcome == 'success'
         run: chown -R "$SI_OWNER" "$SI_STATE"

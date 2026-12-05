@@ -6,6 +6,7 @@
 set -eu
 umask 077
 api=http://localhost:8080
+export ALLOWED_AUTO_RESTARTS=NONE
 sh infra/bootstrap/cluster.sh
 sh infra/bootstrap/build.sh
 kubectl apply -f infra/kubernetes/services.yml
@@ -19,10 +20,10 @@ kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
 # by enroll.sh, so its commands run without it.
 admin="kubectl exec -i craft-admin -- env -u ETL_CRAFT_TOKEN etl-craft"
 [ -s .state/admin-password ] || openssl rand -hex 16 | tr -d '\n' > .state/admin-password
-kubectl exec craft-admin -- sh -c "sed '/^  Project:/d' /project/craft-connector.yml > /state/bootstrap.yml"
-$admin --config /state/bootstrap.yml setup --admin-name admin --password-stdin < .state/admin-password
+$admin setup --admin-name admin --password-stdin < .state/admin-password
 $admin login --name admin --password-stdin < .state/admin-password
-$admin project add --project support_insights --reason 'Demo bootstrap'
+$admin --yes project add --project support_insights --environment-type PROD \
+  --environment-name 'Support Insights PROD' --governance STRICT --reason 'Demo bootstrap'
 $admin pool add --name ingestion --reason 'Demo ingestion capacity'
 $admin pool add --name warehouse --reason 'Demo warehouse capacity'
 sh infra/bootstrap/enroll.sh
@@ -47,7 +48,7 @@ finish() {
 }
 
 $cli alert-channel set --project support_insights --name support_team --kind EMAIL \
-  --recipients support-team@example.test --reason 'Demo failure alerts'
+  --recipients on-call@example.test --reason 'Demo failure alerts'
 bootstrap_project=$(mktemp -d)
 cp project/craft-connector.yml "$bootstrap_project/"
 cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"
@@ -57,10 +58,8 @@ finish SI_SETUP bootstrap-setup
 $cli deploy --project-dir project
 finish SI_REFERENCE bootstrap-reference
 
-sed -i 's/Allowed_auto_restarts: NONE/Allowed_auto_restarts: SCHEDULE|ALWAYS/' .state/engine.yml .state/ui.yml
-kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.yml \
-  --from-file=ui.yml=.state/ui.yml --from-file=agent.yml=.state/agent.yml \
-  --from-literal=api-url=https://traefik.kube-system.svc --dry-run=client -o yaml | kubectl apply -f -
+kubectl patch configmap support-insights-environment --type merge \
+  -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 kubectl rollout status deployment/etl-craft-controller --timeout=300s
 kubectl rollout status deployment/etl-craft-ui --timeout=300s

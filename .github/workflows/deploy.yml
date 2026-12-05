@@ -24,6 +24,7 @@ jobs:
     environment: production
     timeout-minutes: 60
     env:
+      ETL_CRAFT_PROFILE: prod
       ETL_CRAFT_API: ${{ vars.ETL_CRAFT_API }}
       ETL_CRAFT_TOKEN: ${{ secrets.ETL_CRAFT_DEVELOPER_TOKEN }}
     steps:

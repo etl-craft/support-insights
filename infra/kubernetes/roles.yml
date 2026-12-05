@@ -32,6 +32,8 @@ spec:
         args:
         - controller
         - --no-ui
+        - --project
+        - support_insights
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -50,12 +52,18 @@ spec:
           mountPath: /project/artifacts
         - name: config
           mountPath: /project/craft-connector.yml
-          subPath: engine.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
         - name: tmp
           mountPath: /tmp
+        env:
+        - name: ENGINE_JDBC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: etl-craft-config
+              key: engine-jdbc-url
         envFrom:
         - secretRef:
             name: etl-craft-engine
@@ -113,6 +121,8 @@ spec:
         image: etl-craft-project:1.0.0rc1
         args:
         - ui
+        - --project
+        - support_insights
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -131,15 +141,24 @@ spec:
           mountPath: /project/artifacts
         - name: config
           mountPath: /project/craft-connector.yml
-          subPath: engine.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
         - name: tmp
           mountPath: /tmp
+        env:
+        - name: ENGINE_JDBC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: etl-craft-config
+              key: ui-jdbc-url
         envFrom:
         - secretRef:
             name: etl-craft-engine
+        - secretRef:
+            name: etl-craft-browser-state
+            optional: true
         ports:
         - name: http
           containerPort: 8730

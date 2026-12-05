@@ -113,7 +113,8 @@ Once the corrected delivery is in CDC, rerun the failed append together with its
 tasks. For Beta, use the failed run's ID:
 
 ```sh
-etl-craft run --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta_cdc_to_preods \
+etl-craft --api http://localhost:8080 --project support_insights run \
+  --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta_cdc_to_preods \
   --rerun --with-downstream --reason 'Corrected duration is in CDC'
 ```
 
@@ -122,7 +123,7 @@ etl-craft run --pipeline-code SI_CLIENT_BETA --run-id "$run_id" --task-code beta
 The matrix records the demonstration available in this repository. **open** means the
 candidate still needs evidence. The source fixture is [scenarios.json](tests/fixtures/scenarios.json);
 [generator and rule tests](tests/test_rejectable_generation.py) run offline.
-The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/reference) describes the interfaces. Separate deployment and warehouse modes
+The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/27d06cc4843bc323f722820264478aed7b6053e9/docs/reference) describes the interfaces. Separate deployment and warehouse modes
 need separate runs with their provider credentials.
 
 | Feature | Owner | Fixture | Test or demo | Expected result | Evidence |
@@ -254,107 +255,107 @@ need separate runs with their provider credentials.
 | Candidate manifest | [S8.G][S8.G-item] | open | open | Release gate rejects missing per-scenario evidence | open |
 
 [load-test]: tests/test_load_rejects.py
-[road]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#progress
+[road]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#progress
 [accept]: ci/acceptance.py
-[S2.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4845
-[S2.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4878
-[S2.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L4898
-[S3.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5371
-[S3.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5396
-[S3.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5425
-[S3.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5445
-[S3.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5244
-[S4.A-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5629
-[S4.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5646
-[S4.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5675
-[S4.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5741
-[S4.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L5770
-[S5.AA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7086
-[S5.AB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7320
-[S5.AC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7359
-[S5.AD-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7433
-[S5.AE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7486
-[S5.AH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7795
-[S5.AI-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7751
-[S5.AK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7974
-[S5.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6006
-[S5.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7655
-[S5.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7885
-[S5.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L7916
-[S5.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8060
-[S5.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8108
-[S5.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8129
-[S5.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8144
-[S5.K-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6015
-[S5.L-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6047
-[S5.M-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6075
-[S5.N-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6101
-[S5.P-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6538
-[S5.Q-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6554
-[S5.T-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6589
-[S5.V-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6767
-[S5.W-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6812
-[S5.X-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L6890
-[S6.A-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8180
-[S6.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8258
-[S6.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8268
-[S6.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8288
-[S6.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8372
-[S6.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8383
-[S6.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8392
-[S7.AA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8550
-[S7.AB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8573
-[S7.AC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9824
-[S7.AD-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9854
-[S7.AE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11849
-[S7.AF-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9882
-[S7.AG-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9913
-[S7.AH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9928
-[S7.AK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9980
-[S7.AM-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10107
-[S7.AP-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10249
-[S7.AQ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10289
-[S7.AR-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10310
-[S7.AS-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10344
-[S7.AU-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10437
-[S7.AV-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10472
-[S7.AX-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11117
-[S7.AY-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10495
-[S7.AZ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10529
-[S7.B-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9146
-[S7.BA-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10576
-[S7.BB-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10645
-[S7.BC-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10711
-[S7.BE-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10824
-[S7.BF-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10854
-[S7.BG-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10893
-[S7.BH-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10927
-[S7.BI-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10956
-[S7.BJ-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L10986
-[S7.BK-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11026
-[S7.BL-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11057
-[S7.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9187
-[S7.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9197
-[S7.E-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9205
-[S7.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9226
-[S7.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9260
-[S7.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9275
-[S7.I-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9283
-[S7.K-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9404
-[S7.M-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8853
-[S7.Q-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11817
-[S7.S-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9019
-[S7.T-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9079
-[S7.U-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9093
-[S7.V-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9125
-[S7.X-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L9721
-[S7.Y-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8426
-[S7.Z-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L8509
-[S8.C-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11405
-[S8.D-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11428
-[S8.F-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11468
-[S8.G-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11684
-[S8.H-item]: https://github.com/etl-craft/etl-craft/blob/e5d144e7bb256161964d0f65f9b4b6705751dc36/docs/development/road-to-1.0.0.md#L11516
+[S2.B-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s2b-signals-and-the-task-process
+[S2.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s2c-real-transactions-on-sqlite
+[S2.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s2d-sql-action-guards
+[S3.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s3c-every-operation-names-its-run
+[S3.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s3d-leases-and-reconciliation
+[S3.E-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s3e-recorded-gate-decisions-and-repairs
+[S3.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s3f-atomic-endings
+[S3.I-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s3i-every-action-names-who-did-it-only-etl-craft-writes-the-engine-db
+[S4.A-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s4a-the-service-layer
+[S4.B-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s4b-etl-craft-server
+[S4.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s4c-schedules-time-zones-and-catch-up
+[S4.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s4f-status-explain-json-and-exit-codes
+[S4.G-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s4g-the-http-api
+[S5.AA-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5aa-one-source-for-every-action
+[S5.AB-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ab-pipeline-tags-and-filters
+[S5.AC-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ac-pipeline-trigger-tasks
+[S5.AD-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ad-pipeline-permission-groups
+[S5.AE-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ae-one-gateway-the-controller-ui-and-agent-roles
+[S5.AH-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ah-partitioned-offsets-for-streams
+[S5.AI-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ai-event-waits-on-signal-rows
+[S5.AK-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5ak-item-fan-out-inside-python-tasks
+[S5.B-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5b-the-local-provider
+[S5.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5c-the-postgresql-queue-and-the-agent
+[S5.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5d-cancellation-across-the-cluster
+[S5.E-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5e-slots-limits-and-priorities
+[S5.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5f-pinned-project-bundles
+[S5.G-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5g-projects-in-one-engine-db
+[S5.H-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5h-the-engine-db-connection-budget
+[S5.I-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5i-managed-postgresql-on-snowflake-and-databricks
+[S5.K-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5k-row-level-rejects
+[S5.L-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5l-watermarks-for-sql-tasks
+[S5.M-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5m-event-waits
+[S5.N-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5n-source-definitions-and-schema-aware-lineage
+[S5.P-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5p-project-documentation-gap-ui
+[S5.Q-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5q-scoped-operator-controls
+[S5.T-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5t-resource-discovery-and-deployment-profiles
+[S5.V-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5v-team-owned-config-tables
+[S5.W-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5w-retry-only-what-can-succeed
+[S5.X-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s5x-unmanaged-sql-tasks
+[S6.A-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6a-retention
+[S6.B-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6b-logs-outside-the-engine-db
+[S6.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6c-catalog-at-scale
+[S6.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6d-business-rules-that-dont-re-check-everything-b52
+[S6.E-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6e-cloning-that-keeps-up-w14
+[S6.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6f-metrics
+[S6.G-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s6g-backup-restore-upgrade-and-the-load-benchmark
+[S7.AA-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7aa-pipeline-refresh
+[S7.AB-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ab-standing-task-controls
+[S7.AC-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ac-table-level-business-rules
+[S7.AD-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ad-python-script-kinds
+[S7.AE-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ae-pipeline-samples
+[S7.AF-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7af-config-files-are-helpers
+[S7.AG-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ag-project-migrations-stay-in-their-project
+[S7.AH-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ah-renames-keep-identity
+[S7.AK-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ak-schema-checker
+[S7.AM-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7am-protection-on-every-warehouse
+[S7.AP-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ap-native-catalog
+[S7.AQ-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7aq-readable-run-identifiers
+[S7.AR-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ar-restarting-pipelines
+[S7.AS-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7as-project-dashboard-and-navigation
+[S7.AU-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7au-available-actions-on-every-page
+[S7.AV-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7av-no-implicit-project
+[S7.AX-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ax-pipeline-run-and-task-views
+[S7.AY-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ay-row_ids-derived-from-the-task-run
+[S7.AZ-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7az-re-parse-not-refresh
+[S7.B-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7b-users-roles-and-identities-w10
+[S7.BA-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7ba-run-conditions-on-task-and-pipeline-rows
+[S7.BB-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bb-run-monitoring
+[S7.BC-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bc-incident-handoff
+[S7.BE-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7be-cross-project-condition-safety
+[S7.BF-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bf-scoped-catalog-reads
+[S7.BG-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bg-operator-workspaces
+[S7.BH-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bh-queue-aging
+[S7.BI-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bi-run-statistics-in-alerts
+[S7.BJ-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bj-table-and-column-documentation
+[S7.BK-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bk-setup_table-from-the-table-contract
+[S7.BL-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7bl-inactive-writers-and-the-contract-comparison
+[S7.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7c-redaction-w13-b49
+[S7.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7d-alert-channels
+[S7.E-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7e-secrets-providers
+[S7.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7f-packaging-and-deployment
+[S7.G-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7g-compatibility-policy
+[S7.H-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7h-cloud-acceptance
+[S7.I-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7i-the-endurance-run
+[S7.K-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7k-hosting-the-metadata-generated-catalog-documentation
+[S7.M-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7m-stewardship-uploads
+[S7.Q-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7q-a-generic-ansi-sql-warehouse
+[S7.S-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7s-seed-tables
+[S7.T-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7t-business-calendars
+[S7.U-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7u-personal-data-erasure
+[S7.V-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7v-empty-replacements
+[S7.X-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7x-bounded-timestamp-windows-and-the-single-offset-store
+[S7.Y-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7y-command-managed-pipeline-access
+[S7.Z-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s7z-environments-governance-and-admin-managed-projects
+[S8.C-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s8c-configuration-through-ci
+[S8.D-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s8d-views
+[S8.F-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s8f-acceptance-checks
+[S8.G-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s8g-the-release-gate
+[S8.H-item]: https://github.com/etl-craft/etl-craft/blob/27d06cc4843bc323f722820264478aed7b6053e9/docs/development/road-to-1.0.0.md#s8h-messy-sources
 
 ## Layout
 
@@ -381,9 +382,134 @@ Images are built locally with that commit's S7.F Dockerfiles and imported with `
 Nothing is pushed to a registry. A release candidate's acceptance builds the same images around the
 candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
 
+## Environments
+
+Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. When the
+controller, UI or agent loads the connector, etl-craft refuses missing, empty and
+unrecognized selections before loading connection settings.
+The connector keeps the four profiles together. `Profile` selects the environment.
+`Deployment.Topology` selects the sizing shape, and `Object_store` names a store. Schedules and calendars belong to each
+project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
+limits, retention, and catalog visibility. Every profile shows task code and definitions.
+A team can disable this per profile with `Docs_site.<profile>.Show_definition: false`.
+
+| Profile | Use | Audit mirror | Alert recipient |
+| --- | --- | --- | --- |
+| dev | Manual development and low-volume feeds | Off | `dev-team@example.test` |
+| sit | Deterministic acceptance and recovery drills | On | `dev-team@example.test` |
+| uat | Approved business validation with small feeds | Off | `dev-team@example.test` |
+| prod | Scheduled workloads, steward uploads, and Gamma webhooks | On | `on-call@example.test` |
+
+Each environment deploys the same config files; everything that differs between environments
+lives in the connector profile:
+
+| Setting | dev | sit | uat | prod |
+| --- | --- | --- | --- | --- |
+| `Orchestration.Task_timeout_seconds` | 1800 | 1200 | 900 | 600 |
+| `Orchestration.Retries` | 2 | 2 | 1 | 1 |
+| `Orchestration.Enforce_sla` (SLA_BREACH alerts) | off | off | on | on |
+| `Orchestration.Db_pool_size` | 2 | 2 | 2 | 10 |
+
+The config files carry every column the package defines, including the empty ones, so a
+reviewer sees each choice. `tables.csv` and `columns.csv` document every table and column
+(the catalog shows them). `pipelines.csv` sets `SLA_IN_HOURS` from measured PROD durations:
+a quarter hour for the 15-minute Alpha and Beta loads, an hour for SI_DM and maintenance,
+half an hour for reference and views. Gamma has none: a run lasts as long as its object
+events keep arriving. The alert tasks of scheduled pipelines subscribe to
+`FAILURE|SLA_BREACH|LOST`, the upload-driven ones to `FAILURE|LOST`. The project uses no
+business calendar: support runs every day, so `calendars.csv` and `calendar_holidays.csv`
+hold only their headers.
+
+The package selects artifact and log locations from the same connector that the controller,
+UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
+warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
+catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer and the
+controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
+`LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
+through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
+and the warehouse credentials they use. The in-cluster agent API URL goes through Traefik
+for TLS. Lower environments declare password-authenticated
+Trino and use `WAREHOUSE_<PROFILE>_SECRET`. The resident PROD profile retains its current
+Trino connection until the owner approves the TLS and PASSWORD cutover.
+
+The ingestion agents receive MongoDB and Gamma source credentials from the
+`etl-craft-source-credentials` Kubernetes Secret. The scripts read their environment.
+The demo operator rotates the source accounts through `infra/bootstrap/configure.sh` and
+restarts the ingestion agents so they read the new Secret version.
+Alpha uses a read-only MongoDB identity for the Support Insights database. Gamma uses a
+read-only identity for the Gamma bucket.
+The generator retains its publishing credentials and the lake retains its own key.
+
+For a local command, select the deployment and use the connector directly. Set that
+deployment's connection and credential variables before running a local host command.
+Use `--project support_insights` for project actions. Engine DB setup uses the same connector
+before the project is registered.
+
+```sh
+export ETL_CRAFT_PROFILE=dev
+export ALLOWED_AUTO_RESTARTS=NONE
+etl-craft --config project/craft-connector.yml --project support_insights doctor
+```
+
+The environment administrator sets the project-scoped alert channel through etl-craft.
+Use `on-call@example.test` for PROD and `dev-team@example.test` for DEV, SIT and UAT.
+The SMTP sender comes from the connector.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights alert-channel set \
+  --name support_team --kind EMAIL --recipients dev-team@example.test \
+  --reason 'Route lower-environment failures to the development team'
+```
+
+Request access through the deployment admins. They issue a project binding through
+an audited admin command. Developers manage DEV, run SIT, and view UAT and PROD.
+PROD operators can run pipelines. UAT and PROD stewards can upload only to their
+assigned steward pipelines. Deploy identities are project-scoped service accounts.
+
+Slice 1 supplies the four profile definitions. Slice 2 provisions and verifies four
+concurrent isolated deployments on the shared data platforms. The resident PROD
+deployment supports read-only, bounded acceptance. Run recovery drills in SIT after
+its isolated deployment is available.
+
+### Roll out an approved PROD change
+
+Capture the current ConfigMaps, Kubernetes Secrets, image references, and bootstrap state
+in a private `.state/rollout-<UTC>/` directory. Record the project's environment metadata
+and the currently published bundle if the rollout changes either one. Keep the directory
+out of Git and out of logs.
+
+Pause the project through the package, using the PROD API and operator credentials.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes pause \
+  --active-runs FINISH --reason 'Approved Support Insights PROD rollout' --format json
+```
+
+Record the control IDs. Wait with a deadline for every `IN-PROGRESS` and `QUEUED` run to
+leave those states, including an admitted Gamma run waiting for an event. If a run cannot
+finish, stop the rollout and report the run ID. Do not cancel the run to make the check pass.
+
+Apply the approved image and configuration. Verify the running pods, run `etl-craft doctor`,
+and check the connector profile and the project's type, name, and governance. Resume the
+pipelines through the same API and record the resume control IDs.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
+  --then wait --reason 'Resume after Support Insights PROD verification' --format json
+```
+
+After one complete cycle, run the full default PROD acceptance. Record the run IDs and
+timings. If the rollout or acceptance fails, restore the backed-up configuration, Secrets,
+image references, and bootstrap state. Replace the affected pods so they load the previous
+Secret versions, verify the restored deployment, and resume the pipelines.
+
 ## Start the stack
 
-Run from this repository. Stop the package development services first. Keep test temporary
+This section describes the existing bootstrap on a fresh, explicitly provisioned PROD
+platform. Select `ETL_CRAFT_PROFILE=prod` and supply the existing lake credentials
+as `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` before bootstrapping.
+Use the planned deployment procedure for the running demo. The fresh bootstrap below
+creates infrastructure. Run from this repository. Stop the package development services first. Keep test temporary
 files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
 
 `sh infra/bootstrap/up.sh` runs every step below and in [Bootstrap the project](#bootstrap-the-project)
@@ -391,6 +517,7 @@ without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_W
 candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
 
 ```sh
+export ETL_CRAFT_PROFILE=prod
 sh infra/bootstrap/cluster.sh
 sh infra/bootstrap/build.sh
 kubectl apply --dry-run=server -f infra/kubernetes/services.yml
@@ -398,6 +525,7 @@ kubectl apply -f infra/kubernetes/services.yml
 sh infra/bootstrap/sources.sh
 sh infra/bootstrap/warehouse.sh
 sh infra/bootstrap/tls.sh
+export ALLOWED_AUTO_RESTARTS=NONE
 sh infra/bootstrap/configure.sh
 kubectl apply --dry-run=server -f infra/bootstrap/admin.yml
 kubectl apply -f infra/bootstrap/admin.yml
@@ -412,10 +540,11 @@ Create the first admin through the package CLI. For setup, pipe your chosen pass
 stdin (a single line); login prompts for it interactively:
 
 ```sh
-kubectl exec craft-admin -- sh -c "sed '/^  Project:/d' /project/craft-connector.yml > /state/bootstrap.yml"
-kubectl exec -i craft-admin -- etl-craft --config /state/bootstrap.yml setup --admin-name admin --password-stdin
+kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
 kubectl exec -it craft-admin -- etl-craft login
-kubectl exec craft-admin -- etl-craft project add --project support_insights --reason 'Demo bootstrap'
+kubectl exec craft-admin -- etl-craft --yes project add --project support_insights \
+  --environment-type PROD --environment-name 'Support Insights PROD' --governance STRICT \
+  --reason 'Demo bootstrap'
 kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
 kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
 ```
@@ -478,7 +607,7 @@ ci/install.sh "$PWD/.state/cli"
 export PATH="$PWD/.state/cli/venv/bin:$PATH"
 export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
 etl-craft --api http://localhost:8080 alert-channel set --project support_insights \
-  --name support_team --kind EMAIL --recipients support-team@example.test --reason 'Demo failure alerts'
+  --name support_team --kind EMAIL --recipients on-call@example.test --reason 'Demo failure alerts'
 bootstrap_project=$(mktemp -d)
 cp project/craft-connector.yml "$bootstrap_project/"
 cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"
@@ -499,10 +628,8 @@ etl-craft --api http://localhost:8080 deploy --project support_insights --projec
 etl-craft --api http://localhost:8080 --project support_insights run \
   --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference
 # Wait for this exact SI_REFERENCE run to end SUCCESS before enabling schedules.
-sed -i 's/Allowed_auto_restarts: NONE/Allowed_auto_restarts: SCHEDULE|ALWAYS/' .state/engine.yml .state/ui.yml
-kubectl create configmap etl-craft-config --from-file=engine.yml=.state/engine.yml \
-  --from-file=ui.yml=.state/ui.yml --from-file=agent.yml=.state/agent.yml \
-  --from-literal=api-url=https://traefik.kube-system.svc --dry-run=client -o yaml | kubectl apply -f -
+kubectl patch configmap support-insights-environment --type merge \
+  -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 # A new deployment has no catalog: build it once the warehouse tables exist.
 etl-craft --api http://localhost:8080 --project support_insights lineage --re-parse
@@ -511,10 +638,9 @@ kubectl exec craft-admin -- etl-craft logout
 kubectl delete pod craft-admin
 ```
 
-Source credentials live
-in the FILE provider mounted on controller/API pods only. The controller/API host configuration resides on the project PVC, so uploads and processed
-uploads share one mount across both UI copies and the controller. The project guide covers
-maintenance pauses and source policies.
+The controller/API host configuration resides on the project PVC. Uploads and processed uploads
+share one mount across both UI copies and the controller. The project guide covers maintenance
+pauses and source policies.
 
 ## Configuration through CI
 
@@ -561,13 +687,20 @@ merging a pull request.
 
 ## Full-stack acceptance
 
-**`e2e.yml`** is the release candidate's acceptance run. Start it with **Run workflow**, giving the
+On the resident PROD deployment, use the existing authenticated CLI session and run
+`python3 ci/acceptance.py results --since ISO_UTC --target prod`. Pick a start time
+that includes the runs to inspect. The default target is PROD. It checks recorded
+runs and published views, and refuses write and fault checks before contacting the deployment.
+
+**`e2e.yml`** is the release candidate's acceptance run on a disposable runner.
+It refuses to start if a `support-insights` cluster already exists. The owner
+supplies `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` in the
+approval-gated GitHub environment for the disposable run. Start it with **Run workflow**, giving the
 candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a production reviewer
 approves it, the self-hosted runner:
 
 1. verifies the wheel's SHA-256;
-2. deletes the demo cluster and recreates it with `up.sh` and that wheel, so it replaces the running
-   demo;
+2. creates a fresh demo with `up.sh` and that wheel after checking that no resident cluster exists;
 3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
    and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
 4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
@@ -607,7 +740,7 @@ approves it, the self-hosted runner:
 
 The saved credentials are registered again by `up.sh`, as above.
 
-The runner recreates the cluster through this host's Docker, so it runs on the host, not in the
+The disposable runner creates the cluster through its host's Docker, so it runs on the host, not in the
 cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
 kubectl) and replaces `si-runner`:
 
@@ -842,9 +975,8 @@ run 43, ingestion attempt 381 loaded all 1,250 rows. All four partition items su
 The measured pod was `agent-ingestion-02-594bb4447f-gvwkx`, UID
 `c3e1d835-ec22-420f-b639-241150c40ec5`, running the pinned ingestion image. The peak covers
 its lifetime, including previous attempts and parent SDK imports. These are actual container
-measurements including agent and child, not task reservation estimates. Provider files and
-source-password environment variables are absent from the agent container; declared credentials reach its admitted
-child through the task-secret pipe.
+measurements including agent and child, not task reservation estimates. The current ingestion
+deployments pass source-reader credentials to their task processes through the environment.
 
 The idle snapshot follows the Beta run and removal of the admin pod. The post-batch snapshot
 follows the three small client deliveries (runs 44–46). Both contain 33 pods and include all
@@ -1222,17 +1354,24 @@ checked all 11 pipelines and 108 tasks with zero failures/warnings.
 
 ## Browser single sign-on
 
-After installing a package with browser-redirect SSO support, run
-`sh infra/bootstrap/sso.sh` using the HTTPS origin stored in `.state/sso-domain.txt`
-(or pass that origin once). The script registers the public Dex client's browser callback
-at `<origin>/ui/signin/callback`, keeps `/device/callback` for CLI login, and routes `/dex`
-to Dex and the rest to the UI through one public ingress. Forward the existing tunnel to
-that ingress, rather than directly to Dex. Dex's Google callback remains `<origin>/dex/callback`.
+To enable optional browser SSO, set `Docs_site.External_url` to the public HTTPS origin
+in `project/craft-connector.yml`. Between `Docs_site` and `Object_stores`, add the
+following top-level section with the same origin before `/dex`.
 
-The script generates `.state/browser-state-secret` once, adds `BROWSER_STATE_SECRET` to the
-existing secret sources, and configures `Auth.Browser_state_secret` as that variable name in
-`.state/ui.yml`. The existing `Docs_site.External_url` carries the same public origin.
-No secret value goes into YAML or Git. Local test-user credentials are kept in ignored
-`.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the local test user or
-Google, and return directly to the app; CLI device login still uses its approval code.
-Google may require the owner's interactive login when automation is refused.
+```yaml
+Auth:
+  Oidc_issuer: https://your-domain.example/dex  # value
+  Oidc_client_id: etl-craft  # value
+  Oidc_bind_by_email: true  # value
+  Browser_state_secret: BROWSER_STATE_SECRET  # variable
+```
+
+Run `sh infra/bootstrap/sso.sh https://your-domain.example`. The script registers the
+browser callback at `<origin>/ui/signin/callback` and retains `/device/callback` for CLI
+login. Forward the tunnel to the shared ingress that routes `/dex` to Dex and other
+paths to the UI. Dex's Google callback is `<origin>/dex/callback`.
+
+The script generates the browser state key once, publishes its Kubernetes secret, and
+mounts the team-written connector as supplied. Local test-user credentials are kept in
+ignored `.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the test
+user or Google, and return to the app. The CLI still uses device approval.

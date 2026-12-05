@@ -634,7 +634,10 @@ spec:
     spec:
       containers:
       - name: generator
-        image: support-insights-generator:e5d144e7bb256161964d0f65f9b4b6705751dc36
+        envFrom:
+        - configMapRef:
+            name: support-insights-environment
+        image: support-insights-generator:27d06cc4843bc323f722820264478aed7b6053e9
         resources:
           requests:
             cpu: 20m

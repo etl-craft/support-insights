@@ -7,9 +7,9 @@ resources:
 images:
 - name: etl-craft-project
   newName: support-insights-project
-  newTag: e5d144e7bb256161964d0f65f9b4b6705751dc36
+  newTag: 27d06cc4843bc323f722820264478aed7b6053e9
 - name: support-insights-generator
-  newTag: e5d144e7bb256161964d0f65f9b4b6705751dc36
+  newTag: 27d06cc4843bc323f722820264478aed7b6053e9
 patches:
 - target:
     kind: Deployment
@@ -22,16 +22,13 @@ patches:
         rollingUpdate:
           maxSurge: 0
           maxUnavailable: 1
-    - op: replace
-      path: /spec/template/spec/containers/0/volumeMounts/1/subPath
-      value: ui.yml
 - target:
     kind: Deployment
     name: agent-ingestion-.*
   patch: |
     - op: replace
       path: /spec/template/spec/containers/0/image
-      value: support-insights-ingestion:e5d144e7bb256161964d0f65f9b4b6705751dc36
+      value: support-insights-ingestion:27d06cc4843bc323f722820264478aed7b6053e9
     - op: replace
       path: /spec/template/spec/containers/0/args
       value:
@@ -95,30 +92,12 @@ patches:
 - target:
     kind: Deployment
     name: etl-craft-(controller|ui)
-  patch: |
-    - op: add
-      path: /spec/template/spec/containers/0/volumeMounts/-
-      value:
-        name: provider
-        mountPath: /secrets
-        readOnly: true
-    - op: add
-      path: /spec/template/spec/volumes/-
-      value:
-        name: provider
-        secret:
-          secretName: etl-craft-provider
-          defaultMode: 288
-
-- target:
-    kind: Deployment
-    name: etl-craft-(controller|ui)
   patch: |-
     - op: add
       path: /spec/template/spec/initContainers
       value:
       - name: upload-directories
-        image: support-insights-project:e5d144e7bb256161964d0f65f9b4b6705751dc36
+        image: support-insights-project:27d06cc4843bc323f722820264478aed7b6053e9
         command: ["/bin/sh", "-c", "mkdir -p /shared/uploads /shared/processed_uploads"]
         securityContext:
           allowPrivilegeEscalation: false
@@ -156,3 +135,14 @@ patches:
         valueFrom:
           fieldRef:
             fieldPath: metadata.uid
+
+
+- target:
+    kind: Deployment
+    name: etl-craft-(controller|ui)|agent-.*
+  patch: |
+    - op: add
+      path: /spec/template/spec/containers/0/envFrom/-
+      value:
+        configMapRef:
+          name: support-insights-environment

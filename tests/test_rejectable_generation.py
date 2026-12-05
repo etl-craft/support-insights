@@ -106,6 +106,13 @@ def test_generator_writes_fixture(client, tmp_path):
                 {node.tag: node.text for node in ElementTree.fromstring(payload)}
             )
         else:
+            stack.enter_context(
+                patch.dict(
+                    os.environ,
+                    GAMMA_SOURCE_USER="fixture-gamma-user",
+                    GAMMA_SOURCE_PASSWORD="fixture-gamma-password",
+                )
+            )
             replace(module, "_require_env", return_value=("bucket", 100))
             replace(module, "_s3_client")
             replace(module, "_s3_list_gamma_files", return_value=0)
@@ -145,6 +152,8 @@ def test_generator_writes_fixture(client, tmp_path):
                         "Body": io.BytesIO(payload),
                     }
                     loader.run(task)
+                    assert s3.call_args.kwargs["aws_access_key_id"] == "fixture-gamma-user"
+                    assert s3.call_args.kwargs["aws_secret_access_key"] == "fixture-gamma-password"
 
             replace(module, "_s3_put_object", side_effect=put)
 

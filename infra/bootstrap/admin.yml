@@ -10,23 +10,26 @@ spec:
     fsGroup: 10001
   containers:
   - name: admin
-    image: support-insights-project:e5d144e7bb256161964d0f65f9b4b6705751dc36
+    image: support-insights-project:27d06cc4843bc323f722820264478aed7b6053e9
     imagePullPolicy: Never
-    command: [sh, -c, 'sleep 3600']
+    command: [sleep, '3600']
     envFrom:
+    - configMapRef:
+        name: support-insights-environment
     - secretRef:
         name: etl-craft-engine
+    env:
+    - name: ENGINE_JDBC_URL
+      valueFrom:
+        configMapKeyRef: {name: etl-craft-config, key: engine-jdbc-url}
     resources:
       requests: {cpu: 20m, memory: 128Mi}
       limits: {cpu: '1', memory: 768Mi}
     volumeMounts:
-    - {name: config, mountPath: /project/craft-connector.yml, subPath: engine.yml}
+    - {name: config, mountPath: /project/craft-connector.yml, subPath: craft-connector.yml}
     - {name: state, mountPath: /state}
-    - {name: provider, mountPath: /secrets, readOnly: true}
   volumes:
   - name: config
     configMap: {name: etl-craft-config}
   - name: state
     emptyDir: {}
-  - name: provider
-    secret: {secretName: etl-craft-provider, defaultMode: 288}

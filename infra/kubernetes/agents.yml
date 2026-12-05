@@ -25,6 +25,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -44,7 +47,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -116,6 +119,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -135,7 +141,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -207,6 +213,9 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom:
+        - secretRef:
+            name: etl-craft-source-credentials
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -226,7 +235,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -298,6 +307,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -317,7 +327,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -389,6 +399,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -408,7 +419,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -480,6 +491,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -499,7 +511,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -571,6 +583,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -590,7 +603,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -662,6 +675,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -681,7 +695,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -753,6 +767,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -772,7 +787,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -844,6 +859,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -863,7 +879,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -935,6 +951,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -954,7 +971,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state
@@ -1026,6 +1043,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: agent
+        envFrom: []
         image: etl-craft-project:1.0.0rc1
         args:
         - agent
@@ -1045,7 +1063,7 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /state/craft-connector.yml
-          subPath: agent.yml
+          subPath: craft-connector.yml
           readOnly: true
         - name: state
           mountPath: /state

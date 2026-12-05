@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+- The config files carry every package column. Every table and column has documentation.
+  Pipelines have SLAs taken from measured PROD durations, and alert tasks subscribe to
+  `SLA_BREACH` and `LOST` as well as `FAILURE`. UAT and PROD enforce SLAs; DEV and SIT do not.
+  Empty `calendars.csv` and `calendar_holidays.csv` record that the project uses no calendar.
+
+- Ingestion agents read MongoDB and Gamma source credentials from a dedicated Kubernetes Secret.
+  The Gamma reader is restricted to reading the Gamma source bucket. The local acceptance image
+  includes PyYAML for the view checks. Roadmap links use heading anchors instead of line numbers,
+  so they stay correct when the pin moves.
+
+- S8.K slice 1 ([#541](https://github.com/etl-craft/etl-craft/pull/541)). Require an explicit Support Insights profile and define DEV, SIT, UAT and PROD connection,
+  catalog, and retention settings. Pin etl-craft to 27d06cc4 (#546), with #542 profiled
+  connectors, #543 `Object_store` and `Deployment.Topology`, and #539. Resident PROD
+  acceptance only reads runs and views. Full acceptance requires a disposable runner.
+  The controller, UI and agents read one connector file with native storage profiles.
+
 - Client generators issue interaction IDs from a growing sequence starting at 100,001 instead of
   wrapping inside a fixed 10,000-key space. Every batch now brings new interactions, and one input
   in four revises one of the 5,000 most recently issued records. SI_DM loads show inserts as well

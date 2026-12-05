@@ -4,6 +4,7 @@ import csv
 import gzip
 import io
 import json
+import os
 from datetime import datetime
 
 import boto3
@@ -17,8 +18,8 @@ def run(task):
         "s3",
         endpoint_url="http://minio-gamma:9000",
         region_name="us-east-1",
-        aws_access_key_id=task.secret("MINIO_USER"),
-        aws_secret_access_key=task.secret("MINIO_PASSWORD"),
+        aws_access_key_id=os.environ["GAMMA_SOURCE_USER"],
+        aws_secret_access_key=os.environ["GAMMA_SOURCE_PASSWORD"],
     )
 
     task.logger.info(
