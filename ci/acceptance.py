@@ -1,6 +1,6 @@
 """S8.F acceptance checks against the running demo. Each writes RESULTS/checks/<id>.json.
 
-    acceptance.py RESULTS --since ISO_UTC [--check ID ...]
+    acceptance.py RESULTS --since ISO_UTC [--target prod|disposable] [--check ID ...]
 
 ``--since`` is when the acceptance run started: runs before it are not judged. The command line
 is ``ETL_CRAFT_CLI`` (as in await_run.py); Trino is reached through ``kubectl exec``. A check
@@ -829,16 +829,27 @@ CHECKS: dict[str, Callable[[datetime], dict]] = {
 }
 
 
+PROD_CHECKS = ("s8f-runs", "s8f-views")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("results", type=Path)
     parser.add_argument("--since", required=True, type=datetime.fromisoformat)
+    parser.add_argument("--target", choices=("prod", "disposable"), default="prod")
     parser.add_argument("--check", action="append", choices=sorted(CHECKS))
     args = parser.parse_args()
+    checks = args.check or (PROD_CHECKS if args.target == "prod" else list(CHECKS))
+    refused = [name for name in checks if name not in PROD_CHECKS]
+    if args.target == "prod" and refused:
+        parser.error(
+            f"PROD acceptance refuses {', '.join(refused)}; expected read-only checks "
+            f"{', '.join(PROD_CHECKS)}; run fault and write checks on a disposable deployment"
+        )
     folder = args.results / "checks"
     folder.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for name in args.check or list(CHECKS):
+    for name in checks:
         try:
             result = {"outcome": "passed", "counts": CHECKS[name](args.since)}
         except CheckFailed as error:

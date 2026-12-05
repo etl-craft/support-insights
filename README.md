@@ -615,13 +615,20 @@ merging a pull request.
 
 ## Full-stack acceptance
 
-**`e2e.yml`** is the release candidate's acceptance run. Start it with **Run workflow**, giving the
+On the resident PROD deployment, use the existing authenticated CLI session and run
+`python3 ci/acceptance.py results --since ISO_UTC --target prod`. Pick a start time
+that includes the runs to inspect. The default target is PROD. It checks recorded
+runs and published views, and refuses write and fault checks before contacting the deployment.
+
+**`e2e.yml`** is the release candidate's acceptance run on a disposable runner.
+It refuses to start if a `support-insights` cluster already exists. The owner
+supplies `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` in the
+approval-gated GitHub environment for the disposable run. Start it with **Run workflow**, giving the
 candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a production reviewer
 approves it, the self-hosted runner:
 
 1. verifies the wheel's SHA-256;
-2. deletes the demo cluster and recreates it with `up.sh` and that wheel, so it replaces the running
-   demo;
+2. creates a fresh demo with `up.sh` and that wheel after checking that no resident cluster exists;
 3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
    and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
 4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
@@ -661,7 +668,7 @@ approves it, the self-hosted runner:
 
 The saved credentials are registered again by `up.sh`, as above.
 
-The runner recreates the cluster through this host's Docker, so it runs on the host, not in the
+The disposable runner creates the cluster through its host's Docker, so it runs on the host, not in the
 cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
 kubectl) and replaces `si-runner`:
 
