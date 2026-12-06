@@ -6,6 +6,10 @@ from etl_craft.scripting import Offset, ScriptResult
 from pymongo import MongoClient
 from source_rows import raw
 
+# Documents read per run. The generator writes about 5,500 an hour and Alpha runs every
+# 15 minutes, so 5,000 a run drains a backlog instead of letting it grow; 1,000 could not.
+BATCH = 5000
+
 
 def run(task):
     start = int(task.offset.value) if task.offset else 0
@@ -26,7 +30,7 @@ def run(task):
         cursor = (
             collection.find({"serial_number": {"$gt": start}})
             .sort("serial_number", 1)
-            .limit(1000)
+            .limit(BATCH)
             .batch_size(1)
         )
 

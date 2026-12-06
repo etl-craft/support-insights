@@ -974,7 +974,8 @@ real source system: an ID is never reused, so every batch brings new interaction
 four revises a record among the 5,000 most recently issued, as agents update open tickets. Records
 from before the sequence (IDs 1–10,000) remain as history. A batch holds at most 1,000 input
 rows and batches can be generated at will; named deterministic cases and truth fixtures remain S8.H. The UI's random input range
-is 100–1,000. Run one batch per client at a time.
+is 100–1,000. Run one batch per client at a time. Alpha's load reads up to 5,000 documents a run, more than the loops write in
+15 minutes, so a backlog left by a pause or an outage drains within the hour.
 
 ```sh
 kubectl exec deploy/generator -- python generators/client_alpha_data_generator.py 1000

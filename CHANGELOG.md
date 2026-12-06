@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Alpha's load reads up to 5,000 documents a run instead of 1,000. The loops write about
+  5,500 documents an hour and Alpha read at most 4,000, so its backlog only grew: on
+  2026-12-06 it was 12,600 documents, about three hours of delay.
+
 - The generator remembers which client loops are started and resumes them when its pod
   restarts, after a rollout or a laptop reboot. Before, every restart stopped them, Gamma's
   run waited for events that never came and the client loads read no new rows.
