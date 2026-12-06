@@ -515,6 +515,22 @@ Every manifest is validated against the live API using `kubectl apply --dry-run=
 The retained generator status API now emits ISO timestamps after a run instead of failing
 JSON serialization. No demo CI or runner is added here.
 
+### Coverage checks
+
+The read-only coverage checks prove matrix rows from the demo's own runs and config. They read
+the API, the Engine DB's `aud_mirror` clone and the warehouse through Trino, and the pods
+through kubectl, and change nothing, so they run against PROD as well as the disposable e2e
+deployment:
+
+```sh
+PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
+  ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
+  python3 ci/coverage_checks.py results
+```
+
+Each check writes `results/scenarios/<id>.json`, which `ci/manifest.py` adds to the release
+manifest. `--check ID` runs one; `--since` bounds the runs judged (default: the last 24 hours).
+
 ## Scenarios
 
 Use the [workstation versions](#workstation-and-versions), the package in
@@ -623,7 +639,10 @@ etl-craft --api http://localhost:8080 --project support_insights run \
 ### Feature-to-scenario coverage matrix
 
 The matrix records the demonstration available in this repository. **open** means the
-candidate still needs evidence. The source fixture is [scenarios.json](tests/fixtures/scenarios.json);
+candidate still needs evidence. `s8h-*` rows are read-only [coverage checks](ci/coverage_checks.py) that run on PROD and on the
+disposable e2e deployment; `s8f-*` rows are the disposable deployment's [acceptance checks](ci/acceptance.py). Rows a single
+stack cannot show (other warehouses, both Engine DBs, upgrades, the endurance run, the release
+gate) name the package item whose release evidence covers them. The source fixture is [scenarios.json](tests/fixtures/scenarios.json);
 [generator and rule tests](tests/test_rejectable_generation.py) run offline.
 The [package roadmap][road] defines the owners. The [published reference](https://github.com/etl-craft/etl-craft/tree/db97c2c563f745459325b3e0205377cd7722e84a/docs/reference) describes the interfaces. Separate deployment and warehouse modes
 need separate runs with their provider credentials.
@@ -660,68 +679,68 @@ need separate runs with their provider credentials.
 | Steward corrections in SI_DM | [S7.X][S7.X-item] | [scenario truth](tests/fixtures/scenarios.json) | [SI_DM window checks](tests/test_dm_rows.py) | Exactly one version per correction in the next window and none in the following window | Live Trino |
 | Reference seeds | [S7.S][S7.S-item] | [legacy reference](reference/legacy-sql/) | [seed comparison](tests/test_reference_seeds.py) | All four DS seeds match original identities and values | Offline comparison |
 | Iceberg maintenance | [S6.A][S6.A-item] | [task config](project/config/task_parameters.csv) | [maintenance contract](tests/test_maintenance_contract.py) | Drained maintenance uses declared retention floors | snapshot-age proof open |
-| Run selection | [S3.C][S3.C-item] | open | open | An explicit run key selects exactly one run | open |
+| Run selection | [S3.C][S3.C-item] | Live demo | Coverage check | An explicit run key selects exactly one run | `s8h-run-selection` |
 | Task supervision | [S2.B][S2.B-item] | open | open | A stop signal ends the intended child | open |
-| Engine DB transactions | [S2.C][S2.C-item] | open | open | A failed operation rolls back on SQLite and PostgreSQL | open |
+| Engine DB transactions | [S2.C][S2.C-item] | Package | Package evidence | A failed operation rolls back on SQLite and PostgreSQL | Not shown in one stack: S2.C's release evidence |
 | Actor attribution | [S3.I][S3.I-item] | open | open | Unaudited writes are refused | open |
 | Atomic endings | [S3.F][S3.F-item] | open | open | Status, consumption and offsets commit together | open |
 | Canonical hashes and rehash | [S3.G.1][road] | open | open | Typed NULL and timestamp inputs hash consistently | open |
 | CREATE_TABLE | [S2.D][S2.D-item] | open | open | Table is created only under its declared action | open |
-| SETUP_TABLE | [S7.BK][S7.BK-item] | open | open | A missing target is built from its declared columns | open |
-| APPEND_TABLE | [S3.G.7][road] | open | open | Retry retains only one committed batch | open |
-| OVERWRITE_TABLE | [S3.G.3][road] | open | open | A failed replacement preserves the old target | open |
-| SCD1_MERGE | [S5.O.1][road] | open | open | One current row per business key | open |
+| SETUP_TABLE | [S7.BK][S7.BK-item] | Live demo | Coverage check | A missing target is built from its declared columns | `s8h-setup-columns` |
+| APPEND_TABLE | [S3.G.7][road] | Live demo | Coverage check | Retry retains only one committed batch | `s8h-sql-actions`; retry case open |
+| OVERWRITE_TABLE | [S3.G.3][road] | Live demo | Coverage check | A failed replacement preserves the old target | `s8h-sql-actions`; failed-replacement case open |
+| SCD1_MERGE | [S5.O.1][road] | Live demo | Coverage check | One current row per business key | `s8h-merge-keys` |
 | DROP_TABLE | [S2.D][S2.D-item] | open | open | Only the declared target is dropped | open |
-| DELETE_ROWS soft deletion | [S2.D][S2.D-item] | open | open | The active target version is marked deleted | open |
+| DELETE_ROWS soft deletion | [S2.D][S2.D-item] | Live demo | Coverage check | The active target version is marked deleted | `s8h-sql-actions`; deleted-version case open |
 | Empty replacements | [S7.V][S7.V-item] | open | open | An empty batch requires the declared permission | open |
 | SQL_SCRIPT | [S5.X][S5.X-item] | open | open | Every statement has an audit record | open |
 | Schema evolution | [S3.G.4][road] | open | open | Allowed columns are added without losing existing rows | open |
 | Warehouse table format | [S3.G.6][road] | open | open | One format applies to all writes to a target | open |
 | Reserved ROW_ID allocation | [S7.AY][S7.AY-item] | open | open | Concurrent tasks get disjoint row IDs | open |
-| Python task contracts | [S7.AD][S7.AD-item] | open | open | Utility and ingestion results satisfy their respective contracts | open |
-| Schedules and catch-up | [S4.C][S4.C-item] | open | open | Local schedule creates one run per intended tick | open |
+| Python task contracts | [S7.AD][S7.AD-item] | Live demo | Coverage check | Utility and ingestion results satisfy their respective contracts | `s8h-python-offsets`; utility contract open |
+| Schedules and catch-up | [S4.C][S4.C-item] | Live demo | Coverage check | Local schedule creates one run per intended tick | `s8h-schedules`; catch-up open |
 | Business calendars | [S7.T][S7.T-item] | open | open | Holidays and weekends follow the project calendar | open |
-| Task conditions | [S7.BA][S7.BA-item] | open | open | Each task records the decision from its configured predecessors | open |
+| Task conditions | [S7.BA][S7.BA-item] | Live demo | Coverage check | Each task records the decision from its configured predecessors | `s8h-task-conditions` |
 | Cross-project conditions | [S7.BE][S7.BE-item] | open | open | Only authorized project references can satisfy the condition | open |
-| File waits | [S5.M][S5.M-item] | open | open | One settled delivery releases a wait without taking an agent slot | open |
+| File waits | [S5.M][S5.M-item] | Disposable demo | Acceptance check | One settled delivery releases a wait without taking an agent slot | `s8f-events` |
 | Repair consumption | [S3.E][S3.E-item] | open | open | A repaired upstream revision is consumed only when enabled | open |
-| Backfills | [S7.X][S7.X-item] | open | open | Late changes fall into the next committed publication window | open |
+| Backfills | [S7.X][S7.X-item] | Disposable demo | Acceptance check | Late changes fall into the next committed publication window | `s8f-window` |
 | Retry classification | [S5.W][S5.W-item] | open | open | Transient failures retry; permanent failures retain their cause | open |
 | Task and pipeline cancellation | [S5.D][S5.D-item] | open | open | Only the selected execution ends | open |
 | Explain and status | [S4.F][S4.F-item] | open | open | The waiting run reports its unmet condition | open |
 | CLI/API/UI action parity | [S5.AA][S5.AA-item] | open | open | The same actor receives the same decision and one audit entry | open |
-| CLI JSON and exit codes | [S4.A][S4.A-item] | open | open | Output fields and error classes match the published contracts | open |
-| REST bearer authentication | [S4.G][S4.G-item] | open | open | Invalid credentials fail before the operation | open |
+| CLI JSON and exit codes | [S4.A][S4.A-item] | Live demo | Coverage check | Output fields and error classes match the published contracts | `s8h-cli-contracts` |
+| REST bearer authentication | [S4.G][S4.G-item] | Live demo | Coverage check | Invalid credentials fail before the operation | `s8h-bearer` |
 | Local pool | [S5.B][S5.B-item] | open | open | Admitted children fit the local slot budget | open |
-| Queue agent fencing | [S5.C][S5.C-item] | open | open | An expired claim cannot commit results | open |
-| Slot limits and priorities | [S5.E][S5.E-item] | open | open | Eligible work respects capacity and priority | open |
+| Queue agent fencing | [S5.C][S5.C-item] | Disposable demo | Acceptance check | An expired claim cannot commit results | `s8f-recovery` |
+| Slot limits and priorities | [S5.E][S5.E-item] | Disposable demo | Acceptance check | Eligible work respects capacity and priority | `s8f-window`; priority order open |
 | Connection budgets | [S5.H][S5.H-item] | open | open | Concurrent processes stay within reservations | open |
-| Deployment profiles | [S5.T][S5.T-item] | open | open | Local and queued deployments expose their actual capacity | open |
-| Bundle pinning | [S5.F][S5.F-item] | open | open | Retry reads the project revision bound at admission | open |
+| Deployment profiles | [S5.T][S5.T-item] | Live demo | Coverage check | Local and queued deployments expose their actual capacity | `s8h-agents` |
+| Bundle pinning | [S5.F][S5.F-item] | Live demo | Coverage check | Retry reads the project revision bound at admission | `s8h-bundles`; retry case open |
 | Multiple projects | [S5.G][S5.G-item] | open | open | One project's actors cannot read another project's run data | open |
 | SQL watermarks | [S5.L][S5.L-item] | open | open | Only successful attempts advance their typed offset | open |
-| Source definitions and lineage | [S5.N][S5.N-item] | open | open | Catalog edges match source-to-target columns | open |
+| Source definitions and lineage | [S5.N][S5.N-item] | Disposable demo | Acceptance check | Catalog edges match source-to-target columns | `s8f-catalog` |
 | Catalog gaps | [S5.P][S5.P-item] | open | open | Missing documentation and lineage identify the affected object | open |
-| Configuration files and export | [S7.AF][S7.AF-item] | open | open | Deploy merges rows by key and export retains their identity | open |
-| Config history | [S7.Z][S7.Z-item] | open | open | Actor and typed before/after values survive a permitted edit | open |
+| Configuration files and export | [S7.AF][S7.AF-item] | Live demo | Coverage check | Deploy merges rows by key and export retains their identity | `s8h-config-history`; export open |
+| Config history | [S7.Z][S7.Z-item] | Live demo | Coverage check | Actor and typed before/after values survive a permitted edit | `s8h-config-history`; before/after values open |
 | Project migrations | [S7.AG][S7.AG-item] | open | open | Each project applies only its own scripts once | open |
 | SCD human overwrite protection | [S7.AM][S7.AM-item] | open | open | Machine updates preserve locked human values across warehouses | open |
 | Standing task holds | [S7.AB][S7.AB-item] | open | open | Held work resumes only as requested | open |
 | Scoped operator controls | [S5.Q][S5.Q-item] | open | open | A task-scoped mark affects the selected task | open |
 | Run parameters | [S5.Q.4][road] | open | open | The bound parameter values appear on the run | open |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
-| Tags and filters | [S5.AB][S5.AB-item] | open | open | A tag selects the same pipelines across interfaces | open |
+| Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
 | Pipeline triggers | [S5.AC][S5.AC-item] | open | open | A retry reuses the admitted child identity | open |
 | Role and group grants | [S5.AD][S5.AD-item] | open | open | Group grants admit authorized pipelines only | open |
 | SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
 | Controller leadership | [S4.B][S4.B-item] | open | open | An eligible controller resumes after leader loss | open |
-| Fan-out | [S5.AK][S5.AK-item] | open | open | A failed item retries independently | open |
+| Fan-out | [S5.AK][S5.AK-item] | Disposable demo | Acceptance check | A failed item retries independently | `s8f-partitions` |
 | Managed PostgreSQL access | [S5.I][S5.I-item] | open | open | Tokens and TLS are required for the managed connection | open |
-| Log storage and download | [S6.B][S6.B-item] | open | open | Attempt log bytes remain attributable to their run | open |
+| Log storage and download | [S6.B][S6.B-item] | Live demo | Coverage check | Attempt log bytes remain attributable to their run | `s8h-logs` |
 | Run Log and task Level filter | [S7.BG][S7.BG-item] | open | open | The run timeline and filtered task lines preserve ordering | open |
-| Catalog rebuild | [S6.C][S6.C-item] | open | open | Incremental build publishes updated pages | open |
-| Audit cloning | [S6.E][S6.E-item] | open | open | The mirror recovers the exact committed version | open |
+| Catalog rebuild | [S6.C][S6.C-item] | Disposable demo | Acceptance check | Incremental build publishes updated pages | `s8f-catalog` |
+| Audit cloning | [S6.E][S6.E-item] | Live demo | Coverage check | The mirror recovers the exact committed version | `s8h-mirror` |
 | Operational metrics | [S6.F][S6.F-item] | open | open | Agent pressure and queue depth match the observed workload | open |
 | Backup and restore | [S6.G][S6.G-item] | open | open | Restored engine history and offsets resume safely | open |
 | Published catalog | [S7.K][S7.K-item] | open | open | Hosted catalog pages use the configured organizational URL | open |
@@ -732,15 +751,15 @@ need separate runs with their provider credentials.
 | Identity-preserving renames | [S7.AH][S7.AH-item] | open | open | Renamed objects retain their recorded history | open |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
 | Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
-| Alert channels | [S7.D][S7.D-item] | open | open | Failure and SLA alerts reach the configured recipient | open |
+| Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
 | Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
-| Packaging and role images | [S7.F][S7.F-item] | open | open | Each deployed role runs the pinned package build | open |
-| Upgrade compatibility | [S7.G][S7.G-item] | open | open | An upgrade preserves stored config and history | open |
-| Warehouse providers | [S7.H][S7.H-item] | open | open | Each supported provider passes its own credentialed run | open |
-| Endurance | [S7.I][S7.I-item] | open | open | Committed work survives the full candidate soak | open |
+| Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the pinned package build | `s8h-images` |
+| Upgrade compatibility | [S7.G][S7.G-item] | Package | Package evidence | An upgrade preserves stored config and history | Not shown in one stack: S7.G's release evidence |
+| Warehouse providers | [S7.H][S7.H-item] | Package | Package evidence | Each supported provider passes its own credentialed run | Not shown in one stack: S7.H's release evidence |
+| Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | Not shown in one stack: S7.I's release evidence |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
-| Run identifiers | [S7.AQ][S7.AQ-item] | open | open | CLI and UI identify the same run | open |
-| Restart and recover | [S7.AR][S7.AR-item] | open | open | Recovery resumes the selected failed run | open |
+| Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
+| Restart and recover | [S7.AR][S7.AR-item] | Disposable demo | Acceptance check | Recovery resumes the selected failed run | `s8f-recovery` |
 | Dashboard navigation | [S7.AS][S7.AS-item] | open | open | The dashboard links to the selected project and pipeline | open |
 | Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
 | Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
@@ -753,8 +772,8 @@ need separate runs with their provider credentials.
 | Run statistics in alerts | [S7.BI][S7.BI-item] | open | open | Notifications include the statistics for the triggering run | open |
 | Table and column descriptions | [S7.BJ][S7.BJ-item] | open | open | Configured descriptions appear on their catalog pages | open |
 | Inactive writers | [S7.BL][S7.BL-item] | open | open | Inactive writers do not contribute to a deployed contract | open |
-| Generic ANSI dialect | [S7.Q][S7.Q-item] | open | open | Unsupported warehouse operations fail with a specific remedy | open |
-| Candidate manifest | [S8.G][S8.G-item] | open | open | Release gate rejects missing per-scenario evidence | open |
+| Generic ANSI dialect | [S7.Q][S7.Q-item] | Package | Package evidence | Unsupported warehouse operations fail with a specific remedy | Not shown in one stack: S7.Q's release evidence |
+| Candidate manifest | [S8.G][S8.G-item] | Package | Package evidence | Release gate rejects missing per-scenario evidence | Not shown in one stack: S8.G's release evidence |
 
 [load-test]: tests/test_load_rejects.py
 [road]: https://github.com/etl-craft/etl-craft/blob/db97c2c563f745459325b3e0205377cd7722e84a/docs/development/road-to-1.0.0.md#progress
