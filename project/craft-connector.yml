@@ -5,6 +5,7 @@ Secrets:
   Source_type: ENVIRONMENT  # value
   Profile: ETL_CRAFT_PROFILE  # variable
 Orchestration:
+  Project: support_insights  # value
   Api_address: 0.0.0.0:8730  # value
   Log_dir: /state/logs  # value
   Retry_on: TRANSIENT  # value

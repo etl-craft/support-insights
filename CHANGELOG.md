@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The connector names its project again (`Orchestration.Project: support_insights`). Engine
+  paths that pin a published connector read the project from it.
+
 - Pin etl-craft to 04aa33ac (#548): deploy applies config to the selected project when the
   connector names none, and deploy and controller start build the catalog automatically.
 
