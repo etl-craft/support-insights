@@ -13,6 +13,508 @@ acceptance checks and the mixed-quality matrix remain S8.F/H.
 Only business-rule **REJECT** flags exclude rows from ODS. INCOMPLETE and REPORT rows remain
 eligible. The [project guide](project/README.md) describes the source mappings and reference seeds.
 
+## Getting started
+
+1. Check the [workstation and versions](#workstation-and-versions): Docker, k3d, kubectl, Git,
+   uv and OpenSSL, and the package commit in `ci/PACKAGE_COMMIT`.
+2. [Start the stack](#start-the-stack) and [bootstrap the project](#bootstrap-the-project).
+   `sh infra/bootstrap/up.sh` does both without prompts and ends with schedules enabled.
+3. Operate it: [environments](#environments), [browser single sign-on](#browser-single-sign-on),
+   and [configuration through CI](#configuration-through-ci) for config changes.
+4. Exercise it: the [local checks](#local-checks), the [scenarios](#scenarios) with their
+   feature coverage matrix, the [views](#views), [stewardship](#stewardship-checks) and
+   [maintenance](#run-maintenance-safely).
+
+For etl-craft itself, start with its
+[Quick Start](https://docs.etl-craft.dev/quick-start/); this repository is the production-shaped
+project to model your own on.
+
+## Layout
+
+- `project/`: team-owned connector, config CSV directory, SQL/Python/validation scripts,
+  project migrations and folder-addressed reference seeds.
+- `generators/`: retained three clients, bounded generation, SQLite state and Gamma webhook.
+- `infra/kubernetes/`: S7.F role manifests, deployment-specific patches, sources and warehouse.
+- `infra/bootstrap/`: cluster, local images, source policies and Trino schema bootstrap.
+- `reference/legacy-sql/`: reference only, never executed by this deployment.
+
+## Workstation and versions
+
+This workstation has 14 GiB RAM, 12 cores, 15 GiB zram and a 16 GiB NVMe swapfile.
+Use Docker, k3d 5.9.0, kubectl 1.37.2, Git, uv and OpenSSL. No Helm is required.
+The cluster pins k3s v1.35.5-k3s1 and CloudNativePG 1.28.1's release manifest.
+The service manifests pin their image versions. Local images have imagePullPolicy Never
+for package roles; the generator tag is imported into the node. The engine has three PostgreSQL instances,
+one required synchronous standby, and a transaction-mode PgBouncer Pooler for the two UI copies.
+The controller and notification listeners connect directly to `engine-rw`.
+
+Pinned package commit: the one in `ci/PACKAGE_COMMIT`. The validation job, `infra/bootstrap/build.sh` and every image tag in `infra/` use it.
+The measured memory/disk figures are recorded below.
+Images are built locally with that commit's S7.F Dockerfiles and imported with `k3d image import`.
+Nothing is pushed to a registry. A release candidate's acceptance builds the same images around the
+candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
+
+## Start the stack
+
+This section describes the existing bootstrap on a fresh, explicitly provisioned PROD
+platform. Select `ETL_CRAFT_PROFILE=prod` and supply the existing lake credentials
+as `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` before bootstrapping.
+Use the planned deployment procedure for the running demo. The fresh bootstrap below
+creates infrastructure. Run from this repository. Stop the package development services first. Keep test temporary
+files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
+
+`sh infra/bootstrap/up.sh` runs every step below and in [Bootstrap the project](#bootstrap-the-project)
+without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_WHEEL=path` installs a
+candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
+
+```sh
+export ETL_CRAFT_PROFILE=prod
+sh infra/bootstrap/cluster.sh
+sh infra/bootstrap/build.sh
+kubectl apply --dry-run=server -f infra/kubernetes/services.yml
+kubectl apply -f infra/kubernetes/services.yml
+sh infra/bootstrap/sources.sh
+sh infra/bootstrap/warehouse.sh
+sh infra/bootstrap/tls.sh
+export ALLOWED_AUTO_RESTARTS=NONE
+sh infra/bootstrap/configure.sh
+kubectl apply --dry-run=server -f infra/bootstrap/admin.yml
+kubectl apply -f infra/bootstrap/admin.yml
+kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
+```
+
+`warehouse.sh` uses the Trino CLI to create the schemas. The package never creates warehouse
+schemas. Iceberg REST uses a persistent SQLite catalog; `minio-lake` stores lake data, bundles
+and logs. `minio-gamma` is a separate source service.
+
+Create the first admin through the package CLI. For setup, pipe your chosen password on
+stdin (a single line); login prompts for it interactively:
+
+```sh
+kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
+kubectl exec -it craft-admin -- etl-craft login
+kubectl exec craft-admin -- etl-craft --yes project add --project support_insights \
+  --environment-type PROD --environment-name 'Support Insights PROD' --governance STRICT \
+  --reason 'Demo bootstrap'
+kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
+kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
+```
+
+Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
+keeps the private credentials under ignored `.state/`: a new cluster's Engine DB registers the
+saved values again (`token create --token-stdin`), so they outlive the cluster.
+Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
+A shared token cannot be scaled across multiple agent processes.
+
+```sh
+sh infra/bootstrap/enroll.sh
+kubectl apply --dry-run=server -k infra/kubernetes
+kubectl apply -k infra/kubernetes
+for deployment in $(kubectl get deployment -o name); do
+  kubectl rollout status "$deployment" --timeout=300s
+done
+# Keep craft-admin until the project bootstrap below finishes.
+```
+
+The controller is headless with a 1 GiB limit. Its S7.F Recreate strategy stops the old
+controller before starting the replacement; two active controllers are refused. Three ingestion agents expose one Python slot
+and nine warehouse agents expose one warehouse slot, each with a 256 MiB limit. The package's
+explicit Python slot override preserves CPU, total-slot and measured process-floor guards;
+The ingestion tasks declare `MEMORY_REQUEST_MB` within those agents’ capacity.
+
+Open [the UI](http://localhost:8080/ui), [generators](http://generator.localhost:8080)
+and [Mailpit](http://mail.localhost:8080). The UI and the command line use plain HTTP on this
+machine, like `etl-craft ui` (`http://localhost:8730`); a browser and the CLI accept HTTP to `localhost`
+only. The agents inside the cluster reach the controller over TLS with the demo CA (`.state/tls.crt`,
+mounted by a ConfigMap); nothing on your machine needs to trust it.
+All host ports bind to loopback. Credentials in service manifests are local demo credentials.
+Production separates the warehouse from the Engine DB and supplies managed credentials/TLS.
+
+## Bootstrap the project
+
+Keep schedules disabled while installing a fresh project. Set the email routing as an admin.
+The controller sends through this channel when a subscribed pipeline ends FAILED.
+See the package's [alerts guide](https://docs.etl-craft.dev/dev/guides/alerts/).
+
+First deploy a project copy without seeds. Keep `columns.csv` in the copy because task lineage
+references those columns. Then run SI_SETUP to create its managed targets. Warehouse schemas come from `infra/bootstrap/warehouse.sql`.
+
+```sh
+ci/install.sh "$PWD/.state/cli"
+export PATH="$PWD/.state/cli/venv/bin:$PATH"
+export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
+etl-craft --api http://localhost:8080 alert-channel set --project support_insights \
+  --name support_team --kind EMAIL --recipients on-call@example.test --reason 'Demo failure alerts'
+bootstrap_project=$(mktemp -d)
+cp project/craft-connector.yml "$bootstrap_project/"
+cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"
+etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project" --plan
+etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project"
+etl-craft --api http://localhost:8080 --project support_insights run \
+  --pipeline-code SI_SETUP --init-only --run-key bootstrap-setup
+```
+
+Wait for that exact run to end SUCCESS using `status --pipeline-code SI_SETUP --run-id ID`.
+Deploy the full project to load the seeds and refresh the pipelines.
+Remote deploy does not send or apply `migrations/`. Have the deployment administrator apply any
+reviewed project migrations on the controller's host. [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
+
+```sh
+etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project --plan
+etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project
+etl-craft --api http://localhost:8080 --project support_insights run \
+  --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference
+# Wait for this exact SI_REFERENCE run to end SUCCESS before enabling schedules.
+kubectl patch configmap support-insights-environment --type merge \
+  -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
+kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
+# Deploy builds the catalog; add the warehouse comparison once the tables exist.
+etl-craft --api http://localhost:8080 --project support_insights lineage --re-parse
+etl-craft --api http://localhost:8080 --project support_insights generate-docs --with-warehouse
+kubectl exec craft-admin -- etl-craft logout
+kubectl delete pod craft-admin
+```
+
+The controller/API host configuration resides on the project PVC. Uploads and processed uploads
+share one mount across both UI copies and the controller. The project guide covers maintenance
+pauses and source policies.
+
+## Try a package change without rebuilding
+
+`infra/bootstrap/update.sh [CHECKOUT]` re-installs the etl-craft package from a local checkout
+(default `../etl-craft`) on top of the pinned project image, re-imports the images under their pinned
+tags, stops the etl-craft processes, migrates the Engine DB from a fresh admin pod and restarts them. It
+keeps the cluster, the Engine DB and every token; runs in flight are lost (they can be recovered).
+It also updates the host command line in `.state/cli` and rebuilds lineage and the catalog with the new
+package. The images no longer match their pinned commit afterwards, so it is a
+development loop: release with a new pin and `build.sh`.
+
+Check the Engine DB's compatibility before using this update path. The current package requires
+the `baseline-0.9.0` migration record. An Engine DB created by an earlier build needs a fresh
+bootstrap. [Engine DB upgrade guide](https://docs.etl-craft.dev/dev/deploying/engine-db/#upgrading)
+
+## Environments
+
+Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. When the
+controller, UI or agent loads the connector, etl-craft refuses missing, empty and
+unrecognized selections before loading connection settings.
+The connector keeps the four profiles together. `Profile` selects the environment.
+`Deployment.Topology` selects the sizing shape, and `Object_store` names a store. Schedules and calendars belong to each
+project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
+limits, retention, and catalog visibility. Every profile shows task code and definitions.
+A team can disable this per profile with `Docs_site.<profile>.Show_definition: false`.
+
+| Profile | Use | Audit mirror | Alert recipient |
+| --- | --- | --- | --- |
+| dev | Manual development and low-volume feeds | Off | `dev-team@example.test` |
+| sit | Deterministic acceptance and recovery drills | On | `dev-team@example.test` |
+| uat | Approved business validation with small feeds | Off | `dev-team@example.test` |
+| prod | Scheduled workloads, steward uploads, and Gamma webhooks | On | `on-call@example.test` |
+
+Each environment deploys the same config files; everything that differs between environments
+lives in the connector profile:
+
+| Setting | dev | sit | uat | prod |
+| --- | --- | --- | --- | --- |
+| `Orchestration.Task_timeout_seconds` | 1800 | 1200 | 900 | 600 |
+| `Orchestration.Retries` | 2 | 2 | 1 | 1 |
+| `Orchestration.Enforce_sla` (SLA_BREACH alerts) | off | off | on | on |
+| `Orchestration.Db_pool_size` | 2 | 2 | 2 | 10 |
+
+The config files carry every column the package defines, including the empty ones, so a
+reviewer sees each choice. `tables.csv` and `columns.csv` document every table and column
+(the catalog shows them). `pipelines.csv` sets `SLA_IN_HOURS` from measured PROD durations:
+a quarter hour for the 15-minute Alpha and Beta loads, an hour for SI_DM and maintenance,
+half an hour for reference and views. Gamma has none: a run lasts as long as its object
+events keep arriving. The alert tasks of scheduled pipelines subscribe to
+`FAILURE|SLA_BREACH|LOST`, the upload-driven ones to `FAILURE|LOST`. The project uses no
+business calendar: support runs every day, so `calendars.csv` and `calendar_holidays.csv`
+hold only their headers.
+
+The package selects artifact and log locations from the same connector that the controller,
+UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
+warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
+catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer and the
+controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
+`LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
+through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
+and the warehouse credentials they use. The in-cluster agent API URL goes through Traefik
+for TLS. Lower environments declare password-authenticated
+Trino and use `WAREHOUSE_<PROFILE>_SECRET`. The resident PROD profile retains its current
+Trino connection until the owner approves the TLS and PASSWORD cutover.
+
+The ingestion agents receive MongoDB and Gamma source credentials from the
+`etl-craft-source-credentials` Kubernetes Secret. The scripts read their environment.
+The demo operator rotates the source accounts through `infra/bootstrap/configure.sh` and
+restarts the ingestion agents so they read the new Secret version.
+Alpha uses a read-only MongoDB identity for the Support Insights database. Gamma uses a
+read-only identity for the Gamma bucket.
+The generator retains its publishing credentials and the lake retains its own key.
+
+For a local command, select the deployment and use the connector directly. Set that
+deployment's connection and credential variables before running a local host command.
+Use `--project support_insights` for project actions. Engine DB setup uses the same connector
+before the project is registered.
+
+```sh
+export ETL_CRAFT_PROFILE=dev
+export ALLOWED_AUTO_RESTARTS=NONE
+etl-craft --config project/craft-connector.yml --project support_insights doctor
+```
+
+The environment administrator sets the project-scoped alert channel through etl-craft.
+Use `on-call@example.test` for PROD and `dev-team@example.test` for DEV, SIT and UAT.
+The SMTP sender comes from the connector.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights alert-channel set \
+  --name support_team --kind EMAIL --recipients dev-team@example.test \
+  --reason 'Route lower-environment failures to the development team'
+```
+
+Request access through the deployment admins. They issue a project binding through
+an audited admin command. Developers manage DEV, run SIT, and view UAT and PROD.
+PROD operators can run pipelines. UAT and PROD stewards can upload only to their
+assigned steward pipelines. Deploy identities are project-scoped service accounts.
+
+Slice 1 supplies the four profile definitions. Slice 2 provisions and verifies four
+concurrent isolated deployments on the shared data platforms. The resident PROD
+deployment supports read-only, bounded acceptance. Run recovery drills in SIT after
+its isolated deployment is available.
+
+### Roll out an approved PROD change
+
+Capture the current ConfigMaps, Kubernetes Secrets, image references, and bootstrap state
+in a private `.state/rollout-<UTC>/` directory. Record the project's environment metadata
+and the currently published bundle if the rollout changes either one. Keep the directory
+out of Git and out of logs.
+
+Pause the project through the package, using the PROD API and operator credentials.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes pause \
+  --active-runs FINISH --reason 'Approved Support Insights PROD rollout' --format json
+```
+
+Record the control IDs. Wait with a deadline for every `IN-PROGRESS` and `QUEUED` run to
+leave those states, including an admitted Gamma run waiting for an event. If a run cannot
+finish, stop the rollout and report the run ID. Do not cancel the run to make the check pass.
+
+Apply the approved image and configuration. Verify the running pods, run `etl-craft doctor`,
+and check the connector profile and the project's type, name, and governance. Resume the
+pipelines through the same API and record the resume control IDs.
+
+```sh
+etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
+  --then wait --reason 'Resume after Support Insights PROD verification' --format json
+```
+
+After one complete cycle, run the full default PROD acceptance. Record the run IDs and
+timings. If the rollout or acceptance fails, restore the backed-up configuration, Secrets,
+image references, and bootstrap state. Replace the affected pods so they load the previous
+Secret versions, verify the restored deployment, and resume the pipelines.
+
+## Browser single sign-on
+
+To enable optional browser SSO, set `Docs_site.External_url` to the public HTTPS origin
+in `project/craft-connector.yml`. Between `Docs_site` and `Object_stores`, add the
+following top-level section with the same origin before `/dex`.
+
+```yaml
+Auth:
+  Oidc_issuer: https://your-domain.example/dex  # value
+  Oidc_client_id: etl-craft  # value
+  Oidc_bind_by_email: true  # value
+  Browser_state_secret: BROWSER_STATE_SECRET  # variable
+```
+
+Run `sh infra/bootstrap/sso.sh https://your-domain.example`. The script registers the
+browser callback at `<origin>/ui/signin/callback` and retains `/device/callback` for CLI
+login. Forward the tunnel to the shared ingress that routes `/dex` to Dex and other
+paths to the UI. Dex's Google callback is `<origin>/dex/callback`.
+
+The script generates the browser state key once, publishes its Kubernetes secret, and
+mounts the team-written connector as supplied. Local test-user credentials are kept in
+ignored `.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the test
+user or Google, and return to the app. The CLI still uses device approval.
+
+## Configuration through CI
+
+Metadata is code in `project/config/`. Pipeline, rule and stewardable-pipeline edits are pull
+requests; access grants use the package's admin commands outside config CI; retiring a row sets
+`ACTIVE_FLAG = 'N'`. Nobody edits the Engine DB by hand.
+
+- **`validate.yml`** runs on every pull request on a GitHub-hosted runner without secrets.
+  Run the same local walkthrough with Git and `uv` by invoking `ci/validate.sh`. It builds the
+  wheel at `ci/PACKAGE_COMMIT`, initializes SQLite and DuckDB, creates the admin, project, pools
+  and email channel, then runs `deploy --plan`, `deploy` and `validate` on a scratch project.
+  The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
+  refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
+  run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
+- **`deploy.yml`** runs after approved changes to `project/` or `ci/PACKAGE_COMMIT` reach `main`,
+  or through **Run workflow**, in the
+  reviewed `production` environment on the self-hosted runner labelled `support-insights`.
+  Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,
+  `lineage --re-parse`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
+  `--api`. The reference run records the GitHub Actions run URL as its reason.
+  [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
+
+Before the first developer deployment on a fresh cluster, an admin approves the connection
+contract and creates the `support_team` alert channel. Follow the admin steps under
+[Bootstrap the project](#bootstrap-the-project), including the `alert-channel set` command.
+Manage channels and grants outside config CI.
+
+A recreated cluster has a new Engine DB, which knows no earlier token. `up.sh` registers the saved
+tokens again (`token create --token-stdin`): the host and agent tokens, and the deploy token in
+`.state/github-deploy-token`, so the GitHub secret keeps working. It also recreates the demo USER
+accounts recorded in `.env.demo-users` with their passwords and steward access. Only the first
+cluster, with no saved deploy token, needs the secret set once:
+
+```sh
+sh infra/bootstrap/deploy-token.sh
+gh secret set ETL_CRAFT_DEVELOPER_TOKEN --env production < .state/github-deploy-token
+```
+
+Create the `production` environment with required reviewers. Set its `ETL_CRAFT_API` variable to
+the cluster API address reachable from the self-hosted runner. Set its
+`ETL_CRAFT_DEVELOPER_TOKEN` secret to a developer service token with the needed project and
+pipeline grants. The workflow passes it through `ETL_CRAFT_TOKEN`. Require `Validate` before
+merging a pull request.
+
+## Full-stack acceptance
+
+On the resident PROD deployment, use the existing authenticated CLI session and run
+`python3 ci/acceptance.py results --since ISO_UTC --target prod`. Pick a start time
+that includes the runs to inspect. The default target is PROD. It checks recorded
+runs and published views, and refuses write and fault checks before contacting the deployment.
+
+**`e2e.yml`** is the release candidate's acceptance run on a disposable runner.
+It refuses to start if a `support-insights` cluster already exists. The owner
+supplies `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` in the
+approval-gated GitHub environment for the disposable run. Start it with **Run workflow**, giving the
+candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a production reviewer
+approves it, the self-hosted runner:
+
+1. verifies the wheel's SHA-256;
+2. creates a fresh demo with `up.sh` and that wheel after checking that no resident cluster exists;
+3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
+   and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
+4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
+   `outcome` and `counts`, or the reason it failed:
+   - `s8f-runs`: every run since the start ended well, and each client, SI_DM, SI_REFERENCE and
+     SI_VIEWS succeeded at least once;
+   - `s8f-incremental`: a second batch per client is read from the stored offsets, and no PRS key
+     has two active versions;
+   - `s8f-reconcile`: a fresh batch per client reconciles landing, history (read = inserted +
+     updated + unchanged + duplicates), this run's changes, the stage and ODS; REJECT-flagged
+     keys stay out of ODS and count once however many rules flag them;
+   - `s8f-views`: both views hold every client's rows and match the live reference queries in
+     `tests/test_views.py`;
+   - `s8f-catalog`: the DM's lineage reaches each client's landing table only through SI_DM,
+     SI_REFERENCE traces its five copies, every SQL task outside maintenance is traced, and the
+     catalog builds;
+   - `s8f-partitions`: a record Beta refuses, put in partition 2, fails that partition alone; after
+     `mark --offset` past it, `run --recover` reads only partition 2 again, and every landed row
+     carries its partition's item key;
+   - `s8f-events`: each new Gamma object signals once with its ETag and size, and a repeated
+     signal is consumed (`AUD_EVENT_KEYS`) and loaded once;
+   - `s8f-recovery`: with MongoDB stopped, an Alpha run fails and its alert reaches Mailpit; once
+     MongoDB is back, `run --recover` completes it although its agent is killed (`kill -9`)
+     mid-merge, landing each delivered document once, and SI_DM's next window takes the repaired
+     run's rows although an earlier window had already closed past its start;
+   - `s8f-window`: SI_DM's window stops at the start of Alpha's held merge, so Beta rows written
+     meanwhile wait for the next window; that window, retried after its agent is killed, keeps its
+     bounds and gives every changed key one active DM row; a waiting Gamma run does not hold it; an
+     empty window advances the cursor; the agents offer 3 ingestion and 9 warehouse slots, Beta's
+     agent peaks under 256 MiB and the stack stays near 13 GB.
+   The checks that stop MongoDB or kill an agent start their own runs between schedules, and wait
+   for a quiet slot first. S8.F's check 7, the browser checks and S8.H's scenarios
+   (`results/scenarios/<id>.json`) follow;
+5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
+6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
+   as the package's `release/README.md` describes.
+
+The saved credentials are registered again by `up.sh`, as above.
+
+The disposable runner creates the cluster through its host's Docker, so it runs on the host, not in the
+cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
+kubectl) and replaces `si-runner`:
+
+```sh
+gh api -X POST repos/etl-craft/support-insights/actions/runners/registration-token --jq .token |
+  sh infra/bootstrap/runner.sh
+```
+
+The Docker socket makes it root on this machine; it runs only `deploy.yml` and `e2e.yml`, which
+never run on `pull_request` and wait for a production reviewer. It mounts this checkout's `.state/`
+at the same path, so your CLI, tokens and passwords follow a recreated cluster. Merge its
+kubeconfig afterwards with `k3d kubeconfig merge support-insights --kubeconfig-merge-default`.
+
+## Local checks
+
+The generator image carries its pinned dependencies. Run its tests without installing
+packages into the host environment:
+
+```sh
+mkdir -p "$HOME/.cache/etl-craft/tests/tmp-codex/generator-logs"
+docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
+  -e TMPDIR="$HOME/.cache/etl-craft/tests/tmp-codex" \
+  -v "$HOME/.cache/etl-craft/tests/tmp-codex:$HOME/.cache/etl-craft/tests/tmp-codex" \
+  -v "$HOME/.cache/etl-craft/tests/tmp-codex/generator-logs:/app/logs" \
+  -v "$(pwd)/tests:/app/tests:ro" \
+  -v "$(pwd)/project:/app/project:ro" \
+  -v "$(pwd)/reference:/app/reference:ro" \
+  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" -m unittest discover -s tests
+```
+
+For the small live row checks, use unused fixture keys (this validation uses 9000–9002, beyond its random batches). Deliver once after random batch checks, then run each client with
+an explicit run key and wait for that exact run to end SUCCESS. Replaying unchanged inputs
+keeps PRS history unchanged, so the PRE_ODS check belongs to the delivery that first changes
+those rows.
+
+```sh
+python3 - <<'PYTHON'
+import csv, json
+from pathlib import Path
+inputs = json.loads(Path("tests/fixtures/generator-records.json").read_text())
+inputs["setup_tables"] = [
+    row["TARGET_SCHEMA_NAME"] + "." + row["TARGET_TABLE_NAME"]
+    for row in csv.DictReader(open("project/config/tasks.csv"))
+    if row["PIPELINE_CODE"] == "SI_SETUP"
+]
+Path(".state/prepared-inputs.json").write_text(json.dumps(inputs))
+PYTHON
+kubectl exec -i deploy/generator -- sh -c 'cat > /tmp/source_fixture.py' < tests/source_fixture.py
+kubectl exec -i deploy/generator -- python /tmp/source_fixture.py \
+  < .state/prepared-inputs.json > .state/oracle-inputs.json
+# Run SI_CLIENT_ALPHA, SI_CLIENT_BETA and SI_CLIENT_GAMMA through the API.
+# Wait for their exact run IDs before checking their targets.
+kubectl port-forward service/trino 18080:8080 --address 127.0.0.1
+```
+
+In another terminal, the generator image can run the five live oracles with host networking:
+
+```sh
+docker run --rm --network host --entrypoint python \
+  -e SI_TRINO_HOST=127.0.0.1 -e SI_TRINO_PORT=18080 \
+  -e SI_ORACLE_INPUTS=/app/oracle-inputs.json \
+  -v "$(pwd)/.state/oracle-inputs.json:/app/oracle-inputs.json:ro" \
+  -v "$(pwd)/tests:/app/tests:ro" -v "$(pwd)/project:/app/project:ro" \
+  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" \
+  -m unittest discover -s tests -p test_pipeline_rows.py
+```
+
+For the duplicate-signal check, copy the delivered object's notification into a second
+physical row using the INSERT-only `gamma_signal` principal before starting Gamma. Record
+its exact `event_key` and `business_key` (9000) in a JSON file named by
+`SI_DUPLICATE_EVENT`; run `tests/test_gamma_duplicate_signal.py` on the host with Trino's
+client installed and kubectl access. This also checks the consumed key in the Engine DB.
+Stop the temporary port-forward after checking. Full acceptance orchestration remains S8.F.
+
+Every manifest is validated against the live API using `kubectl apply --dry-run=server`.
+The retained generator status API now emits ISO timestamps after a run instead of failing
+JSON serialization. No demo CI or runner is added here.
+
 ## Scenarios
 
 Use the [workstation versions](#workstation-and-versions), the package in
@@ -357,403 +859,6 @@ need separate runs with their provider credentials.
 [S8.G-item]: https://github.com/etl-craft/etl-craft/blob/04aa33ac0a323bed673c728b8513b427d4979d36/docs/development/road-to-1.0.0.md#s8g-the-release-gate
 [S8.H-item]: https://github.com/etl-craft/etl-craft/blob/04aa33ac0a323bed673c728b8513b427d4979d36/docs/development/road-to-1.0.0.md#s8h-messy-sources
 
-## Layout
-
-- `project/`: team-owned connector, config CSV directory, SQL/Python/validation scripts,
-  project migrations and folder-addressed reference seeds.
-- `generators/`: retained three clients, bounded generation, SQLite state and Gamma webhook.
-- `infra/kubernetes/`: S7.F role manifests, deployment-specific patches, sources and warehouse.
-- `infra/bootstrap/`: cluster, local images, source policies and Trino schema bootstrap.
-- `reference/legacy-sql/`: reference only, never executed by this deployment.
-
-## Workstation and versions
-
-This workstation has 14 GiB RAM, 12 cores, 15 GiB zram and a 16 GiB NVMe swapfile.
-Use Docker, k3d 5.9.0, kubectl 1.37.2, Git, uv and OpenSSL. No Helm is required.
-The cluster pins k3s v1.35.5-k3s1 and CloudNativePG 1.28.1's release manifest.
-The service manifests pin their image versions. Local images have imagePullPolicy Never
-for package roles; the generator tag is imported into the node. The engine has three PostgreSQL instances,
-one required synchronous standby, and a transaction-mode PgBouncer Pooler for the two UI copies.
-The controller and notification listeners connect directly to `engine-rw`.
-
-Pinned package commit: the one in `ci/PACKAGE_COMMIT`. The validation job, `infra/bootstrap/build.sh` and every image tag in `infra/` use it.
-The measured memory/disk figures are recorded below.
-Images are built locally with that commit's S7.F Dockerfiles and imported with `k3d image import`.
-Nothing is pushed to a registry. A release candidate's acceptance builds the same images around the
-candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
-
-## Environments
-
-Select a profile explicitly with `ETL_CRAFT_PROFILE=dev|sit|uat|prod`. When the
-controller, UI or agent loads the connector, etl-craft refuses missing, empty and
-unrecognized selections before loading connection settings.
-The connector keeps the four profiles together. `Profile` selects the environment.
-`Deployment.Topology` selects the sizing shape, and `Object_store` names a store. Schedules and calendars belong to each
-project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
-limits, retention, and catalog visibility. Every profile shows task code and definitions.
-A team can disable this per profile with `Docs_site.<profile>.Show_definition: false`.
-
-| Profile | Use | Audit mirror | Alert recipient |
-| --- | --- | --- | --- |
-| dev | Manual development and low-volume feeds | Off | `dev-team@example.test` |
-| sit | Deterministic acceptance and recovery drills | On | `dev-team@example.test` |
-| uat | Approved business validation with small feeds | Off | `dev-team@example.test` |
-| prod | Scheduled workloads, steward uploads, and Gamma webhooks | On | `on-call@example.test` |
-
-Each environment deploys the same config files; everything that differs between environments
-lives in the connector profile:
-
-| Setting | dev | sit | uat | prod |
-| --- | --- | --- | --- | --- |
-| `Orchestration.Task_timeout_seconds` | 1800 | 1200 | 900 | 600 |
-| `Orchestration.Retries` | 2 | 2 | 1 | 1 |
-| `Orchestration.Enforce_sla` (SLA_BREACH alerts) | off | off | on | on |
-| `Orchestration.Db_pool_size` | 2 | 2 | 2 | 10 |
-
-The config files carry every column the package defines, including the empty ones, so a
-reviewer sees each choice. `tables.csv` and `columns.csv` document every table and column
-(the catalog shows them). `pipelines.csv` sets `SLA_IN_HOURS` from measured PROD durations:
-a quarter hour for the 15-minute Alpha and Beta loads, an hour for SI_DM and maintenance,
-half an hour for reference and views. Gamma has none: a run lasts as long as its object
-events keep arriving. The alert tasks of scheduled pipelines subscribe to
-`FAILURE|SLA_BREACH|LOST`, the upload-driven ones to `FAILURE|LOST`. The project uses no
-business calendar: support runs every day, so `calendars.csv` and `calendar_holidays.csv`
-hold only their headers.
-
-The package selects artifact and log locations from the same connector that the controller,
-UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
-warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
-catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer and the
-controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
-`LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
-through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
-and the warehouse credentials they use. The in-cluster agent API URL goes through Traefik
-for TLS. Lower environments declare password-authenticated
-Trino and use `WAREHOUSE_<PROFILE>_SECRET`. The resident PROD profile retains its current
-Trino connection until the owner approves the TLS and PASSWORD cutover.
-
-The ingestion agents receive MongoDB and Gamma source credentials from the
-`etl-craft-source-credentials` Kubernetes Secret. The scripts read their environment.
-The demo operator rotates the source accounts through `infra/bootstrap/configure.sh` and
-restarts the ingestion agents so they read the new Secret version.
-Alpha uses a read-only MongoDB identity for the Support Insights database. Gamma uses a
-read-only identity for the Gamma bucket.
-The generator retains its publishing credentials and the lake retains its own key.
-
-For a local command, select the deployment and use the connector directly. Set that
-deployment's connection and credential variables before running a local host command.
-Use `--project support_insights` for project actions. Engine DB setup uses the same connector
-before the project is registered.
-
-```sh
-export ETL_CRAFT_PROFILE=dev
-export ALLOWED_AUTO_RESTARTS=NONE
-etl-craft --config project/craft-connector.yml --project support_insights doctor
-```
-
-The environment administrator sets the project-scoped alert channel through etl-craft.
-Use `on-call@example.test` for PROD and `dev-team@example.test` for DEV, SIT and UAT.
-The SMTP sender comes from the connector.
-
-```sh
-etl-craft --api "$ETL_CRAFT_API" --project support_insights alert-channel set \
-  --name support_team --kind EMAIL --recipients dev-team@example.test \
-  --reason 'Route lower-environment failures to the development team'
-```
-
-Request access through the deployment admins. They issue a project binding through
-an audited admin command. Developers manage DEV, run SIT, and view UAT and PROD.
-PROD operators can run pipelines. UAT and PROD stewards can upload only to their
-assigned steward pipelines. Deploy identities are project-scoped service accounts.
-
-Slice 1 supplies the four profile definitions. Slice 2 provisions and verifies four
-concurrent isolated deployments on the shared data platforms. The resident PROD
-deployment supports read-only, bounded acceptance. Run recovery drills in SIT after
-its isolated deployment is available.
-
-### Roll out an approved PROD change
-
-Capture the current ConfigMaps, Kubernetes Secrets, image references, and bootstrap state
-in a private `.state/rollout-<UTC>/` directory. Record the project's environment metadata
-and the currently published bundle if the rollout changes either one. Keep the directory
-out of Git and out of logs.
-
-Pause the project through the package, using the PROD API and operator credentials.
-
-```sh
-etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes pause \
-  --active-runs FINISH --reason 'Approved Support Insights PROD rollout' --format json
-```
-
-Record the control IDs. Wait with a deadline for every `IN-PROGRESS` and `QUEUED` run to
-leave those states, including an admitted Gamma run waiting for an event. If a run cannot
-finish, stop the rollout and report the run ID. Do not cancel the run to make the check pass.
-
-Apply the approved image and configuration. Verify the running pods, run `etl-craft doctor`,
-and check the connector profile and the project's type, name, and governance. Resume the
-pipelines through the same API and record the resume control IDs.
-
-```sh
-etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
-  --then wait --reason 'Resume after Support Insights PROD verification' --format json
-```
-
-After one complete cycle, run the full default PROD acceptance. Record the run IDs and
-timings. If the rollout or acceptance fails, restore the backed-up configuration, Secrets,
-image references, and bootstrap state. Replace the affected pods so they load the previous
-Secret versions, verify the restored deployment, and resume the pipelines.
-
-## Start the stack
-
-This section describes the existing bootstrap on a fresh, explicitly provisioned PROD
-platform. Select `ETL_CRAFT_PROFILE=prod` and supply the existing lake credentials
-as `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` before bootstrapping.
-Use the planned deployment procedure for the running demo. The fresh bootstrap below
-creates infrastructure. Run from this repository. Stop the package development services first. Keep test temporary
-files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
-
-`sh infra/bootstrap/up.sh` runs every step below and in [Bootstrap the project](#bootstrap-the-project)
-without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_WHEEL=path` installs a
-candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
-
-```sh
-export ETL_CRAFT_PROFILE=prod
-sh infra/bootstrap/cluster.sh
-sh infra/bootstrap/build.sh
-kubectl apply --dry-run=server -f infra/kubernetes/services.yml
-kubectl apply -f infra/kubernetes/services.yml
-sh infra/bootstrap/sources.sh
-sh infra/bootstrap/warehouse.sh
-sh infra/bootstrap/tls.sh
-export ALLOWED_AUTO_RESTARTS=NONE
-sh infra/bootstrap/configure.sh
-kubectl apply --dry-run=server -f infra/bootstrap/admin.yml
-kubectl apply -f infra/bootstrap/admin.yml
-kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
-```
-
-`warehouse.sh` uses the Trino CLI to create the schemas. The package never creates warehouse
-schemas. Iceberg REST uses a persistent SQLite catalog; `minio-lake` stores lake data, bundles
-and logs. `minio-gamma` is a separate source service.
-
-Create the first admin through the package CLI. For setup, pipe your chosen password on
-stdin (a single line); login prompts for it interactively:
-
-```sh
-kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
-kubectl exec -it craft-admin -- etl-craft login
-kubectl exec craft-admin -- etl-craft --yes project add --project support_insights \
-  --environment-type PROD --environment-name 'Support Insights PROD' --governance STRICT \
-  --reason 'Demo bootstrap'
-kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
-kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
-```
-
-Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
-keeps the private credentials under ignored `.state/`: a new cluster's Engine DB registers the
-saved values again (`token create --token-stdin`), so they outlive the cluster.
-Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
-A shared token cannot be scaled across multiple agent processes.
-
-```sh
-sh infra/bootstrap/enroll.sh
-kubectl apply --dry-run=server -k infra/kubernetes
-kubectl apply -k infra/kubernetes
-for deployment in $(kubectl get deployment -o name); do
-  kubectl rollout status "$deployment" --timeout=300s
-done
-# Keep craft-admin until the project bootstrap below finishes.
-```
-
-The controller is headless with a 1 GiB limit. Its S7.F Recreate strategy stops the old
-controller before starting the replacement; two active controllers are refused. Three ingestion agents expose one Python slot
-and nine warehouse agents expose one warehouse slot, each with a 256 MiB limit. The package's
-explicit Python slot override preserves CPU, total-slot and measured process-floor guards;
-The ingestion tasks declare `MEMORY_REQUEST_MB` within those agents’ capacity.
-
-Open [the UI](http://localhost:8080/ui), [generators](http://generator.localhost:8080)
-and [Mailpit](http://mail.localhost:8080). The UI and the command line use plain HTTP on this
-machine, like `etl-craft ui` (`http://localhost:8730`); a browser and the CLI accept HTTP to `localhost`
-only. The agents inside the cluster reach the controller over TLS with the demo CA (`.state/tls.crt`,
-mounted by a ConfigMap); nothing on your machine needs to trust it.
-All host ports bind to loopback. Credentials in service manifests are local demo credentials.
-Production separates the warehouse from the Engine DB and supplies managed credentials/TLS.
-
-## Try a package change without rebuilding
-
-`infra/bootstrap/update.sh [CHECKOUT]` re-installs the etl-craft package from a local checkout
-(default `../etl-craft`) on top of the pinned project image, re-imports the images under their pinned
-tags, stops the etl-craft processes, migrates the Engine DB from a fresh admin pod and restarts them. It
-keeps the cluster, the Engine DB and every token; runs in flight are lost (they can be recovered).
-It also updates the host command line in `.state/cli` and rebuilds lineage and the catalog with the new
-package. The images no longer match their pinned commit afterwards, so it is a
-development loop: release with a new pin and `build.sh`.
-
-Check the Engine DB's compatibility before using this update path. The current package requires
-the `baseline-0.9.0` migration record. An Engine DB created by an earlier build needs a fresh
-bootstrap. [Engine DB upgrade guide](https://docs.etl-craft.dev/dev/deploying/engine-db/#upgrading)
-
-## Bootstrap the project
-
-Keep schedules disabled while installing a fresh project. Set the email routing as an admin.
-The controller sends through this channel when a subscribed pipeline ends FAILED.
-See the package's [alerts guide](https://docs.etl-craft.dev/dev/guides/alerts/).
-
-First deploy a project copy without seeds. Keep `columns.csv` in the copy because task lineage
-references those columns. Then run SI_SETUP to create its managed targets. Warehouse schemas come from `infra/bootstrap/warehouse.sql`.
-
-```sh
-ci/install.sh "$PWD/.state/cli"
-export PATH="$PWD/.state/cli/venv/bin:$PATH"
-export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
-etl-craft --api http://localhost:8080 alert-channel set --project support_insights \
-  --name support_team --kind EMAIL --recipients on-call@example.test --reason 'Demo failure alerts'
-bootstrap_project=$(mktemp -d)
-cp project/craft-connector.yml "$bootstrap_project/"
-cp -R project/config project/python_scripts project/sql_scripts project/validation_scripts "$bootstrap_project/"
-etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project" --plan
-etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project"
-etl-craft --api http://localhost:8080 --project support_insights run \
-  --pipeline-code SI_SETUP --init-only --run-key bootstrap-setup
-```
-
-Wait for that exact run to end SUCCESS using `status --pipeline-code SI_SETUP --run-id ID`.
-Deploy the full project to load the seeds and refresh the pipelines.
-Remote deploy does not send or apply `migrations/`. Have the deployment administrator apply any
-reviewed project migrations on the controller's host. [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
-
-```sh
-etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project --plan
-etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project
-etl-craft --api http://localhost:8080 --project support_insights run \
-  --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference
-# Wait for this exact SI_REFERENCE run to end SUCCESS before enabling schedules.
-kubectl patch configmap support-insights-environment --type merge \
-  -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
-kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
-# Deploy builds the catalog; add the warehouse comparison once the tables exist.
-etl-craft --api http://localhost:8080 --project support_insights lineage --re-parse
-etl-craft --api http://localhost:8080 --project support_insights generate-docs --with-warehouse
-kubectl exec craft-admin -- etl-craft logout
-kubectl delete pod craft-admin
-```
-
-The controller/API host configuration resides on the project PVC. Uploads and processed uploads
-share one mount across both UI copies and the controller. The project guide covers maintenance
-pauses and source policies.
-
-## Configuration through CI
-
-Metadata is code in `project/config/`. Pipeline, rule and stewardable-pipeline edits are pull
-requests; access grants use the package's admin commands outside config CI; retiring a row sets
-`ACTIVE_FLAG = 'N'`. Nobody edits the Engine DB by hand.
-
-- **`validate.yml`** runs on every pull request on a GitHub-hosted runner without secrets.
-  Run the same local walkthrough with Git and `uv` by invoking `ci/validate.sh`. It builds the
-  wheel at `ci/PACKAGE_COMMIT`, initializes SQLite and DuckDB, creates the admin, project, pools
-  and email channel, then runs `deploy --plan`, `deploy` and `validate` on a scratch project.
-  The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
-  refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
-  run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
-- **`deploy.yml`** runs after approved changes to `project/` or `ci/PACKAGE_COMMIT` reach `main`,
-  or through **Run workflow**, in the
-  reviewed `production` environment on the self-hosted runner labelled `support-insights`.
-  Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,
-  `lineage --re-parse`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
-  `--api`. The reference run records the GitHub Actions run URL as its reason.
-  [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
-
-Before the first developer deployment on a fresh cluster, an admin approves the connection
-contract and creates the `support_team` alert channel. Follow the admin steps under
-[Bootstrap the project](#bootstrap-the-project), including the `alert-channel set` command.
-Manage channels and grants outside config CI.
-
-A recreated cluster has a new Engine DB, which knows no earlier token. `up.sh` registers the saved
-tokens again (`token create --token-stdin`): the host and agent tokens, and the deploy token in
-`.state/github-deploy-token`, so the GitHub secret keeps working. It also recreates the demo USER
-accounts recorded in `.env.demo-users` with their passwords and steward access. Only the first
-cluster, with no saved deploy token, needs the secret set once:
-
-```sh
-sh infra/bootstrap/deploy-token.sh
-gh secret set ETL_CRAFT_DEVELOPER_TOKEN --env production < .state/github-deploy-token
-```
-
-Create the `production` environment with required reviewers. Set its `ETL_CRAFT_API` variable to
-the cluster API address reachable from the self-hosted runner. Set its
-`ETL_CRAFT_DEVELOPER_TOKEN` secret to a developer service token with the needed project and
-pipeline grants. The workflow passes it through `ETL_CRAFT_TOKEN`. Require `Validate` before
-merging a pull request.
-
-## Full-stack acceptance
-
-On the resident PROD deployment, use the existing authenticated CLI session and run
-`python3 ci/acceptance.py results --since ISO_UTC --target prod`. Pick a start time
-that includes the runs to inspect. The default target is PROD. It checks recorded
-runs and published views, and refuses write and fault checks before contacting the deployment.
-
-**`e2e.yml`** is the release candidate's acceptance run on a disposable runner.
-It refuses to start if a `support-insights` cluster already exists. The owner
-supplies `LAKE_PROD_ACCESS_KEY_ID` and `LAKE_PROD_SECRET_ACCESS_KEY` in the
-approval-gated GitHub environment for the disposable run. Start it with **Run workflow**, giving the
-candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a production reviewer
-approves it, the self-hosted runner:
-
-1. verifies the wheel's SHA-256;
-2. creates a fresh demo with `up.sh` and that wheel after checking that no resident cluster exists;
-3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
-   and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
-4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
-   `outcome` and `counts`, or the reason it failed:
-   - `s8f-runs`: every run since the start ended well, and each client, SI_DM, SI_REFERENCE and
-     SI_VIEWS succeeded at least once;
-   - `s8f-incremental`: a second batch per client is read from the stored offsets, and no PRS key
-     has two active versions;
-   - `s8f-reconcile`: a fresh batch per client reconciles landing, history (read = inserted +
-     updated + unchanged + duplicates), this run's changes, the stage and ODS; REJECT-flagged
-     keys stay out of ODS and count once however many rules flag them;
-   - `s8f-views`: both views hold every client's rows and match the live reference queries in
-     `tests/test_views.py`;
-   - `s8f-catalog`: the DM's lineage reaches each client's landing table only through SI_DM,
-     SI_REFERENCE traces its five copies, every SQL task outside maintenance is traced, and the
-     catalog builds;
-   - `s8f-partitions`: a record Beta refuses, put in partition 2, fails that partition alone; after
-     `mark --offset` past it, `run --recover` reads only partition 2 again, and every landed row
-     carries its partition's item key;
-   - `s8f-events`: each new Gamma object signals once with its ETag and size, and a repeated
-     signal is consumed (`AUD_EVENT_KEYS`) and loaded once;
-   - `s8f-recovery`: with MongoDB stopped, an Alpha run fails and its alert reaches Mailpit; once
-     MongoDB is back, `run --recover` completes it although its agent is killed (`kill -9`)
-     mid-merge, landing each delivered document once, and SI_DM's next window takes the repaired
-     run's rows although an earlier window had already closed past its start;
-   - `s8f-window`: SI_DM's window stops at the start of Alpha's held merge, so Beta rows written
-     meanwhile wait for the next window; that window, retried after its agent is killed, keeps its
-     bounds and gives every changed key one active DM row; a waiting Gamma run does not hold it; an
-     empty window advances the cursor; the agents offer 3 ingestion and 9 warehouse slots, Beta's
-     agent peaks under 256 MiB and the stack stays near 13 GB.
-   The checks that stop MongoDB or kill an agent start their own runs between schedules, and wait
-   for a quiet slot first. S8.F's check 7, the browser checks and S8.H's scenarios
-   (`results/scenarios/<id>.json`) follow;
-5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
-6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
-   as the package's `release/README.md` describes.
-
-The saved credentials are registered again by `up.sh`, as above.
-
-The disposable runner creates the cluster through its host's Docker, so it runs on the host, not in the
-cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
-kubectl) and replaces `si-runner`:
-
-```sh
-gh api -X POST repos/etl-craft/support-insights/actions/runners/registration-token --jq .token |
-  sh infra/bootstrap/runner.sh
-```
-
-The Docker socket makes it root on this machine; it runs only `deploy.yml` and `e2e.yml`, which
-never run on `pull_request` and wait for a production reviewer. It mounts this checkout's `.state/`
-at the same path, so your CLI, tokens and passwords follow a recreated cluster. Merge its
-kubeconfig afterwards with `k3d kubeconfig merge support-insights --kubeconfig-merge-default`.
-
 ## Views
 
 `SI_VIEWS` creates the two reporting views with `CREATE_VIEW` tasks. It has no schedule: run it once
@@ -798,7 +903,7 @@ the command. Verify both CREATE_VIEW tasks ended successfully. In **Catalog**, l
 Trino's Iceberg connector requires the committed window column to use `timestamp(6)`.
 
 The view reference checks live in `tests/test_views.py`, in the S8.F acceptance suite.
-Use the Trino port-forward described below and set `SI_TRINO_PORT=18080` when running it.
+Use the Trino port-forward from [Local checks](#local-checks) and set `SI_TRINO_PORT=18080` when running it.
 The live checks need completed client and SI_DM runs, mirrored audit, a rejected new key,
 and a published steward correction. For the replacement case, set `SI_VIEW_RUNS` to the
 JSON captured from the first run before loading the second. The fixture records the direct
@@ -870,149 +975,6 @@ ingestion tasks declare their real MongoDB, Kafka, object-store or accepted-uplo
 field mappings with `LINEAGE_SOURCE`/`LINEAGE_COLUMNS`; these are documentation, not engine-verified
 Python lineage. Alerts, validation tasks and unmanaged maintenance SQL have no data lineage.
 
-## Local checks
-
-The generator image carries its pinned dependencies. Run its tests without installing
-packages into the host environment:
-
-```sh
-mkdir -p "$HOME/.cache/etl-craft/tests/tmp-codex/generator-logs"
-docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
-  -e TMPDIR="$HOME/.cache/etl-craft/tests/tmp-codex" \
-  -v "$HOME/.cache/etl-craft/tests/tmp-codex:$HOME/.cache/etl-craft/tests/tmp-codex" \
-  -v "$HOME/.cache/etl-craft/tests/tmp-codex/generator-logs:/app/logs" \
-  -v "$(pwd)/tests:/app/tests:ro" \
-  -v "$(pwd)/project:/app/project:ro" \
-  -v "$(pwd)/reference:/app/reference:ro" \
-  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" -m unittest discover -s tests
-```
-
-For the small live row checks, use unused fixture keys (this validation uses 9000–9002, beyond its random batches). Deliver once after random batch checks, then run each client with
-an explicit run key and wait for that exact run to end SUCCESS. Replaying unchanged inputs
-keeps PRS history unchanged, so the PRE_ODS check belongs to the delivery that first changes
-those rows.
-
-```sh
-python3 - <<'PYTHON'
-import csv, json
-from pathlib import Path
-inputs = json.loads(Path("tests/fixtures/generator-records.json").read_text())
-inputs["setup_tables"] = [
-    row["TARGET_SCHEMA_NAME"] + "." + row["TARGET_TABLE_NAME"]
-    for row in csv.DictReader(open("project/config/tasks.csv"))
-    if row["PIPELINE_CODE"] == "SI_SETUP"
-]
-Path(".state/prepared-inputs.json").write_text(json.dumps(inputs))
-PYTHON
-kubectl exec -i deploy/generator -- sh -c 'cat > /tmp/source_fixture.py' < tests/source_fixture.py
-kubectl exec -i deploy/generator -- python /tmp/source_fixture.py \
-  < .state/prepared-inputs.json > .state/oracle-inputs.json
-# Run SI_CLIENT_ALPHA, SI_CLIENT_BETA and SI_CLIENT_GAMMA through the API.
-# Wait for their exact run IDs before checking their targets.
-kubectl port-forward service/trino 18080:8080 --address 127.0.0.1
-```
-
-In another terminal, the generator image can run the five live oracles with host networking:
-
-```sh
-docker run --rm --network host --entrypoint python \
-  -e SI_TRINO_HOST=127.0.0.1 -e SI_TRINO_PORT=18080 \
-  -e SI_ORACLE_INPUTS=/app/oracle-inputs.json \
-  -v "$(pwd)/.state/oracle-inputs.json:/app/oracle-inputs.json:ro" \
-  -v "$(pwd)/tests:/app/tests:ro" -v "$(pwd)/project:/app/project:ro" \
-  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" \
-  -m unittest discover -s tests -p test_pipeline_rows.py
-```
-
-For the duplicate-signal check, copy the delivered object's notification into a second
-physical row using the INSERT-only `gamma_signal` principal before starting Gamma. Record
-its exact `event_key` and `business_key` (9000) in a JSON file named by
-`SI_DUPLICATE_EVENT`; run `tests/test_gamma_duplicate_signal.py` on the host with Trino's
-client installed and kubectl access. This also checks the consumed key in the Engine DB.
-Stop the temporary port-forward after checking. Full acceptance orchestration remains S8.F.
-
-Every manifest is validated against the live API using `kubectl apply --dry-run=server`.
-The retained generator status API now emits ISO timestamps after a run instead of failing
-JSON serialization. No demo CI or runner is added here.
-
-## Measure and stop
-
-Pods need LimitedSwap, not only `failSwapOn: false`. `cluster.sh` mounts
-[`kubelet.conf`](infra/kubernetes/kubelet.conf), setting `memorySwap.swapBehavior: LimitedSwap`.
-Every workload has memory requests and limits. Idle-heavy sources have low requests; Trino
-requests 2.5 GiB against a 3 GiB limit to keep it resident.
-
-```sh
-kubectl exec deploy/generator -- cat /sys/fs/cgroup/memory.swap.max
-sh infra/bootstrap/measure.sh idle
-# Run the three source batches above, then obtain a fresh metrics-server sample.
-sh infra/bootstrap/measure.sh batch
-k3d cluster stop support-insights
-# Resume the preserved cluster:
-k3d cluster start support-insights
-```
-
-`memory.swap.max` must be greater than zero. Measurements include `kubectl top pods -A`,
-`free -h`, `/proc/swaps`, host free disk and node storage/image disk use. The S8.B observations below include ETL workload and the Beta task process.
-
-
-## Measured on this workstation
-
-Measured on 2026-11-05 IST (2026-11-04 UTC), using package commit
-`4a2fda2a6a83790b373856f63410266504302ebf`. Beta generated 1,000 inputs plus 250 updates;
-run 43, ingestion attempt 381 loaded all 1,250 rows. All four partition items succeeded with
-`max_parallel=2`, within the 256 MiB agent/task container. Its cgroup recorded:
-
-| Beta ingestion observation | Measured value |
-|---|---:|
-| Memory peak | 200,548,352 bytes (191.3 MiB) |
-| Memory current after ingestion | 18,288,640 bytes (17.4 MiB) |
-| Container memory limit | 268,435,456 bytes (256 MiB) |
-| Swap current after ingestion | 63,168,512 bytes (60.2 MiB) |
-| `memory.swap.max` | 277,827,584 bytes |
-| OOM / OOM-kill events | 0 / 0 |
-
-The measured pod was `agent-ingestion-02-594bb4447f-gvwkx`, UID
-`c3e1d835-ec22-420f-b639-241150c40ec5`, running the pinned ingestion image. The peak covers
-its lifetime, including previous attempts and parent SDK imports. These are actual container
-measurements including agent and child, not task reservation estimates. The current ingestion
-deployments pass source-reader credentials to their task processes through the environment.
-
-The idle snapshot follows the Beta run and removal of the admin pod. The post-batch snapshot
-follows the three small client deliveries (runs 44–46). Both contain 33 pods and include all
-three PostgreSQL instances, two UI copies and twelve agents:
-
-| Observation | Idle | After client batches |
-|---|---:|---:|
-| `kubectl top pods -A`, summed working sets | 4,093 MiB | 4,917 MiB |
-| Host `free -h`, RAM used | 10 GiB | 11 GiB |
-| Host RAM available | 4.6 GiB | 3.7 GiB |
-| Host `free -h`, swap used | 9 GiB | 9.2 GiB |
-| NVMe swapfile used (`/proc/swaps`) | 0 | 0 |
-| Node persistent storage (`du -sh`) | 2.1G | 2.1G |
-| Node containerd storage (`du -sh`) | 11G | 11G |
-| Host filesystem used / available (`df -h`) | 182G / 280G | 183G / 280G |
-
-The active swap is zram; `memory.swap.max` was also positive in the generator in both
-snapshots. Pod working sets exclude swapped pages and are included in host RAM. Disk values
-retain the tools' human-readable units. A disk scan raced with containerd cleanup and was
-retried successfully; the table uses the completed snapshots.
-
-Validation: 14 local tests passed (six live checks skipped in that invocation); the separate
-five live pipeline oracles passed in 2.850 seconds and the Gamma duplicate check in 0.457
-seconds. Every candidate, including negative durations, reached PRE_ODS; only REJECT keys
-were excluded from ODS. The missing-agent INCOMPLETE records reached ODS. Setup run 34
-succeeded on 19 targets and reference run 35 on ten tasks. Original DS seed equality is
-checked independently against the legacy inserts; prior uploaded DS seeds stayed locked,
-and both replaceable seeds reported UNCHANGED on reapplication.
-
-Kafka replacement preserved the topic ID and all four end offsets (307, 150, 262, 531).
-An earlier parent-directory PVC mount was masked by the image's child volume, causing topic
-loss and a correctly refused stale offset. The corrected mount persists its `broker/` logs;
-local fixture replay used the audited `mark --offset` operation with a reason. No raw audit
-edits or watermark bypass were used. Attempt 89 was separately reconciled through merged
-package #325, recording PROCESS=ATTESTED and QUERIES=VERIFIED.
-
 ## SI_DM window checks
 
 SI_DM is independent of client freshness: `0 */6 * * *` UTC, with a bounded timestamp
@@ -1038,7 +1000,7 @@ python -m unittest discover -s tests -p test_dm_windows.py
 ```
 
 Use the package development environment (with DuckDB) for the four deterministic SQL/config
-fixtures, and the temporary Trino port-forward described above for live checks. The fixtures
+fixtures, and the temporary Trino port-forward from [Local checks](#local-checks) for live checks. The fixtures
 prove inclusive low/exclusive high, empty ranges, lookup-only changes and joined values at or
 after high deferred into the following window. Expected rows are plain Python fixtures;
 the SELECT under test is the actual project SQL.
@@ -1352,26 +1314,79 @@ preserved. The temporary holds and definition pauses were released afterward (th
 predates DRAIN pauses, which now replace the holds). Validation
 checked all 11 pipelines and 108 tasks with zero failures/warnings.
 
-## Browser single sign-on
+## Measure and stop
 
-To enable optional browser SSO, set `Docs_site.External_url` to the public HTTPS origin
-in `project/craft-connector.yml`. Between `Docs_site` and `Object_stores`, add the
-following top-level section with the same origin before `/dex`.
+Pods need LimitedSwap, not only `failSwapOn: false`. `cluster.sh` mounts
+[`kubelet.conf`](infra/kubernetes/kubelet.conf), setting `memorySwap.swapBehavior: LimitedSwap`.
+Every workload has memory requests and limits. Idle-heavy sources have low requests; Trino
+requests 2.5 GiB against a 3 GiB limit to keep it resident.
 
-```yaml
-Auth:
-  Oidc_issuer: https://your-domain.example/dex  # value
-  Oidc_client_id: etl-craft  # value
-  Oidc_bind_by_email: true  # value
-  Browser_state_secret: BROWSER_STATE_SECRET  # variable
+```sh
+kubectl exec deploy/generator -- cat /sys/fs/cgroup/memory.swap.max
+sh infra/bootstrap/measure.sh idle
+# Run the three source batches above, then obtain a fresh metrics-server sample.
+sh infra/bootstrap/measure.sh batch
+k3d cluster stop support-insights
+# Resume the preserved cluster:
+k3d cluster start support-insights
 ```
 
-Run `sh infra/bootstrap/sso.sh https://your-domain.example`. The script registers the
-browser callback at `<origin>/ui/signin/callback` and retains `/device/callback` for CLI
-login. Forward the tunnel to the shared ingress that routes `/dex` to Dex and other
-paths to the UI. Dex's Google callback is `<origin>/dex/callback`.
+`memory.swap.max` must be greater than zero. Measurements include `kubectl top pods -A`,
+`free -h`, `/proc/swaps`, host free disk and node storage/image disk use. The S8.B observations below include ETL workload and the Beta task process.
 
-The script generates the browser state key once, publishes its Kubernetes secret, and
-mounts the team-written connector as supplied. Local test-user credentials are kept in
-ignored `.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the test
-user or Google, and return to the app. The CLI still uses device approval.
+## Measured on this workstation
+
+Measured on 2026-11-05 IST (2026-11-04 UTC), using package commit
+`4a2fda2a6a83790b373856f63410266504302ebf`. Beta generated 1,000 inputs plus 250 updates;
+run 43, ingestion attempt 381 loaded all 1,250 rows. All four partition items succeeded with
+`max_parallel=2`, within the 256 MiB agent/task container. Its cgroup recorded:
+
+| Beta ingestion observation | Measured value |
+|---|---:|
+| Memory peak | 200,548,352 bytes (191.3 MiB) |
+| Memory current after ingestion | 18,288,640 bytes (17.4 MiB) |
+| Container memory limit | 268,435,456 bytes (256 MiB) |
+| Swap current after ingestion | 63,168,512 bytes (60.2 MiB) |
+| `memory.swap.max` | 277,827,584 bytes |
+| OOM / OOM-kill events | 0 / 0 |
+
+The measured pod was `agent-ingestion-02-594bb4447f-gvwkx`, UID
+`c3e1d835-ec22-420f-b639-241150c40ec5`, running the pinned ingestion image. The peak covers
+its lifetime, including previous attempts and parent SDK imports. These are actual container
+measurements including agent and child, not task reservation estimates. The current ingestion
+deployments pass source-reader credentials to their task processes through the environment.
+
+The idle snapshot follows the Beta run and removal of the admin pod. The post-batch snapshot
+follows the three small client deliveries (runs 44–46). Both contain 33 pods and include all
+three PostgreSQL instances, two UI copies and twelve agents:
+
+| Observation | Idle | After client batches |
+|---|---:|---:|
+| `kubectl top pods -A`, summed working sets | 4,093 MiB | 4,917 MiB |
+| Host `free -h`, RAM used | 10 GiB | 11 GiB |
+| Host RAM available | 4.6 GiB | 3.7 GiB |
+| Host `free -h`, swap used | 9 GiB | 9.2 GiB |
+| NVMe swapfile used (`/proc/swaps`) | 0 | 0 |
+| Node persistent storage (`du -sh`) | 2.1G | 2.1G |
+| Node containerd storage (`du -sh`) | 11G | 11G |
+| Host filesystem used / available (`df -h`) | 182G / 280G | 183G / 280G |
+
+The active swap is zram; `memory.swap.max` was also positive in the generator in both
+snapshots. Pod working sets exclude swapped pages and are included in host RAM. Disk values
+retain the tools' human-readable units. A disk scan raced with containerd cleanup and was
+retried successfully; the table uses the completed snapshots.
+
+Validation: 14 local tests passed (six live checks skipped in that invocation); the separate
+five live pipeline oracles passed in 2.850 seconds and the Gamma duplicate check in 0.457
+seconds. Every candidate, including negative durations, reached PRE_ODS; only REJECT keys
+were excluded from ODS. The missing-agent INCOMPLETE records reached ODS. Setup run 34
+succeeded on 19 targets and reference run 35 on ten tasks. Original DS seed equality is
+checked independently against the legacy inserts; prior uploaded DS seeds stayed locked,
+and both replaceable seeds reported UNCHANGED on reapplication.
+
+Kafka replacement preserved the topic ID and all four end offsets (307, 150, 262, 531).
+An earlier parent-directory PVC mount was masked by the image's child volume, causing topic
+loss and a correctly refused stale offset. The corrected mount persists its `broker/` logs;
+local fixture replay used the audited `mark --offset` operation with a reason. No raw audit
+edits or watermark bypass were used. Attempt 89 was separately reconciled through merged
+package #325, recording PROCESS=ATTESTED and QUERIES=VERIFIED.
