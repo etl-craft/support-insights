@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Pin etl-craft to db97c2c (#557). Steward uploads keep a row's `CREATED_BY` as its creator and
+  stamp only `UPDATED_BY` (#552); validation scripts appear in the UI's source tab and the
+  catalog (#553); filelock, cross-spawn and minimatch carry their security fixes (#557).
+
 - Steward correction files with a header and no rows are refused at validation, naming the
   file, instead of being accepted and loading nothing.
 
