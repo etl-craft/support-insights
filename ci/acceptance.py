@@ -33,7 +33,9 @@ def cli(*args: str) -> dict:
     command = [*shlex.split(os.environ.get("ETL_CRAFT_CLI", "etl-craft")), *args, "--format", "json"]
     done = subprocess.run(command, capture_output=True, text=True)
     if done.returncode:
-        raise CheckFailed(f"etl-craft {' '.join(args)} exited {done.returncode}: {done.stderr.strip()[-400:]}")
+        error = CheckFailed(f"etl-craft {' '.join(args)} exited {done.returncode}: {done.stderr.strip()[-400:]}")
+        error.exit_code = done.returncode
+        raise error
     return json.loads(done.stdout)
 
 

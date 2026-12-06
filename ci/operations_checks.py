@@ -148,9 +148,20 @@ def load_alpha(name: str) -> None:
         raise CheckFailed(f"{ALPHA} run {run} ({name}) ended {ended['status']}; expected SUCCESS")
 
 
+LOCK_UNAVAILABLE = 14  # etl-craft's exit code when another attempt holds the target lock
+
+
 def erase(*flags: str) -> dict:
+    """Erase waits out Alpha's scheduled loads: a load holds the landing lock for minutes."""
     table, column, value = ERASED
-    return cli("erase", "--table", table, "--column", column, "--value", value, *flags)
+    for _ in range(20):
+        try:
+            return cli("erase", "--table", table, "--column", column, "--value", value, *flags)
+        except CheckFailed as error:
+            if getattr(error, "exit_code", None) != LOCK_UNAVAILABLE:
+                raise
+            last = error
+    raise CheckFailed(f"{table} stayed locked for 20 erase tries (30 s each): {last}")
 
 
 def present(tables: list[str]) -> dict[str, int]:
