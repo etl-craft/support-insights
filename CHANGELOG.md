@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `ci/operations_checks.py` proves task holds, cancellation, SQL watermarks and run parameters
+  by starting, holding and stopping SI_VIEWS and SI_DM runs. It refuses PROD; the e2e workflow
+  runs it on the disposable deployment. `build.sh` now checks that all five images reached the
+  k3d node, and the README's rollout steps resume unscheduled pipelines without `--then wait`,
+  restart the generator loops and say which runs PROD acceptance needs.
+
 - `ci/coverage_checks.py` runs sixteen read-only checks against the demo, PROD or disposable,
   and the e2e workflow adds their results to the release manifest. The README's coverage
   matrix names each row's check, the S8.F acceptance checks that already prove 9 more rows, and

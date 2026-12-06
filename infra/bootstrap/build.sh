@@ -27,6 +27,6 @@ docker build -f infra/ingestion.Dockerfile --build-arg "PROJECT_IMAGE=support-in
 docker build -f generators/Dockerfile -t "support-insights-generator:$commit" .
 k3d image import --mode direct -c support-insights "support-insights-etl:$commit" "support-insights-etl:$commit-ui" "support-insights-project:$commit" "support-insights-ingestion:$commit" "support-insights-generator:$commit"
 
-for image in "support-insights-project:$commit" "support-insights-ingestion:$commit" "support-insights-generator:$commit"; do
+for image in "support-insights-etl:$commit" "support-insights-etl:$commit-ui" "support-insights-project:$commit" "support-insights-ingestion:$commit" "support-insights-generator:$commit"; do
   docker exec k3d-support-insights-server-0 crictl inspecti "docker.io/library/$image" > /dev/null
 done
