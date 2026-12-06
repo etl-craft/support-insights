@@ -289,7 +289,9 @@ def generate_and_update_records(
                 new_doc["_id"] = f"{serial_number}-{native_id}"
                 new_doc["serial_number"] = serial_number
                 new_doc["record_id"] = native_id
-                new_doc["created_at"] = scenarios.STAMP if scenario_rows else datetime.now(timezone.utc)
+                # Every document, scenario rows included, is stamped now: the collection's TTL index
+                # expires documents two days after created_at, so an old stamp vanishes before loading.
+                new_doc["created_at"] = datetime.now(timezone.utc)
 
                 operations.append(
                     UpdateOne({"_id": new_doc["_id"]}, {"$set": new_doc},
