@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Pins etl-craft 352941f2 for #561, #565 and #566: the Engine DB mirror wrote 20 rows per Iceberg
+  commit, about 478 commits an hour on `aud_business_rules_results`. Each commit rewrites a
+  metadata file that lists every snapshot, so the lake grew by about 9.5 GB an hour and the
+  Iceberg catalog ran out of heap. Mirror batches now commit 1,000 rows in a few statements,
+  and Trino mirrors keep only their ten newest metadata files. Tables with a timestamp in
+  their primary key, such as `AUD_ERASURE_SUBJECTS`, clone again: before, every cycle stopped
+  there once an erasure was registered.
+
 - Alpha scenario documents are stamped with the delivery time instead of a fixed 2026-01-02. The
   source collection's TTL index expires documents two days after `created_at`, so MongoDB
   deleted every scenario document within a minute, before Alpha's load could read it.
