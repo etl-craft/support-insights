@@ -320,10 +320,6 @@ done
 `--then wait` skips the scheduled ticks missed while paused; it is refused for the unscheduled
 pipelines, which have no ticks to skip, so they resume without it.
 
-A new generator image replaces the generator pod, which stops the client loops. Start them
-again (see [Source bounds and batches](#source-bounds-and-batches)); without them Gamma's run waits for object events
-that never arrive and the client loads read no new rows.
-
 After one complete cycle, run the full default PROD acceptance. `s8f-runs` needs a successful
 run of every client, SI_DM, SI_REFERENCE and SI_VIEWS since the time given to `--since`: wait
 for the next six-hourly SI_DM run and a Gamma run to end, and run SI_REFERENCE and SI_VIEWS
@@ -986,9 +982,9 @@ kubectl exec deploy/generator -- python generators/client_beta_data_generator.py
 kubectl exec deploy/generator -- python generators/client_gamma_data_generator.py 1000
 ```
 
-For steady traffic, start each client's loop instead. The loops stop whenever the generator pod
-restarts (a cluster rebuild, a node restart), and the pipelines then read no new rows until
-they are started again. Start or stop one from [the generators page](http://generator.localhost:8080),
+For steady traffic, start each client's loop instead. The generator records which loops are
+started on its volume, so a pod restart (a rollout, a laptop reboot) resumes them; a stopped
+loop stays stopped. Start or stop one from [the generators page](http://generator.localhost:8080),
 or from the command line:
 
 ```sh
