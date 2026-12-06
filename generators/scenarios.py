@@ -1,8 +1,5 @@
 """Fixed source deliveries. Scenarios own ±90_000..90_099, below the generated sequence."""
 
-from datetime import datetime, timezone
-
-STAMP = datetime(2026, 1, 2, 12, tzinfo=timezone.utc)
 BASE = {
     "alpha": {
         "key": ("INTERACTION_ID", 90000),

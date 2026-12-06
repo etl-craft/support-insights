@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Alpha scenario documents are stamped with the delivery time instead of a fixed 2026-01-02. The
+  source collection's TTL index expires documents two days after `created_at`, so MongoDB
+  deleted every scenario document within a minute, before Alpha's load could read it.
+
 - Alpha's load reads up to 5,000 documents a run instead of 1,000. The loops write about
   5,500 documents an hour and Alpha read at most 4,000, so its backlog only grew: on
   2026-12-06 it was 12,600 documents, about three hours of delay.
