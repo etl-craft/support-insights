@@ -63,8 +63,8 @@ kubectl patch configmap support-insights-environment --type merge \
 kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
 kubectl rollout status deployment/etl-craft-controller --timeout=300s
 kubectl rollout status deployment/etl-craft-ui --timeout=300s
-# The catalog shows its last build, and a new deployment has none: build it now that SI_SETUP and
-# SI_REFERENCE created the warehouse tables, as the deploy workflow does after every change.
+# Deploy and controller start build the catalog; once SI_SETUP and SI_REFERENCE created the
+# warehouse tables, rebuild it with the warehouse comparison, as the deploy workflow does.
 $cli lineage --re-parse > /dev/null
 $cli generate-docs --with-warehouse
 # Gamma has no schedule: each run starts the next (AUTO_RESTART_CONDITION), so start the first.
