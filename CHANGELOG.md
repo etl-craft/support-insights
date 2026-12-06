@@ -6,6 +6,7 @@
   and the e2e workflow adds their results to the release manifest. The README's coverage
   matrix names each row's check, the S8.F acceptance checks that already prove 9 more rows, and
   the package evidence for the 6 rows one stack cannot show.
+
 - Pin etl-craft to db97c2c (#557). Steward uploads keep a row's `CREATED_BY` as its creator and
   stamp only `UPDATED_BY` (#552); validation scripts appear in the UI's source tab and the
   catalog (#553); filelock, cross-spawn and minimatch carry their security fixes (#557).
