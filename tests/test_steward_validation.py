@@ -50,6 +50,17 @@ class StewardValidation(unittest.TestCase):
                 )
             )
 
+    def test_header_only_file_is_refused(self):
+        from etl_craft.scripting import PermanentError
+
+        header = ["support_area_id", "support_area_name", "source_id", "description", "is_active"]
+        task = SimpleNamespace(
+            upload=SimpleNamespace(file_name="empty.csv"),
+            reader=SimpleNamespace(rows=lambda **kw: iter([tuple(header)])),
+        )
+        with self.assertRaisesRegex(PermanentError, "empty.csv: header only, no rows"):
+            self.validator("support_areas")(task)
+
     def test_optional_locked_header_is_accepted(self):
         self.validator("customer_types")(
             self.task(

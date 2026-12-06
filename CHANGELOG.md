@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Steward correction files with a header and no rows are refused at validation, naming the
+  file, instead of being accepted and loading nothing.
+
 - The connector names its project again (`Orchestration.Project: support_insights`). Engine
   paths that pin a published connector read the project from it.
 

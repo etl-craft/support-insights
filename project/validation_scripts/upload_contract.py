@@ -47,6 +47,10 @@ def validate_rows(task, columns, keys):
                 f"{task.upload.file_name}: row {number}, key={key!r}; expected a nonempty unique {keys}; correct the key and upload again"
             )
         seen.add(key)
+    if not seen:
+        raise PermanentError(
+            f"{task.upload.file_name}: header only, no rows; expected at least one correction row; upload a file with the rows to correct"
+        )
 
 
 def typed_value(value, kind):
