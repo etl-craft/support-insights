@@ -132,7 +132,17 @@ def deliver(client: str, scenario: str) -> None:
 
 
 def load_alpha(name: str) -> None:
-    run = start_run(ALPHA, key(name), f"S8.H erasure check: {name}")
+    """Run Alpha once under a fresh key. A scheduled run already in progress leaves ours QUEUED,
+    and the controller admits it when that run ends, so follow it by its key."""
+    run_key = key(name)
+    try:
+        run = start_run(ALPHA, run_key, f"S8.H erasure check: {name}")
+    except CheckFailed:
+        entries = cli("history", "--pipeline-code", ALPHA, "--all", "--limit", "20")["entries"]
+        queued = [e["pipeline_run_id"] for e in entries if e["run_key"] == run_key and e["status"] == "QUEUED"]
+        if not queued:
+            raise
+        run = queued[0]
     ended = await_end(ALPHA, run)
     if ended["status"] != "SUCCESS":
         raise CheckFailed(f"{ALPHA} run {run} ({name}) ended {ended['status']}; expected SUCCESS")
