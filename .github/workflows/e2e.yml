@@ -68,6 +68,12 @@ jobs:
           PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
             ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes" \
             python3 ci/acceptance.py results --since "$STARTED_AT" --target disposable
+      - name: Coverage checks
+        if: always() && steps.fresh.outcome == 'success'
+        run: |
+          PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
+            ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights" \
+            python3 ci/coverage_checks.py results --since "$STARTED_AT"
       - name: Collect the catalog and run logs
         if: always() && steps.fresh.outcome == 'success'
         run: |
