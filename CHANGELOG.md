@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The generator remembers which client loops are started and resumes them when its pod
+  restarts, after a rollout or a laptop reboot. Before, every restart stopped them, Gamma's
+  run waited for events that never came and the client loads read no new rows.
+
 - `ci/operations_checks.py` proves task holds, cancellation, SQL watermarks and run parameters
   by starting, holding and stopping SI_VIEWS and SI_DM runs. It refuses PROD; the e2e workflow
   runs it on the disposable deployment. `build.sh` now checks that all five images reached the

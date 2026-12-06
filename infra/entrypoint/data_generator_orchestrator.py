@@ -199,7 +199,41 @@ def ensure_db_schema(conn: sqlite3.Connection) -> None:
             log_file          TEXT
         );
         """)
+    # The loops an operator started, so a pod restart (reboot, rollout) resumes them.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS loop_intent (
+            script_name TEXT PRIMARY KEY,
+            running     INTEGER NOT NULL
+        );
+        """)
     conn.commit()
+
+
+def remember_loop(conn: sqlite3.Connection, script_name: str, running: bool) -> None:
+    """Record whether ``script_name``'s loop should run, across restarts."""
+    conn.execute(
+        "INSERT INTO loop_intent (script_name, running) VALUES (?, ?) "
+        "ON CONFLICT (script_name) DO UPDATE SET running = excluded.running",
+        (script_name, int(running)),
+    )
+    conn.commit()
+
+
+def start_loop(script_name: str, status_map: Dict[str, Dict[str, Any]], conn: sqlite3.Connection) -> None:
+    SCRIPT_LOGGER.info("Starting %s", script_name)
+    status_map[script_name]["running"] = True
+    status_map[script_name]["task"] = asyncio.create_task(script_runner(script_name, status_map, conn))
+
+
+def resume_loops(status_map: Dict[str, Dict[str, Any]], conn: sqlite3.Connection) -> List[str]:
+    """Start every loop that was running when the pod last stopped."""
+    wanted = [row[0] for row in conn.execute("SELECT script_name FROM loop_intent WHERE running = 1")]
+    for name in wanted:
+        if name in status_map:
+            start_loop(name, status_map, conn)
+        else:
+            SCRIPT_LOGGER.error("Cannot resume %s: no such generator script; stop it to clear the record", name)
+    return [name for name in wanted if name in status_map]
 
 
 def init_sqlite_db(db_file: str) -> sqlite3.Connection:
@@ -826,13 +860,14 @@ async def toggle_handler(request: web.Request) -> web.Response:
     if action not in {"start", "stop"}:
         raise web.HTTPBadRequest(text=f"Invalid action: {action}")
 
+    if action == "start":
+        remember_loop(db_conn, script_name, True)
     if action == "start" and not status_map[script_name]["running"]:
-        SCRIPT_LOGGER.info("Starting %s", script_name)
-        status_map[script_name]["running"] = True
-        status_map[script_name]["task"] = asyncio.create_task(
-            script_runner(script_name, status_map, db_conn))
+        start_loop(script_name, status_map, db_conn)
         return web.Response(text="Script started")
 
+    if action == "stop":
+        remember_loop(db_conn, script_name, False)
     if action == "stop" and status_map[script_name]["running"]:
         SCRIPT_LOGGER.info("Stopping %s", script_name)
         status_map[script_name]["running"] = False
@@ -965,6 +1000,9 @@ async def main() -> None:
                             traceback.format_exc())
         db_conn.close()
         sys.exit(1)
+
+    resumed = resume_loops(script_status, db_conn)
+    SCRIPT_LOGGER.info("Resumed loops: %s", ", ".join(resumed) or "none")
 
     # keep event loop alive; log heartbeat hourly
     try:
