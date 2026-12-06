@@ -305,11 +305,29 @@ and check the connector profile and the project's type, name, and governance. Re
 pipelines through the same API and record the resume control IDs.
 
 ```sh
-etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
-  --then wait --reason 'Resume after Support Insights PROD verification' --format json
+reason='Resume after Support Insights PROD verification'
+for pipeline in SI_CLIENT_ALPHA SI_CLIENT_BETA SI_DM SI_MAINTENANCE; do
+  etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
+    --pipeline-code "$pipeline" --then wait --reason "$reason" --format json
+done
+for pipeline in SI_CLIENT_GAMMA SI_REFERENCE SI_SETUP SI_STEWARD_BUSINESS SI_STEWARD_DS_AGENTS \
+    SI_STEWARD_DS_CUSTOMER_TYPES SI_STEWARD_DS_SUPPORT_AREAS SI_VIEWS; do
+  etl-craft --api "$ETL_CRAFT_API" --project support_insights --yes resume \
+    --pipeline-code "$pipeline" --reason "$reason" --format json
+done
 ```
 
-After one complete cycle, run the full default PROD acceptance. Record the run IDs and
+`--then wait` skips the scheduled ticks missed while paused; it is refused for the unscheduled
+pipelines, which have no ticks to skip, so they resume without it.
+
+A new generator image replaces the generator pod, which stops the client loops. Start them
+again (see [Source bounds and batches](#source-bounds-and-batches)); without them Gamma's run waits for object events
+that never arrive and the client loads read no new rows.
+
+After one complete cycle, run the full default PROD acceptance. `s8f-runs` needs a successful
+run of every client, SI_DM, SI_REFERENCE and SI_VIEWS since the time given to `--since`: wait
+for the next six-hourly SI_DM run and a Gamma run to end, and run SI_REFERENCE and SI_VIEWS
+once by hand. Record the run IDs and
 timings. If the rollout or acceptance fails, restore the backed-up configuration, Secrets,
 image references, and bootstrap state. Replace the affected pods so they load the previous
 Secret versions, verify the restored deployment, and resume the pipelines.
@@ -531,6 +549,29 @@ PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
 Each check writes `results/scenarios/<id>.json`, which `ci/manifest.py` adds to the release
 manifest. `--check ID` runs one; `--since` bounds the runs judged (default: the last 24 hours).
 
+### Run-control checks
+
+`ci/operations_checks.py` starts, holds and stops runs, so it refuses PROD and needs
+`--target disposable` (the e2e workflow runs it last). It uses SI_VIEWS, whose two views are
+idempotent, and SI_DM, whose stored watermark makes extra runs safe, and resumes every pause it
+makes:
+
+- `s8h-task-hold`: a task paused with `--outcome SKIPPED` is SKIPPED in the next run while the
+  other view task succeeds; after resume, the next run runs it.
+- `s8h-cancellation`: stopping one SI_DM run while its task is held ends only that run, and the
+  stored `ods_to_dm` watermark does not move.
+- `s8h-run-parameters`: a `--param ods_to_dm.WATERMARK_START=...` override is recorded on its
+  run, and the stored checkpoint still decides the window.
+
+```sh
+PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
+  ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes" \
+  python3 ci/operations_checks.py results --target disposable
+```
+
+The stopped SI_DM run stays in the history: a later `s8f-runs` reports it until `--since`
+starts after it.
+
 ## Scenarios
 
 Use the [workstation versions](#workstation-and-versions), the package in
@@ -706,7 +747,7 @@ need separate runs with their provider credentials.
 | Repair consumption | [S3.E][S3.E-item] | open | open | A repaired upstream revision is consumed only when enabled | open |
 | Backfills | [S7.X][S7.X-item] | Disposable demo | Acceptance check | Late changes fall into the next committed publication window | `s8f-window` |
 | Retry classification | [S5.W][S5.W-item] | open | open | Transient failures retry; permanent failures retain their cause | open |
-| Task and pipeline cancellation | [S5.D][S5.D-item] | open | open | Only the selected execution ends | open |
+| Task and pipeline cancellation | [S5.D][S5.D-item] | Live demo | Run-control check | Only the selected execution ends | `s8h-cancellation` |
 | Explain and status | [S4.F][S4.F-item] | open | open | The waiting run reports its unmet condition | open |
 | CLI/API/UI action parity | [S5.AA][S5.AA-item] | open | open | The same actor receives the same decision and one audit entry | open |
 | CLI JSON and exit codes | [S4.A][S4.A-item] | Live demo | Coverage check | Output fields and error classes match the published contracts | `s8h-cli-contracts` |
@@ -718,16 +759,16 @@ need separate runs with their provider credentials.
 | Deployment profiles | [S5.T][S5.T-item] | Live demo | Coverage check | Local and queued deployments expose their actual capacity | `s8h-agents` |
 | Bundle pinning | [S5.F][S5.F-item] | Live demo | Coverage check | Retry reads the project revision bound at admission | `s8h-bundles`; retry case open |
 | Multiple projects | [S5.G][S5.G-item] | open | open | One project's actors cannot read another project's run data | open |
-| SQL watermarks | [S5.L][S5.L-item] | open | open | Only successful attempts advance their typed offset | open |
+| SQL watermarks | [S5.L][S5.L-item] | Live demo | Run-control check | Only successful attempts advance their typed offset | `s8h-cancellation` |
 | Source definitions and lineage | [S5.N][S5.N-item] | Disposable demo | Acceptance check | Catalog edges match source-to-target columns | `s8f-catalog` |
 | Catalog gaps | [S5.P][S5.P-item] | open | open | Missing documentation and lineage identify the affected object | open |
 | Configuration files and export | [S7.AF][S7.AF-item] | Live demo | Coverage check | Deploy merges rows by key and export retains their identity | `s8h-config-history`; export open |
 | Config history | [S7.Z][S7.Z-item] | Live demo | Coverage check | Actor and typed before/after values survive a permitted edit | `s8h-config-history`; before/after values open |
 | Project migrations | [S7.AG][S7.AG-item] | open | open | Each project applies only its own scripts once | open |
 | SCD human overwrite protection | [S7.AM][S7.AM-item] | open | open | Machine updates preserve locked human values across warehouses | open |
-| Standing task holds | [S7.AB][S7.AB-item] | open | open | Held work resumes only as requested | open |
+| Standing task holds | [S7.AB][S7.AB-item] | Live demo | Run-control check | Held work resumes only as requested | `s8h-task-hold` |
 | Scoped operator controls | [S5.Q][S5.Q-item] | open | open | A task-scoped mark affects the selected task | open |
-| Run parameters | [S5.Q.4][road] | open | open | The bound parameter values appear on the run | open |
+| Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
 | Pipeline triggers | [S5.AC][S5.AC-item] | open | open | A retry reuses the admitted child identity | open |
