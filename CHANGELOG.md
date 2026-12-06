@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Pin etl-craft to 04aa33ac (#548): deploy applies config to the selected project when the
+  connector names none, and deploy and controller start build the catalog automatically.
+
 - The config files carry every package column. Every table and column has documentation.
   Pipelines have SLAs taken from measured PROD durations, and alert tasks subscribe to
   `SLA_BREACH` and `LOST` as well as `FAILURE`. UAT and PROD enforce SLAs; DEV and SIT do not.
