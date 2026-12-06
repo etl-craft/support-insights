@@ -558,6 +558,12 @@ makes:
   stored `ods_to_dm` watermark does not move.
 - `s8h-run-parameters`: a `--param ods_to_dm.WATERMARK_START=...` override is recorded on its
   run, and the stored checkpoint still decides the window.
+- `s8h-erasure`: the `erasure_resend` scenario delivers Alpha interaction 90035 and loads it.
+  The check erases it from `lnd.client_alpha_cs_data.interaction_id`, resends it and loads again.
+  It must be gone from every table the erasure covers (landing, PRS, CDC) after both steps. The
+  entry stays active; the next check lifts it first. PRE_ODS and ODS build the business key with
+  an expression, so erasure reports them as boundaries and the key stays there from the first
+  delivery.
 
 ```sh
 PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
@@ -612,6 +618,7 @@ advances on each delivery. The fixture fixes the business values and contact tim
 | `load_reject` | 90027, 90028 | Non-numeric handle time on 90027 goes to the reject table. The valid companion loads at the 50% limit |
 | `load_reject_over_limit` | 90029 | Separate single-row batch. The append fails and retains the reject. The `:2` delivery supplies the corrected duration |
 | `reject_table_spike` | 90030–90034 | Separate batch of five keys, each with a negative duration (copies of one key would stage as one row). Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
+| `erasure_resend` | 90035 | Delivered twice, in its own batch. The `s8h-erasure` check erases the key between the deliveries, so the resend is never written to the tables erasure covers |
 
 The twelve field suffixes, in key order, are `agent_id`, `interaction_date`, `support_area_id`,
 `interaction_status`, `interaction_type`, `customer_type_id`, `handle_time`, `work_time`,
@@ -801,7 +808,7 @@ need separate runs with their provider credentials.
 | Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
 | Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
 | Pipeline/run/task details | [S7.AX][S7.AX-item] | open | open | Selected task attempts and their logs agree | open |
-| Personal-data erasure | [S7.U][S7.U-item] | open | open | Registered keys are removed again after a source resend | open |
+| Personal-data erasure | [S7.U][S7.U-item] | Live demo | Run-control check | Registered keys are removed again after a source resend | `s8h-erasure` |
 | Lineage re-parse | [S7.AZ][S7.AZ-item] | open | open | Re-parsing updates lineage without initiating a run | open |
 | Incident handoff | [S7.BC][S7.BC-item] | open | open | Incident details identify the failed attempt and remedy | open |
 | Scoped catalog reads | [S7.BF][S7.BF-item] | open | open | Authorization filters both object pages and lineage traversal | open |

@@ -10,6 +10,10 @@
   their primary key, such as `AUD_ERASURE_SUBJECTS`, clone again: before, every cycle stopped
   there once an erasure was registered.
 
+- `s8h-erasure` proves standing personal-data erasure: a new `erasure_resend` scenario delivers
+  interaction 90035 twice, and the key stays out of landing, PRS and CDC after it is erased and
+  resent.
+
 - Alpha scenario documents are stamped with the delivery time instead of a fixed 2026-01-02. The
   source collection's TTL index expires documents two days after `created_at`, so MongoDB
   deleted every scenario document within a minute, before Alpha's load could read it.

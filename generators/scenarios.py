@@ -49,7 +49,7 @@ BASE = {
 }
 FOLLOWUPS = ("replay", "late_update", "deletion", "correction")
 # Keep failing cases and the explicit refresh of existing keys out of mixed batches.
-ISOLATED = ("load_reject_over_limit", "reject_table_spike", "steward_refresh")
+ISOLATED = ("load_reject_over_limit", "reject_table_spike", "steward_refresh", "erasure_resend")
 
 
 def catalog(client):
@@ -115,6 +115,8 @@ def catalog(client):
                 ]
             ],
             "reject_table_spike": [[row(key, handle_time=negative) for key in range(90030, 90035)]],
+            # Delivered, erased, then sent again: the resend must not be written anywhere erasure covers.
+            "erasure_resend": [[row(90035)], [row(90035)]],
         }
     )
     return cases
@@ -128,7 +130,7 @@ def select(parser, client):
         choices=[
             *cases,
             "all",
-            *(name + ":2" for name in (*FOLLOWUPS, "load_reject_over_limit", "all")),
+            *(name + ":2" for name in (*FOLLOWUPS, "load_reject_over_limit", "erasure_resend", "all")),
         ],
         help="Named source batch; :2 emits its later delivery",
     )
