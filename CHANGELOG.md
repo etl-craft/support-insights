@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Pins etl-craft c7b12d14 (#568): the erasure coverage cache keeps one entry per deploy, so
+  SQL writes stop timing out on erasure-filter lookups whichever pipeline's run asks.
+
 - Pins etl-craft 96207140 (#567). SQL writes no longer time out with "agent API unavailable"
   once a key is erased: the API re-traced the project's lineage for every write. The nine
   `ALERT_ON` alerts no longer appear at the start of every run; they send from their own alert
