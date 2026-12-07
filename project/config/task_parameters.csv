@@ -212,6 +212,11 @@ SI_CLIENT_ALPHA,alpha_failure_alert,ALERT_ON,FAILURE|SLA_BREACH|LOST,Y
 SI_CLIENT_ALPHA,alpha_failure_alert,POOL,warehouse,Y
 SI_CLIENT_ALPHA,alpha_failure_alert,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_ALPHA,alpha_failure_alert,CPU_REQUEST,1,Y
+SI_CLIENT_ALPHA,alpha_source_alert,ALERT_CHANNEL,support_team,Y
+SI_CLIENT_ALPHA,alpha_source_alert,ALERT_SUBJECT,$$pipeline_code: the MongoDB load failed,Y
+SI_CLIENT_ALPHA,alpha_source_alert,POOL,warehouse,Y
+SI_CLIENT_ALPHA,alpha_source_alert,MEMORY_REQUEST_MB,128,Y
+SI_CLIENT_ALPHA,alpha_source_alert,CPU_REQUEST,1,Y
 SI_SETUP,setup_lnd_client_beta_cs_data,SQL_ACTION,SETUP_TABLE,Y
 SI_SETUP,setup_lnd_client_beta_cs_data,SETUP_FOR,APPEND_TABLE,Y
 SI_SETUP,setup_lnd_client_beta_cs_data,POOL,warehouse,Y
@@ -747,6 +752,7 @@ SI_CLIENT_ALPHA,alpha_preods_to_ods_agents,DOCUMENTATION,"Merges the rows select
 SI_CLIENT_ALPHA,alpha_preods_to_ods_support_areas,DOCUMENTATION,"Merges the rows selected from ds.support_areas, pre_ods.customer_support_stage into ods.support_areas, keyed by support_area_id: a changed row overwrites its current value and a new key is inserted.",Y
 SI_CLIENT_ALPHA,alpha_preods_to_ods_customer_types,DOCUMENTATION,"Merges the rows selected from ds.customer_types, pre_ods.customer_support_stage into ods.customer_types, keyed by customer_type_id: a changed row overwrites its current value and a new key is inserted.",Y
 SI_CLIENT_ALPHA,alpha_failure_alert,DOCUMENTATION,Sends email through the support_team channel when the pipeline ends FAILED.,Y
+SI_CLIENT_ALPHA,alpha_source_alert,DOCUMENTATION,"Condition alert: emails the support_team channel inside the run when the MongoDB load fails for good, naming the condition and the values read.",Y
 SI_SETUP,setup_lnd_client_beta_cs_data,DOCUMENTATION,"Creates lnd.client_beta_cs_data when it does not exist, with the audit columns of APPEND_TABLE; an existing table is left as it is.",Y
 SI_CLIENT_BETA,beta_source_to_lnd,DOCUMENTATION,"Reads new records from kafka.client-beta with python_scripts/kafka_to_lnd.py publishes them as one landing batch to lnd.client_beta_cs_data, stamped with this run's PIPELINE_RUN_ID.",Y
 SI_SETUP,setup_prs_client_beta_cs_data,DOCUMENTATION,"Creates prs.client_beta_cs_data when it does not exist, with the audit columns of SCD2_MERGE; an existing table is left as it is.",Y

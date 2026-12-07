@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Pins etl-craft 96207140 (#567). SQL writes no longer time out with "agent API unavailable"
+  once a key is erased: the API re-traced the project's lineage for every write. The nine
+  `ALERT_ON` alerts no longer appear at the start of every run; they send from their own alert
+  run after the run ends. The new `alpha_source_alert` is a condition alert on
+  `alpha_source_to_lnd.FAILED` that mails inside the run.
+
 - Pins etl-craft 352941f2 for #561, #565 and #566: the Engine DB mirror wrote 20 rows per Iceberg
   commit, about 478 commits an hour on `aud_business_rules_results`. Each commit rewrites a
   metadata file that lists every snapshot, so the lake grew by about 9.5 GB an hour and the
