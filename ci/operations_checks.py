@@ -9,6 +9,7 @@ watermark makes extra runs safe. Each check leaves every pause it made resumed.
 
 import argparse
 import json
+import subprocess
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -23,6 +24,7 @@ from acceptance import (
     signal,
     start_run,
     tasks_of,
+    trino,
 )
 
 VIEWS, DM = "SI_VIEWS", "SI_DM"
@@ -117,10 +119,84 @@ def check_run_parameters() -> dict:
     return {"runs": 1}
 
 
+ALPHA = "SI_CLIENT_ALPHA"
+ERASED = ("warehouse.lnd.client_alpha_cs_data", "interaction_id", "90035")
+
+
+def deliver(client: str, scenario: str) -> None:
+    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
+                           f"generators/client_{client}_data_generator.py", "--scenario", scenario],
+                          capture_output=True, text=True, check=False)
+    if done.returncode:
+        raise CheckFailed(f"the {client} generator could not deliver {scenario}: {done.stderr.strip()[-300:]}")
+
+
+def load_alpha(name: str) -> None:
+    """Run Alpha once under a fresh key. A scheduled run already in progress leaves ours QUEUED,
+    and the controller admits it when that run ends, so follow it by its key."""
+    run_key = key(name)
+    try:
+        run = start_run(ALPHA, run_key, f"S8.H erasure check: {name}")
+    except CheckFailed:
+        entries = cli("history", "--pipeline-code", ALPHA, "--all", "--limit", "20")["entries"]
+        queued = [e["pipeline_run_id"] for e in entries if e["run_key"] == run_key and e["status"] == "QUEUED"]
+        if not queued:
+            raise
+        run = queued[0]
+    ended = await_end(ALPHA, run)
+    if ended["status"] != "SUCCESS":
+        raise CheckFailed(f"{ALPHA} run {run} ({name}) ended {ended['status']}; expected SUCCESS")
+
+
+LOCK_UNAVAILABLE = 14  # etl-craft's exit code when another attempt holds the target lock
+
+
+def erase(*flags: str) -> dict:
+    """Erase waits out Alpha's scheduled loads: a load holds the landing lock for minutes."""
+    table, column, value = ERASED
+    for _ in range(20):
+        try:
+            return cli("erase", "--table", table, "--column", column, "--value", value, *flags)
+        except CheckFailed as error:
+            if getattr(error, "exit_code", None) != LOCK_UNAVAILABLE:
+                raise
+            last = error
+    raise CheckFailed(f"{table} stayed locked for 20 erase tries (30 s each): {last}")
+
+
+def present(tables: list[str]) -> dict[str, int]:
+    column, value = ERASED[1:]
+    return {t: int(trino(f"SELECT count(*) AS n FROM {t} WHERE {column} = '{value}'")[0]["n"]) for t in tables}
+
+
+def check_erasure() -> dict:
+    """Personal-data erasure: a registered key leaves every covered table and stays out after a resend."""
+    preview = erase("--dry-run", "--reason", "S8.H erasure preview")["tables"]
+    mine = preview[0]["key_hmac"]
+    if any(e["key_hmac"] == mine and e["active_flag"] == "Y" for e in cli("erase", "--list")["entries"]):
+        erase("--lift", "--reason", "S8.H erasure check: start from a delivered key")
+    deliver("alpha", "erasure_resend")
+    load_alpha("erasure-first")
+    covered = [t["table"] for t in preview]
+    if not present(covered)[covered[-1]]:
+        raise CheckFailed(f"key {ERASED[2]} did not reach {covered[-1]} before erasure; expected the first delivery loaded")
+    result = erase("--reason", "S8.H erasure of a generated scenario key")
+    after_erase = present(covered)
+    deliver("alpha", "erasure_resend:2")
+    load_alpha("erasure-resend")
+    after_resend = present(covered)
+    if any(after_erase.values()) or any(after_resend.values()):
+        raise CheckFailed(f"key {ERASED[2]} rows after erasure {after_erase}, after the resend {after_resend}; "
+                          "expected none in every covered table")
+    return {"covered_tables": len(covered), "unfollowed": len(result.get("unfollowed") or []),
+            "deleted_rows": sum(t["rows"] for t in result["tables"])}
+
+
 CHECKS: dict[str, Callable[[], dict]] = {
     "s8h-task-hold": check_task_hold,
     "s8h-cancellation": check_cancellation,
     "s8h-run-parameters": check_run_parameters,
+    "s8h-erasure": check_erasure,
 }
 
 
