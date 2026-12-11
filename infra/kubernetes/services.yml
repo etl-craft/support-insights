@@ -343,6 +343,17 @@ spec:
             memory: 512Mi
         ports:
         - containerPort: 8181
+        # Loading a table reads its metadata from MinIO. The fixture's shared S3 client can
+        # shut down ("Connection pool shut down") and never recover; every catalog call then
+        # hangs about ten minutes. This probe restarts the pod when that happens.
+        livenessProbe:
+          httpGet:
+            path: /v1/namespaces/prs/tables/client_gamma_cs_data
+            port: 8181
+          initialDelaySeconds: 120
+          periodSeconds: 60
+          timeoutSeconds: 15
+          failureThreshold: 3
         env:
         - name: CATALOG_WAREHOUSE
           value: s3://warehouse/
