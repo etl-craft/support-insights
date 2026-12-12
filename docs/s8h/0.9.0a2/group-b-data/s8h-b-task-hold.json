@@ -1,0 +1,13 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-task-hold",
+  "outcome": "passed",
+  "counts": {
+    "held": 1,
+    "resumed": 1
+  },
+  "runs": [
+    52,
+    53
+  ]
+}

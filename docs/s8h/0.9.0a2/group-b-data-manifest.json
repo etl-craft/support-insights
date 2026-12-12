@@ -1,0 +1,62 @@
+{
+  "demo_commit": "7228b6a36269b4141a3c2c6f12a9b924e3923dc1",
+  "wheel_sha256": "b2ee1cc9ca4e47d91effba84f45f100ab1ab2afabb339059aa4499af90e149fd",
+  "started_at": "2026-12-12T15:14:41Z",
+  "ended_at": "2026-12-12T15:22:41Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-backfill",
+      "outcome": "passed",
+      "counts": {
+        "backfill_days": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-cancellation",
+      "outcome": "passed",
+      "counts": {
+        "cancelled": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-rename",
+      "outcome": "failed",
+      "counts": {
+        "failures": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-task-hold",
+      "outcome": "passed",
+      "counts": {
+        "held": 1,
+        "resumed": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-transactions-erasure",
+      "outcome": "passed",
+      "counts": {
+        "drop": 1,
+        "anonymize": 1,
+        "controls": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-data"
+      ]
+    }
+  ]
+}

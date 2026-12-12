@@ -528,19 +528,36 @@ makes:
   an expression, so erasure reports them as boundaries and the key stays there from the first
   delivery.
 
-With etl-craft 0.9.0a2, register every independent feed carrying an identifier. The demo's
-`erasure_resend` scenario keeps the default `DROP` action for Alpha interactions. A transactions
-feed that needs to retain non-personal amounts can clear just the customer identifier. For
-example, if you add `warehouse.lnd.transactions` to this project:
+### Live operations on generated transactions
 
-```bash
-etl-craft --api "$ETL_CRAFT_API" erase --project support_insights --table warehouse.lnd.transactions \
-  --column customer_id --value KEY --reason 'customer erasure request' --action ANONYMIZE
+The live walkthrough only writes the synthetic `warehouse.lnd.transactions` table and controls
+runs of `SI_S8H_TRANSACTIONS`. Deploy the project revision that includes the fixture, then create its
+table with the setup task if bootstrap has already run. Use the API address, kubeconfig and
+authorized operator credentials for the demo.
+
+```sh
+export KUBECONFIG="$PWD/.state/kubeconfig"
+export PATH="$PWD/.state/cli/venv/bin:$PATH"
+export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
+export ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes"
+$ETL_CRAFT_CLI run --pipeline-code SI_SETUP --task-code setup_lnd_transactions --standalone \
+  --reason 'S8.H create the generated transactions fixture'
+python3 tests/run_group_b_data.py results \
+  --check s8h-b-transactions-erasure --check s8h-b-task-hold \
+  --check s8h-b-cancellation --check s8h-b-rename --check s8h-b-backfill
 ```
 
-Use a nullable `customer_id` and ensure the remaining transaction fields carry no personal data.
-The initial erasure still deletes existing matches through lineage. Future writes to this
-transaction table keep the row and store NULL for the registered identifier.
+The erasure check registers both `DROP` and `ANONYMIZE` on generated customer IDs. The initial
+erasure deletes existing matches. The replay must keep the anonymized transaction amount with
+a NULL `customer_id`, drop the other transaction, and leave the control row present. The check
+lifts its registrations after inspecting the replay. Register each independently written table
+that carries an identifier.
+
+The hold check resumes the fixture task after checking the held outcome. Cancellation requests
+target one generated run ID. Rename restores the original task code after checking identity.
+The backfill check uses one date and records the resulting run ID.
+
+[Live data operation evidence](docs/s8h/0.9.0a2/group-b-data-manifest.json) records these calls against the rebuilt 0.9.0a2 demo.
 
 ```sh
 PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
@@ -732,9 +749,9 @@ need separate runs with their provider credentials.
 | Cross-project conditions | [S7.BE][S7.BE-item] | open | open | Only authorized project references can satisfy the condition | open |
 | File waits | [S5.M][S5.M-item] | Disposable demo | Acceptance check | One settled delivery releases a wait without taking an agent slot | `s8f-events` |
 | Repair consumption | [S3.E][S3.E-item] | open | open | A repaired upstream revision is consumed only when enabled | open |
-| Backfills | [S7.X][S7.X-item] | Disposable demo | Acceptance check | Late changes fall into the next committed publication window | `s8f-window` |
+| Backfills | [S7.X][S7.X-item] | Generated transactions and disposable demo | [Live backfill](tests/run_group_b_data.py) and [window][accept] | One dated generated run succeeds. The late-data publication window is a separate check. | `s8h-b-backfill`; `s8f-window` live coverage open |
 | Retry classification | [S5.W][S5.W-item] | open | open | Transient failures retry; permanent failures retain their cause | open |
-| Task and pipeline cancellation | [S5.D][S5.D-item] | Live demo | Run-control check | Only the selected execution ends | `s8h-cancellation` |
+| Task and pipeline cancellation | [S5.D][S5.D-item] | Generated transactions | [Live cancellation](tests/run_group_b_data.py) | The selected generated run ends CANCELLED | `s8h-b-cancellation`; isolation from other active runs remains open |
 | Explain and status | [S4.F][S4.F-item] | open | open | The waiting run reports its unmet condition | open |
 | CLI/API/UI action parity | [S5.AA][S5.AA-item] | open | open | The same actor receives the same decision and one audit entry | open |
 | CLI JSON and exit codes | [S4.A][S4.A-item] | Live demo | Coverage check | Output fields and error classes match the published contracts | `s8h-cli-contracts` |
@@ -753,7 +770,7 @@ need separate runs with their provider credentials.
 | Config history | [S7.Z][S7.Z-item] | Live demo | Coverage check | Actor and typed before/after values survive a permitted edit | `s8h-config-history`; before/after values open |
 | Project migrations | [S7.AG][S7.AG-item] | open | open | Each project applies only its own scripts once | open |
 | SCD human overwrite protection | [S7.AM][S7.AM-item] | open | open | Machine updates preserve locked human values across warehouses | open |
-| Standing task holds | [S7.AB][S7.AB-item] | Live demo | Run-control check | Held work resumes only as requested | `s8h-task-hold` |
+| Standing task holds | [S7.AB][S7.AB-item] | Generated transactions | [Live hold and resume](tests/run_group_b_data.py) | A held task is SKIPPED. A new run after resume completes. | `s8h-b-task-hold` |
 | Scoped operator controls | [S5.Q][S5.Q-item] | open | open | A task-scoped mark affects the selected task | open |
 | Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
@@ -776,7 +793,7 @@ need separate runs with their provider credentials.
 | Refresh and validation | [S7.AA][S7.AA-item] | open | open | A failed refresh records its finding against the selected project | open |
 | Table business rules | [S7.AC][S7.AC-item] | reject_table_spike; `beta transferred_share` | [Table rule test](tests/test_rejectable_generation.py) | REPORT preserves observations and REJECT stops downstream work | Offline DuckDB; live open |
 | Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
-| Identity-preserving renames | [S7.AH][S7.AH-item] | open | open | Renamed objects retain their recorded history | open |
+| Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | Renamed objects retain their recorded history | Open. The 0.9.0a2 CLI timed out after 60 seconds, and the graph showed that the server applied the rename. |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
 | Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
@@ -792,7 +809,7 @@ need separate runs with their provider credentials.
 | Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
 | Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
 | Pipeline/run/task details | [S7.AX][S7.AX-item] | open | open | Selected task attempts and their logs agree | open |
-| Personal-data erasure | [S7.U][S7.U-item] | Live demo | Run-control check | Registered keys are removed again after a source resend | `s8h-erasure` |
+| Personal-data erasure | [S7.U][S7.U-item] | Generated transactions | [Live DROP and ANONYMIZE](tests/run_group_b_data.py) | Replay drops the DROP row, masks the ANONYMIZE identifier, and preserves the control row | `s8h-b-transactions-erasure` |
 | Lineage re-parse | [S7.AZ][S7.AZ-item] | open | open | Re-parsing updates lineage without initiating a run | open |
 | Incident handoff | [S7.BC][S7.BC-item] | open | open | Incident details identify the failed attempt and remedy | open |
 | Scoped catalog reads | [S7.BF][S7.BF-item] | open | open | Authorization filters both object pages and lineage traversal | open |
