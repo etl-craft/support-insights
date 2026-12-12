@@ -570,6 +570,20 @@ makes:
   an expression, so erasure reports them as boundaries and the key stays there from the first
   delivery.
 
+With etl-craft 0.9.0a2, register every independent feed carrying an identifier. The demo's
+`erasure_resend` scenario keeps the default `DROP` action for Alpha interactions. A transactions
+feed that needs to retain non-personal amounts can clear just the customer identifier. For
+example, if you add `warehouse.lnd.transactions` to this project:
+
+```bash
+etl-craft --api "$ETL_CRAFT_API" erase --project support_insights --table warehouse.lnd.transactions \
+  --column customer_id --value KEY --reason 'customer erasure request' --action ANONYMIZE
+```
+
+Use a nullable `customer_id` and ensure the remaining transaction fields carry no personal data.
+The initial erasure still deletes existing matches through lineage. Future writes to this
+transaction table keep the row and store NULL for the registered identifier.
+
 ```sh
 PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
   ETL_CRAFT_CLI="etl-craft --api http://localhost:8080 --project support_insights --yes" \
@@ -624,6 +638,7 @@ advances on each delivery. The fixture fixes the business values and contact tim
 | `load_reject_over_limit` | 90029 | Separate single-row batch. The append fails and retains the reject. The `:2` delivery supplies the corrected duration |
 | `reject_table_spike` | 90030–90034 | Separate batch of five keys, each with a negative duration (copies of one key would stage as one row). Each row gets `negative_duration`. For Beta, the `negative_spike` TABLE REJECT records `PASSED=N`, `OBSERVED=5 of 5`, fails `beta_rules`, and ODS is not loaded. Alpha and Gamma have no table rule and only exclude the key |
 | `erasure_resend` | 90035 | Delivered twice, in its own batch. The `s8h-erasure` check erases the key between the deliveries, so the resend is never written to the tables erasure covers |
+
 
 The twelve field suffixes, in key order, are `agent_id`, `interaction_date`, `support_area_id`,
 `interaction_status`, `interaction_type`, `customer_type_id`, `handle_time`, `work_time`,
