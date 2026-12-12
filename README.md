@@ -660,6 +660,12 @@ etl-craft --api http://localhost:8080 --project support_insights run \
 
 ### Feature-to-scenario coverage matrix
 
+[Group A live evidence on PyPI 0.9.0a2](docs/s8h/0.9.0a2/group-a-manifest.json)
+records checks against the rebuilt PROD-profile cluster. The task-condition check
+initially compared the config status `FAILED` directly with the graph edge label
+`FAILURE`. Its [rerun](docs/s8h/0.9.0a2/group-a/s8h-task-conditions.json) checks
+the same edges using the graph's label.
+
 The matrix records the demonstration available in this repository. **open** means the
 candidate still needs evidence. `s8h-*` rows are read-only [coverage checks](ci/coverage_checks.py) that run on PROD and on the
 disposable e2e deployment; `s8f-*` rows are the disposable deployment's [acceptance checks](ci/acceptance.py). Rows a single

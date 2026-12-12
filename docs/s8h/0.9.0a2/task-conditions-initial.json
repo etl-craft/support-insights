@@ -1,0 +1,7 @@
+{
+  "outcome": "failed",
+  "counts": {
+    "failures": 1
+  },
+  "reason": "SI_CLIENT_ALPHA.alpha_source_alert: graph [('alpha_source_to_lnd', 'FAILURE')], config [('alpha_source_to_lnd', 'FAILED')]"
+}

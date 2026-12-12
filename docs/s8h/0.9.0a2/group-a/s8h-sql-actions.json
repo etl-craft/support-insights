@@ -1,0 +1,12 @@
+{
+  "outcome": "passed",
+  "counts": {
+    "APPEND_TABLE": 3,
+    "CREATE_VIEW": 2,
+    "DELETE_ROWS": 8,
+    "OVERWRITE_TABLE": 3,
+    "SCD1_MERGE": 12,
+    "SCD2_MERGE": 9,
+    "SETUP_TABLE": 26
+  }
+}

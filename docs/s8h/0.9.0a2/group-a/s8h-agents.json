@@ -1,0 +1,7 @@
+{
+  "outcome": "passed",
+  "counts": {
+    "ingestion_agents": 3,
+    "warehouse_agents": 9
+  }
+}

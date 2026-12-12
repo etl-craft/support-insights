@@ -1,0 +1,7 @@
+{
+  "outcome": "passed",
+  "counts": {
+    "ingestion_tasks": 7,
+    "offsets": 2
+  }
+}

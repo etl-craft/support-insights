@@ -586,3 +586,5 @@ warehouse,prs,steward_cs_data,query_status,VARCHAR,12,,State of the customer's q
 warehouse,prs,steward_cs_data,solution_type,VARCHAR,13,,How the query was solved: SELF-HELP OPTION or SUPPORT TEAM INTERVENTION.,Y
 warehouse,prs,steward_cs_data,customer_rating,BIGINT,14,,"Customer satisfaction rating from 1 to 5, normalized from each client's scale.",Y
 warehouse,prs,steward_cs_data,upload_id,BIGINT,15,,Steward upload that supplied the row; empty for source feeds.,Y
+warehouse,lnd,transactions,customer_id,VARCHAR,1,Y,Synthetic customer key used for the standing erasure checks.,Y
+warehouse,lnd,transactions,amount_cents,BIGINT,2,Y,Synthetic transaction amount used to verify a row survives anonymization.,Y

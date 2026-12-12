@@ -215,7 +215,10 @@ def check_task_conditions(since: datetime) -> dict:
     """Task conditions: each pipeline's graph waits on exactly the predecessors its config names."""
     configured: dict[str, dict[str, set[tuple[str, str]]]] = defaultdict(dict)
     for task in rows("tasks.csv"):
-        configured[task["PIPELINE_CODE"]][task["TASK_CODE"]] = set(CONDITION.findall(task["RUN_CONDITION"]))
+        configured[task["PIPELINE_CODE"]][task["TASK_CODE"]] = {
+            (upstream, "FAILURE" if outcome == "FAILED" else outcome)
+            for upstream, outcome in CONDITION.findall(task["RUN_CONDITION"])
+        }
     differ, edges = [], 0
     for code, tasks in sorted(configured.items()):
         graph = cli("graph", "--pipeline-code", code)["depends_on"]
