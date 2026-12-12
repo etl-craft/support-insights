@@ -43,19 +43,22 @@ kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
 # The admin pod signs in as admin: the saved host token in its environment is registered again only
 # by enroll.sh, so its commands run without it.
 admin="kubectl exec -i craft-admin -- env -u ETL_CRAFT_TOKEN etl-craft"
+# The admin and project are provisioned before the project's connector can select it.
+kubectl exec craft-admin -- sh -c 'sed "/^  Project:/d" /project/craft-connector.yml > /project/bootstrap.yml'
+bootstrap_admin="$admin --config /project/bootstrap.yml"
 [ -s .state/admin-password ] || openssl rand -hex 16 | tr -d '\n' > .state/admin-password
-$admin setup --admin-name admin --password-stdin < .state/admin-password
-$admin login --name admin --password-stdin < .state/admin-password
-$admin --yes project add --project support_insights --environment-type PROD \
+$bootstrap_admin setup --admin-name admin --password-stdin < .state/admin-password
+$bootstrap_admin login --name admin --password-stdin < .state/admin-password
+$bootstrap_admin --yes project add --project support_insights --environment-type PROD \
   --environment-name 'Support Insights PROD' --governance STRICT --reason 'Demo bootstrap'
-$admin pool add --name ingestion --reason 'Demo ingestion capacity'
-$admin pool add --name warehouse --reason 'Demo warehouse capacity'
+$bootstrap_admin pool add --name ingestion --reason 'Demo ingestion capacity'
+$bootstrap_admin pool add --name warehouse --reason 'Demo warehouse capacity'
 sh infra/bootstrap/enroll.sh
+if [ -s .state/sso-domain.txt ]; then
+  sh infra/bootstrap/sso.sh --saved
+fi
 manifest=$(sh infra/bootstrap/render.sh "$version" all)
 printf '%s\n' "$manifest" | kubectl apply -f -
-if [ -s .state/sso-domain.txt ]; then
-  sh infra/bootstrap/sso.sh
-fi
 for deployment in $(kubectl get deployment -o name); do
   kubectl rollout status "$deployment" --timeout=300s
 done
