@@ -5,7 +5,18 @@
 # first; its authorized redirect URI is <domain>/dex/callback. A local test user always exists so the
 # device flow can be tried without Google; its password is written to .state/sso-test-password.
 set -eu
-domain=${1:-$(tr -d "[:space:]" < .state/sso-domain.txt 2>/dev/null || true)}
+mode=${1:-}
+if [ "$mode" = --saved ]; then
+  domain=$(tr -d "[:space:]" < .state/sso-domain.txt)
+else
+  domain=${1:-$(tr -d "[:space:]" < .state/sso-domain.txt 2>/dev/null || true)}
+fi
+umask 077
+mkdir -p .state
+connector=project/craft-connector.yml
+if [ "$mode" = --saved ]; then
+  connector=.state/sso-connector.yml
+fi
 [ -n "$domain" ] || { echo "usage: sso.sh https://<domain> (or write it to .state/sso-domain.txt)" >&2; exit 2; }
 domain=${domain%/}
 python3 - "$domain" <<'PY_DOMAIN'
@@ -15,13 +26,13 @@ url = urlsplit(sys.argv[1])
 if url.scheme != "https" or not url.hostname or url.path not in ("", "/") or url.username or url.password or url.query or url.fragment:
     raise SystemExit("SSO domain must be an HTTPS origin without credentials, query or fragment")
 PY_DOMAIN
-python3 - "$domain" <<'PY_CONNECTOR'
+uv run --no-project --quiet --with pyyaml python - "$domain" "$connector" <<'PY_CONNECTOR'
 from pathlib import Path
 import sys
 import yaml
 
 path = Path("project/craft-connector.yml")
-domain = sys.argv[1]
+domain, output = sys.argv[1:]
 connector = yaml.safe_load(path.read_text())
 expected = {
     "Auth": {
@@ -34,8 +45,19 @@ expected = {
 }
 for section, settings in expected.items():
     for key, value in settings.items():
-        if connector.get(section, {}).get(key) != value:
+        settings_in_file = connector.setdefault(section, {})
+        if output != str(path):
+            settings_in_file.setdefault(key, value)
+        if settings_in_file.get(key) != value:
             raise SystemExit(f"{path}: expected {section}.{key}={value!r}; edit the shared connector before enabling SSO")
+if output != str(path):
+    auth = connector.pop("Auth")
+    ordered = {}
+    for section, settings in connector.items():
+        ordered[section] = settings
+        if section == "Docs_site":
+            ordered["Auth"] = auth
+    Path(output).write_text(yaml.safe_dump(ordered, sort_keys=False))
 PY_CONNECTOR
 mkdir -p .state
 chmod 700 .state
@@ -90,7 +112,7 @@ kubectl create configmap dex-config --from-file=config.yaml=.state/dex.yaml --dr
 kubectl create secret generic dex-secrets \
   --from-literal=GOOGLE_CLIENT_ID="${google_id:-unset}" --from-literal=GOOGLE_CLIENT_SECRET="${google_secret:-unset}" \
   --dry-run=client -o yaml | kubectl apply -f -
-python3 - "$domain" <<'PY_INGRESS'
+uv run --no-project --quiet --with pyyaml python - "$domain" <<'PY_INGRESS'
 from pathlib import Path
 from urllib.parse import urlsplit
 import sys, yaml
@@ -125,13 +147,32 @@ PY_SECRET
 kubectl create secret generic etl-craft-browser-state \
   --from-file=BROWSER_STATE_SECRET=.state/browser-state-secret \
   --dry-run=client -o yaml | kubectl apply -f -
-python3 - <<'PY_CONFIGMAP' | kubectl patch configmap etl-craft-config --type merge --patch-file /dev/stdin
+python3 - "$connector" <<'PY_CONFIGMAP' | kubectl patch configmap etl-craft-config --type merge --patch-file /dev/stdin
 import json
+import sys
 from pathlib import Path
 
-print(json.dumps({"data": {"craft-connector.yml": Path("project/craft-connector.yml").read_text()}}))
+print(json.dumps({"data": {"craft-connector.yml": Path(sys.argv[1]).read_text()}}))
 PY_CONFIGMAP
-kubectl rollout restart deployment/etl-craft-controller deployment/etl-craft-ui
+roles=$(kubectl get deployments etl-craft-controller etl-craft-ui --ignore-not-found -o name)
+if [ -n "$roles" ]; then
+  kubectl rollout restart $roles
+fi
 kubectl rollout status deployment/dex --timeout=180s
-echo "Dex is running. Serve it at $domain with:"
-echo "  ngrok http --url=$domain 80"
+if [ "$mode" = --saved ]; then
+  if ! curl -fsS --max-time 10 "$domain/dex/.well-known/openid-configuration" 2>/dev/null |
+    jq -e --arg issuer "$domain/dex" '.issuer == $issuer' >/dev/null; then
+    if ! systemctl --user is-active --quiet support-insights-sso; then
+      systemd-run --user --quiet --unit=support-insights-sso --property=Restart=on-failure \
+        "$(command -v ngrok)" http --url="$domain" 8080
+    fi
+  fi
+  timeout 45 sh -c '
+    until curl -fsS --max-time 5 "$1/dex/.well-known/openid-configuration" 2>/dev/null |
+      jq -e --arg issuer "$1/dex" ".issuer == \$issuer" >/dev/null 2>&1; do sleep 2; done
+  ' _ "$domain" || { echo 'Saved SSO issuer is unreachable; inspect the support-insights-sso user service' >&2; exit 1; }
+  echo "Dex discovery verified at the saved HTTPS origin"
+else
+  echo "Dex is running. Serve it at $domain with:"
+  echo "  ngrok http --url=$domain 8080"
+fi

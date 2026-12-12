@@ -83,6 +83,18 @@ class ConfigurationCi(unittest.TestCase):
             for use in re.findall(r"uses: (\S+)", text(name)):
                 self.assertRegex(use, r"@[0-9a-f]{40}$", f"{name}: {use}")
 
+    def test_bootstrap_selects_the_project_after_registering_it(self):
+        bootstrap = (ROOT / "infra/bootstrap/up.sh").read_text()
+        generate = bootstrap.index('sed "/^  Project:/d" /project/craft-connector.yml')
+        commands = [
+            'bootstrap_admin="$admin --config /project/bootstrap.yml"',
+            "$bootstrap_admin setup",
+            "$bootstrap_admin --yes project add",
+            "sh infra/bootstrap/enroll.sh",
+        ]
+        positions = [generate, *(bootstrap.index(command) for command in commands)]
+        self.assertEqual(positions, sorted(positions))
+
     def test_deploy_shares_one_resolved_version(self):
         deploy = text("deploy.yml")
         self.assertEqual(deploy.count("ci/pypi-version.py"), 1)

@@ -11,5 +11,5 @@ build_role() {
     --build-arg "VERSION=$version" --build-arg "EXTRAS=$extras" -t "$image:$version" .
 }
 build_role support-insights-project '' trino,aws,excel
-build_role support-insights-ui -ui all
+build_role support-insights-ui -ui all,trino,aws,excel
 sh infra/bootstrap/build-extras.sh "$version"

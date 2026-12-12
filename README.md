@@ -310,7 +310,9 @@ login. Forward the tunnel to the shared ingress that routes `/dex` to Dex and ot
 paths to the UI. Dex's Google callback is `<origin>/dex/callback`.
 
 The script generates the browser state key once, publishes its Kubernetes secret, and
-mounts the team-written connector as supplied. Local test-user credentials are kept in
+mounts the team-written connector as supplied. A fresh rebuild with a saved origin uses a
+private connector overlay and restores the tunnel with the workstation's ngrok configuration
+and user service manager when the origin is offline. Local test-user credentials are kept in
 ignored `.env.demo-users` with mode 0600. Click **Sign in with SSO**, select the test
 user or Google, and return to the app. The CLI still uses device approval.
 
@@ -1344,7 +1346,7 @@ and `writer_count_before`. It checks nine successful first attempts, unchanged s
 business row identities/hashes and the preserved Gamma wait start/deadline. Full historical
 snapshot-retention acceptance stays in S8.H.
 
-Local final-slice validation used the pinned package commit above: setup run 135 created/checked
+Local final-slice validation used the package build pinned at the time: setup run 135 created/checked
 26 targets; business run 144 admitted two USER uploaders together and the independent oracle
 verified attribution through ODS. Three reference corrections refreshed DWH history; restore/
 unlock batches and DM runs 145/156 matched independent expectations. Maintenance run 158
