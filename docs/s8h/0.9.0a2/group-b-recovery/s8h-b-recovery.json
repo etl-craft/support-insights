@@ -1,0 +1,24 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-recovery",
+  "outcome": "failed",
+  "counts": {
+    "failures": 1
+  },
+  "failure": "etl-craft run --pipeline-code SI_S8H_RECOVERY --run-id 93 --recover --request-key s8h-recovery-028959c1c04c43a0a251074692d52e8b --reason S8.H generated transactions check s8h-b-recovery exited 10: error: run_id=93: RECOVER requires ended ownership and process/query evidence; owner=None, pending_controls=[]. Stop and acknowledge the exact work, then reconcile expired ownership; unknown server queries require their warehouse adapter.",
+  "run_id": 93,
+  "trigger_attempt": {
+    "id": 691,
+    "status": "HANDED_OFF",
+    "acknowledgements": []
+  },
+  "failed_attempt": {
+    "id": 697,
+    "status": "FAILED",
+    "acknowledgements": [
+      "PROCESS",
+      "QUERIES"
+    ]
+  },
+  "restoration_run": 96
+}

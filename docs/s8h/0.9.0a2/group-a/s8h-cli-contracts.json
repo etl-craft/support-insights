@@ -1,0 +1,7 @@
+{
+  "outcome": "passed",
+  "counts": {
+    "documents": 6,
+    "refusal_exit_code": 4
+  }
+}

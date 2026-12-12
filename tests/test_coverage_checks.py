@@ -68,3 +68,13 @@ def test_config_history_fails_when_a_config_task_is_not_deployed(monkeypatch):
     monkeypatch.setattr(coverage, "trino", lambda sql: [{"n": "0"}])
     with pytest.raises(coverage.CheckFailed, match="config tasks missing from the Engine DB: \\[\\('SI_"):
         coverage.check_config_history(SINCE)
+
+
+def test_task_conditions_accept_failure_graph_label_for_failed_config(monkeypatch):
+    monkeypatch.setattr(coverage, "rows", lambda name: [
+        {"PIPELINE_CODE": "SI_EXAMPLE", "TASK_CODE": "notify", "RUN_CONDITION": "load.FAILED"},
+    ])
+    monkeypatch.setattr(coverage, "cli", lambda *args: {
+        "depends_on": {"notify": [["load", "FAILURE"]]},
+    })
+    assert coverage.check_task_conditions(SINCE) == {"pipelines": 1, "edges": 1}

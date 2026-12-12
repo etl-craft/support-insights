@@ -40,3 +40,4 @@ warehouse,aud_mirror,aud_pipelines_run_log,,,7,7,"Mirror of etl-craft's pipeline
 warehouse,aud_mirror,aud_task_attempts,,,7,7,"Mirror of every task attempt: placement, resources, outcome, counts and first and last error.",Y
 warehouse,aud_mirror,aud_task_run_log,,,7,7,Mirror of task runs: one row per task per pipeline run with its final counts and status.,Y
 warehouse,aud_mirror,aud_uploads,TABLE,,7,7,"Mirror of steward uploads: file, checksum, uploader, outcome and archive location.",Y
+warehouse,lnd,transactions,TABLE,,,,Generated independent S8.H transactions. Contains synthetic identifiers only.,Y

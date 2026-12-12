@@ -1,0 +1,12 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-rename",
+  "outcome": "failed",
+  "counts": {
+    "failures": 1
+  },
+  "failure": "etl-craft rename --pipeline SI_S8H_TRANSACTIONS --task load_transactions --to s8h_load_transactions --reason S8.H generated transactions check s8h-b-rename exited 33: error: http://localhost:8080: rename did not respond within 60 seconds; the server may still be completing it; inspect the server audit or the action's read command before retrying",
+  "server_applied_rename": true,
+  "fixture_task_code_after_restoration": "load_transactions",
+  "restoration_client_outcome": "60-second response timeout"
+}

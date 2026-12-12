@@ -1,0 +1,184 @@
+{
+  "demo_commit": "bbfedb662541efbc9ed9e07dea29cf25beff07e6",
+  "wheel_sha256": "b2ee1cc9ca4e47d91effba84f45f100ab1ab2afabb339059aa4499af90e149fd",
+  "started_at": "2026-12-12T14:05:58Z",
+  "ended_at": "2026-12-12T14:11:01Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-agents",
+      "outcome": "passed",
+      "counts": {
+        "ingestion_agents": 3,
+        "warehouse_agents": 9
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-bearer",
+      "outcome": "passed",
+      "counts": {
+        "refusal_exit_code": 2
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-bundles",
+      "outcome": "passed",
+      "counts": {
+        "runs": 31,
+        "bundles": 3
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-cli-contracts",
+      "outcome": "passed",
+      "counts": {
+        "documents": 6,
+        "refusal_exit_code": 4
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-config-history",
+      "outcome": "passed",
+      "counts": {
+        "tasks": 112
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-images",
+      "outcome": "passed",
+      "counts": {
+        "images": 4
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-logs",
+      "outcome": "passed",
+      "counts": {
+        "log_lines": 8,
+        "events": 8
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-merge-keys",
+      "outcome": "passed",
+      "counts": {
+        "scd1_merge": 7,
+        "scd2_merge": 10
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-mirror",
+      "outcome": "passed",
+      "counts": {
+        "runs_compared": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-python-offsets",
+      "outcome": "passed",
+      "counts": {
+        "ingestion_tasks": 7,
+        "offsets": 2
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-run-selection",
+      "outcome": "passed",
+      "counts": {
+        "runs_selected": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-schedules",
+      "outcome": "passed",
+      "counts": {
+        "pipelines": 4,
+        "ticks": 27
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-setup-columns",
+      "outcome": "passed",
+      "counts": {
+        "targets": 26,
+        "columns": 356
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-sql-actions",
+      "outcome": "passed",
+      "counts": {
+        "APPEND_TABLE": 3,
+        "CREATE_VIEW": 2,
+        "DELETE_ROWS": 8,
+        "OVERWRITE_TABLE": 3,
+        "SCD1_MERGE": 12,
+        "SCD2_MERGE": 9,
+        "SETUP_TABLE": 26
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-tags",
+      "outcome": "passed",
+      "counts": {
+        "tags": 10
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    },
+    {
+      "id": "s8h-task-conditions",
+      "outcome": "passed",
+      "counts": {
+        "pipelines": 12,
+        "edges": 53
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-a"
+      ]
+    }
+  ]
+}
