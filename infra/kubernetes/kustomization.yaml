@@ -123,6 +123,38 @@ patches:
     name: agent-.*
   patch: |-
     - op: add
+      path: /spec/template/spec/initContainers
+      value:
+      - name: wait-for-api
+        image: support-insights-project:release
+        command: [python, -c]
+        args:
+        - |
+          import ssl
+          import time
+          import urllib.error
+          import urllib.request
+
+          url = "https://traefik.kube-system.svc/health/ready"
+          context = ssl.create_default_context(cafile="/etc/ssl/certs/demo-ca.crt")
+          deadline = time.monotonic() + 300
+          while time.monotonic() < deadline:
+              try:
+                  with urllib.request.urlopen(url, context=context, timeout=5):
+                      break
+              except (urllib.error.URLError, TimeoutError):
+                  time.sleep(3)
+          else:
+              raise SystemExit(f"{url}: API did not become ready in 300 seconds; inspect the UI and Engine DB")
+        resources:
+          requests: {cpu: 10m, memory: 24Mi}
+          limits: {cpu: 100m, memory: 64Mi}
+        volumeMounts:
+        - name: ca
+          mountPath: /etc/ssl/certs/demo-ca.crt
+          subPath: ca.crt
+          readOnly: true
+    - op: add
       path: /spec/template/spec/containers/0/env/-
       value:
         name: ETL_CRAFT_AGENT_INSTANCE_ID
