@@ -348,12 +348,18 @@ spec:
         # hangs about ten minutes. This probe restarts the pod when that happens.
         livenessProbe:
           httpGet:
-            path: /v1/namespaces/prs/tables/client_gamma_cs_data
+            path: /v1/namespaces/lnd/tables/gamma_object_events
             port: 8181
           initialDelaySeconds: 120
           periodSeconds: 60
           timeoutSeconds: 15
           failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /v1/namespaces/lnd/tables/gamma_object_events
+            port: 8181
+          periodSeconds: 10
+          timeoutSeconds: 5
         env:
         - name: CATALOG_WAREHOUSE
           value: s3://warehouse/
