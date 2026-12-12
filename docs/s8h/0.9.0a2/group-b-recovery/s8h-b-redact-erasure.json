@@ -1,0 +1,10 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-redact-erasure",
+  "outcome": "passed",
+  "counts": {
+    "masked_results": 1,
+    "masked_audit_rows": 1
+  },
+  "action_id": 2648
+}

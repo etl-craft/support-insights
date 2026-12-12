@@ -544,7 +544,8 @@ $ETL_CRAFT_CLI run --pipeline-code SI_SETUP --task-code setup_lnd_transactions -
   --reason 'S8.H create the generated transactions fixture'
 python3 tests/run_group_b_data.py results \
   --check s8h-b-transactions-erasure --check s8h-b-task-hold \
-  --check s8h-b-cancellation --check s8h-b-rename --check s8h-b-backfill
+  --check s8h-b-cancellation --check s8h-b-rename --check s8h-b-backfill \
+  --check s8h-b-trigger --check s8h-b-recovery --check s8h-b-redact-erasure
 ```
 
 The erasure check registers both `DROP` and `ANONYMIZE` on generated customer IDs. The initial
@@ -555,9 +556,16 @@ that carries an identifier.
 
 The hold check resumes the fixture task after checking the held outcome. Cancellation requests
 target one generated run ID. Rename restores the original task code after checking identity.
-The backfill check uses one date and records the resulting run ID.
+The backfill check uses one date and records the resulting run ID. The trigger check records
+the generated parent and child runs and verifies the link in each direction. Recovery creates a
+deliberate invalid generated key, corrects only that key, then requests recovery of the exact
+run. The redaction check previews erasure of an unused generated key and checks the JSON result
+and audit record for masking.
 
-[Live data operation evidence](docs/s8h/0.9.0a2/group-b-data-manifest.json) records these calls against the rebuilt 0.9.0a2 demo.
+[Live data operation evidence](docs/s8h/0.9.0a2/group-b-data-manifest.json) and
+[trigger evidence](docs/s8h/0.9.0a2/group-b-trigger-manifest.json) and
+[recovery and redaction evidence](docs/s8h/0.9.0a2/group-b-recovery-manifest.json)
+record these calls against the rebuilt 0.9.0a2 demo.
 
 ```sh
 PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
@@ -775,7 +783,7 @@ need separate runs with their provider credentials.
 | Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
-| Pipeline triggers | [S5.AC][S5.AC-item] | open | open | A retry reuses the admitted child identity | open |
+| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; retry identity remains open |
 | Role and group grants | [S5.AD][S5.AD-item] | open | open | Group grants admit authorized pipelines only | open |
 | SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
@@ -795,7 +803,7 @@ need separate runs with their provider credentials.
 | Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
 | Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | Renamed objects retain their recorded history | Open. The 0.9.0a2 CLI timed out after 60 seconds, and the graph showed that the server applied both the rename and the fixture restoration. |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
-| Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
+| Redaction | [S7.C][S7.C-item] | Generated erasure key | [Live masking](tests/run_group_b_data.py) | The CLI result and attributed audit row omit the raw key | `s8h-b-redact-erasure`; resolved connector secrets and attempt logs remain open |
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
 | Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
 | Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the resolved package version | `s8h-images` |
@@ -804,7 +812,7 @@ need separate runs with their provider credentials.
 | Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | Not shown in one stack: S7.I's release evidence |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
-| Restart and recover | [S7.AR][S7.AR-item] | Disposable demo | Acceptance check | Recovery resumes the selected failed run | `s8f-recovery` |
+| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | Open. The completed trigger attempt lacked process and query acknowledgements on 0.9.0a2. |
 | Dashboard navigation | [S7.AS][S7.AS-item] | open | open | The dashboard links to the selected project and pipeline | open |
 | Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
 | Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
