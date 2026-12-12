@@ -98,11 +98,30 @@ def hold_task(reason):
     return {"counts": {"held": 1, "resumed": 1}, "runs": [held, resumed]}
 
 
+def trigger_transactions(reason):
+    parent = "SI_S8H_TRIGGER"
+    parent_id = start_run(parent, f"s8h-trigger-{uuid4().hex}", reason)
+    ended = await_end(parent, parent_id, minutes=5)
+    verify(ended["status"] == "SUCCESS", f"{parent} run {parent_id} ended {ended['status']}")
+    run = cli("status", "--pipeline-code", parent, "--run-id", str(parent_id))["run"]
+    children = run["child_run_ids"]
+    verify(len(children) == 1, f"{parent} run {parent_id} recorded child runs {children}")
+    child_id = children[0]
+    child = cli("status", "--pipeline-code", PIPELINE, "--run-id", str(child_id))["run"]
+    task = tasks_of(parent, parent_id)["trigger_transactions"]
+    verify(child["status"] == "SUCCESS" and child["parent_run_id"] == parent_id,
+           f"child {child_id} did not finish SUCCESS for parent {parent_id}")
+    verify(child["triggered_by_task_run_id"] == task["task_run_id"],
+           f"child {child_id} links to the wrong trigger task run")
+    return {"counts": {"parents": 1, "children": 1}, "runs": [parent_id, child_id]}
+
+
 CHECKS = {
     "s8h-b-backfill": backfill,
     "s8h-b-cancellation": cancel,
     "s8h-b-rename": rename_task,
     "s8h-b-task-hold": hold_task,
+    "s8h-b-trigger": trigger_transactions,
     "s8h-b-transactions-erasure": erase_transactions,
 }
 

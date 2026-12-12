@@ -113,3 +113,4 @@ SI_VIEWS,data_metrics_view,ETL,SQL,,warehouse,vw,data_metrics_view,Y,Y
 SI_VIEWS,views_failure_alert,ETL,ALERT,,,,,Y,Y
 SI_S8H_TRANSACTIONS,load_transactions,ETL,SQL,,warehouse,lnd,transactions,Y,Y
 SI_SETUP,setup_lnd_transactions,ETL,SQL,,warehouse,lnd,transactions,Y,Y
+SI_S8H_TRIGGER,trigger_transactions,ETL,RUN_PIPELINE,,,,,Y,Y

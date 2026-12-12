@@ -853,3 +853,8 @@ SI_SETUP,setup_lnd_transactions,CPU_REQUEST,1,Y
 SI_S8H_TRANSACTIONS,load_transactions,POOL,warehouse,Y
 SI_S8H_TRANSACTIONS,load_transactions,MEMORY_REQUEST_MB,128,Y
 SI_S8H_TRANSACTIONS,load_transactions,CPU_REQUEST,1,Y
+SI_S8H_TRIGGER,trigger_transactions,TRIGGER_PIPELINE_CODE,SI_S8H_TRANSACTIONS,Y
+SI_S8H_TRIGGER,trigger_transactions,TRIGGER_MODE,WAIT,Y
+SI_S8H_TRIGGER,trigger_transactions,POOL,warehouse,Y
+SI_S8H_TRIGGER,trigger_transactions,MEMORY_REQUEST_MB,128,Y
+SI_S8H_TRIGGER,trigger_transactions,CPU_REQUEST,1,Y
