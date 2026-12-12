@@ -793,7 +793,7 @@ need separate runs with their provider credentials.
 | Refresh and validation | [S7.AA][S7.AA-item] | open | open | A failed refresh records its finding against the selected project | open |
 | Table business rules | [S7.AC][S7.AC-item] | reject_table_spike; `beta transferred_share` | [Table rule test](tests/test_rejectable_generation.py) | REPORT preserves observations and REJECT stops downstream work | Offline DuckDB; live open |
 | Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
-| Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | Renamed objects retain their recorded history | Open. The 0.9.0a2 CLI timed out after 60 seconds, and the graph showed that the server applied the rename. |
+| Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | Renamed objects retain their recorded history | Open. The 0.9.0a2 CLI timed out after 60 seconds, and the graph showed that the server applied both the rename and the fixture restoration. |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
 | Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
