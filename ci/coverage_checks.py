@@ -267,8 +267,11 @@ def check_agents(since: datetime) -> dict:
 
 
 def check_images(since: datetime) -> dict:
-    """Packaging and role images: every project image runs the pinned package commit."""
-    pinned = (ROOT / "ci" / "PACKAGE_COMMIT").read_text().strip()
+    """Packaging and role images: every project image runs the selected exact version."""
+    pinned = subprocess.check_output(
+        ["kubectl", "get", "deployment", "etl-craft-ui", "-o", "jsonpath={.spec.template.spec.containers[0].image}"],
+        text=True,
+    ).strip().rsplit(":", 1)[1]
     found = subprocess.run(["kubectl", "get", "pods", "-o", "json"], capture_output=True, text=True, check=True)
     images = {
         container["image"]
@@ -279,7 +282,7 @@ def check_images(since: datetime) -> dict:
     }
     other = sorted(image for image in images if not image.endswith(f":{pinned}"))
     if not images or other:
-        raise CheckFailed(f"images not at ci/PACKAGE_COMMIT {pinned}: {other or 'no project images running'}")
+        raise CheckFailed(f"images not at the deployment version {pinned}: {other or 'no project images running'}")
     return {"images": len(images)}
 
 

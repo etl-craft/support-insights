@@ -38,7 +38,7 @@ def test_prod_refuses_mutating_checks(tmp_path, target, check):
 
 def test_disposable_workflow_preserves_the_resident_cluster():
     workflow = (ROOT / ".github/workflows/e2e.yml").read_text()
-    assert "k3d cluster delete support-insights" not in workflow
-    assert workflow.index("k3d cluster list") < workflow.index("sh infra/bootstrap/up.sh")
+    assert workflow.index("k3d cluster list") < workflow.index("sh ci/e2e-bootstrap.sh")
+    assert "steps.fresh.outputs.owned == 'true'" in workflow
     assert "steps.fresh.outcome == 'success'" in workflow
     assert "--target disposable" in workflow

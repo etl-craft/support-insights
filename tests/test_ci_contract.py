@@ -1,6 +1,7 @@
-"""The configuration CI keeps its boundaries: no secrets on pull requests, one pinned package."""
+"""The configuration CI keeps its boundaries: no secrets on pull requests, one exact package version."""
 
 import re
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -30,7 +31,7 @@ class ConfigurationCi(unittest.TestCase):
         deploy = text("deploy.yml")
         self.assertNotIn("pull_request", triggers("deploy.yml"))
         self.assertIn("branches: [main]", triggers("deploy.yml"))
-        self.assertIn('"project/**"', triggers("deploy.yml"))
+        self.assertIn("schedule:", triggers("deploy.yml"))
         self.assertIn("runs-on: [self-hosted, support-insights]", deploy)
         self.assertIn("environment: production", deploy)
 
@@ -61,7 +62,7 @@ class ConfigurationCi(unittest.TestCase):
             "generate-docs --with-warehouse",
             "run --pipeline-code SI_REFERENCE",
         ]
-        positions = [deploy.index(f"$cli {verb}") for verb in verbs]
+        positions = [deploy.index(f"craft {verb}") for verb in verbs]
         self.assertEqual(positions, sorted(positions))
 
     def test_removed_package_interfaces_are_absent(self):
@@ -82,28 +83,23 @@ class ConfigurationCi(unittest.TestCase):
             for use in re.findall(r"uses: (\S+)", text(name)):
                 self.assertRegex(use, r"@[0-9a-f]{40}$", f"{name}: {use}")
 
-    def test_the_package_is_pinned_to_one_commit_for_both_workflows(self):
-        pin = (ROOT / "ci" / "PACKAGE_COMMIT").read_text().strip()
-        self.assertRegex(pin, r"^[0-9a-f]{40}$")
-        for name in ("validate.sh", "install.sh"):
-            self.assertNotIn(pin, (ROOT / "ci" / name).read_text())  # one source, never copied
+    def test_deploy_shares_one_resolved_version(self):
+        deploy = text("deploy.yml")
+        self.assertEqual(deploy.count("ci/pypi-version.py"), 1)
+        self.assertIn('update.sh "$version"', deploy)
+        self.assertIn('install.sh "$RUNNER_TEMP/etl-craft" "$version"', deploy)
+        self.assertIn('ETL_CRAFT_VERSION=$version', deploy)
 
-    def test_the_cluster_images_use_the_same_package_pin(self):
-        pin = (ROOT / "ci" / "PACKAGE_COMMIT").read_text().strip()
-        for script in ("build.sh", "update.sh"):
-            text = (ROOT / "infra" / "bootstrap" / script).read_text()
-            self.assertIn("commit=$(cat ci/PACKAGE_COMMIT)", text, script)
-            self.assertNotRegex(text, r"\b[0-9a-f]{40}\b", script)
-        tagged = [ROOT / "infra" / "bootstrap" / "admin.yml", *(ROOT / "infra" / "kubernetes").glob("*.y*ml")]
-        tags = {
-            (path.name, tag)
-            for path in tagged
-            for tag in re.findall(r"support-insights-[\w-]+:([0-9a-f]{40})", path.read_text())
-            + re.findall(r"newTag: ([0-9a-f]{40})", path.read_text())
-        }
-        self.assertTrue(tags)
-        self.assertEqual({tag for _, tag in tags}, {pin}, sorted(tags))
-        self.assertNotRegex((ROOT / "README.md").read_text(), r"support-insights-[\w-]+:[0-9a-f]{40}")
+    @unittest.skipUnless(shutil.which("kubectl"), "kubectl required for manifest rendering")
+    def test_cluster_role_images_share_the_rendered_version(self):
+        rendered = subprocess.check_output(
+            ["sh", "infra/bootstrap/render.sh", "0.9.0a2", "all"], cwd=ROOT, text=True,
+        )
+        images = set(re.findall(r"image: (support-insights-[^\s]+)", rendered))
+        self.assertEqual(images, {
+            f"support-insights-{role}:0.9.0a2"
+            for role in ("project", "ui", "ingestion", "generator")
+        })
 
     def test_the_local_warehouse_creates_every_schema_the_deployment_does(self):
         schemas = lambda path: set(re.findall(r"CREATE SCHEMA IF NOT EXISTS (?:warehouse\.)?(\w+)", path.read_text()))
@@ -116,6 +112,61 @@ class ConfigurationCi(unittest.TestCase):
         self.assertIn("jdbc:duckdb:", connector)
         self.assertIn("jdbc:sqlite:", connector)
         self.assertNotRegex(connector, r"(?i)(trino|s3://|minio|postgres|\bSecret:)")
+
+class DeploymentUpdate(unittest.TestCase):
+    def run_update(self, old, new, *flags):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            for filename in ("build.sh", "import.sh", "render.sh", "update.sh"):
+                target = folder / "infra" / "bootstrap" / filename
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if filename == "update.sh":
+                    target.write_text((ROOT / "infra" / "bootstrap" / filename).read_text())
+                else:
+                    target.write_text(f"echo {filename} >> \"$CALLS\"\n")
+            kubectl = folder / "kubectl"
+            kubectl.write_text(
+                '#!/bin/sh\n'
+                'echo "$*" >> "$CALLS"\n'
+                'case "$1 $2" in\n'
+                '  "get deployment") echo "support-insights-ui:$OLD" ;;\n'
+                '  "get deployments") echo \'{"items":[{"metadata":{"name":"etl-craft-ui"},"spec":{"replicas":2}}]}\' ;;\n'
+                '  "exec craft-admin") exit 17 ;;\n'
+                'esac\n'
+            )
+            kubectl.chmod(0o755)
+            calls = folder / "calls"
+            result = subprocess.run(
+                ["sh", "infra/bootstrap/update.sh", new, *flags], cwd=folder, text=True,
+                capture_output=True,
+                env=os.environ | {"PATH": f"{folder}:{os.environ['PATH']}", "CALLS": str(calls), "OLD": old},
+            )
+            return result, calls.read_text()
+
+    def test_version_change_dry_run_shows_the_update_steps(self):
+        result, calls = self.run_update("0.9.0a2", "0.9.0a3", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0.9.0a2 -> 0.9.0a3: build, import, migrate, apply and roll", result.stdout)
+        self.assertNotIn("build.sh", calls)
+
+    def test_same_version_applies_manifests_without_building_or_rolling_images(self):
+        result, calls = self.run_update("0.9.0a2", "0.9.0a2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("apply -f -", calls)
+        self.assertNotIn("build.sh", calls)
+        self.assertNotIn("scale deployment", calls)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq required for migration preflight")
+    def test_refused_migration_keeps_old_replicas_and_names_the_rebuild(self):
+        result, calls = self.run_update("0.9.0a2", "0.9.0a3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("0.9.0a2 -> 0.9.0a3: Engine DB migration refused", result.stderr)
+        self.assertIn("sh infra/bootstrap/up.sh --fresh", result.stderr)
+        self.assertIn("scale deployment/etl-craft-ui --replicas=2", calls)
+        self.assertNotIn("delete deployment", calls)
 
 
 if __name__ == "__main__":

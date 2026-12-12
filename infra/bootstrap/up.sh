@@ -2,19 +2,43 @@
 # Bring the whole demo up on a workstation with no cluster, without prompts: the cluster, images,
 # services, sources, warehouse, TLS, the Engine DB admin, tokens and agents, then the project
 # (setup tables, seeds, reference copies) with schedules enabled. It runs the README's steps.
-#   ETL_CRAFT_WHEEL  install this candidate wheel instead of building one at ci/PACKAGE_COMMIT
 set -eu
 umask 077
 api=http://localhost:8080
-export ALLOWED_AUTO_RESTARTS=NONE
+export ALLOWED_AUTO_RESTARTS=NONE ETL_CRAFT_PROFILE=prod
+mkdir -p .state
+# A rebuild retains the saved host and source credentials.
+if [ -f .state/engine.env ]; then
+  : "${LAKE_PROD_ACCESS_KEY_ID:=$(sed -n 's/^LAKE_PROD_ACCESS_KEY_ID=//p' .state/engine.env)}"
+  : "${LAKE_PROD_SECRET_ACCESS_KEY:=$(sed -n 's/^LAKE_PROD_SECRET_ACCESS_KEY=//p' .state/engine.env)}"
+fi
+: "${LAKE_PROD_ACCESS_KEY_ID:?set the lake access key ID}"
+: "${LAKE_PROD_SECRET_ACCESS_KEY:?set the lake secret access key}"
+export LAKE_PROD_ACCESS_KEY_ID LAKE_PROD_SECRET_ACCESS_KEY
+mode=${1:-}
+case "$mode" in
+  ''|--fresh)
+    version=$(uv run --no-project --with packaging python ci/pypi-version.py)
+    ci/install.sh "$PWD/.state/cli" "$version"
+    sh infra/bootstrap/build.sh "$version"
+    if [ "$mode" = --fresh ]; then
+      k3d cluster delete support-insights
+    fi
+    ;;
+  --candidate-images-ready) version=$2 ;;
+  *) echo 'Usage: sh infra/bootstrap/up.sh [--fresh]' >&2; exit 2 ;;
+esac
 sh infra/bootstrap/cluster.sh
-sh infra/bootstrap/build.sh
-kubectl apply -f infra/kubernetes/services.yml
+export KUBECONFIG="$PWD/.state/kubeconfig"
+sh infra/bootstrap/import.sh "$version"
+services=$(sh infra/bootstrap/render.sh "$version" services)
+printf '%s\n' "$services" | kubectl apply -f -
 sh infra/bootstrap/sources.sh
 sh infra/bootstrap/warehouse.sh
 sh infra/bootstrap/tls.sh
 sh infra/bootstrap/configure.sh
-kubectl apply -f infra/bootstrap/admin.yml
+admin_manifest=$(sh infra/bootstrap/render.sh "$version" admin)
+printf '%s\n' "$admin_manifest" | kubectl apply -f -
 kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
 # The admin pod signs in as admin: the saved host token in its environment is registered again only
 # by enroll.sh, so its commands run without it.
@@ -27,12 +51,15 @@ $admin --yes project add --project support_insights --environment-type PROD \
 $admin pool add --name ingestion --reason 'Demo ingestion capacity'
 $admin pool add --name warehouse --reason 'Demo warehouse capacity'
 sh infra/bootstrap/enroll.sh
-kubectl apply -k infra/kubernetes
+manifest=$(sh infra/bootstrap/render.sh "$version" all)
+printf '%s\n' "$manifest" | kubectl apply -f -
+if [ -s .state/sso-domain.txt ]; then
+  sh infra/bootstrap/sso.sh
+fi
 for deployment in $(kubectl get deployment -o name); do
   kubectl rollout status "$deployment" --timeout=300s
 done
 
-ci/install.sh "$PWD/.state/cli"
 PATH="$PWD/.state/cli/venv/bin:$PATH"
 ETL_CRAFT_TOKEN=$(cat .state/host-token)
 export PATH ETL_CRAFT_TOKEN
@@ -71,7 +98,7 @@ $cli generate-docs --with-warehouse
 $cli run --pipeline-code SI_CLIENT_GAMMA --init-only --run-key bootstrap-gamma \
   --reason 'Demo bootstrap: Gamma restarts itself from here'
 # Credentials outlive the cluster: the saved deploy token and the recorded demo users come back.
-[ ! -s .state/github-deploy-token ] || sh infra/bootstrap/deploy-token.sh
+sh infra/bootstrap/deploy-token.sh
 sh infra/bootstrap/demo-users.sh
 $admin logout
 kubectl delete pod craft-admin

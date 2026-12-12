@@ -1,8 +1,7 @@
 # Full-stack acceptance for a release candidate. It recreates the demo from nothing with the
 # candidate wheel on a runner without a resident demo, delivers fixed source batches, waits for the
 # scheduled client runs and SI_DM, runs the acceptance checks, uploads logs and the catalog, and
-# writes the release results manifest. Manual only; it never runs on pull_request. After it, issue
-# the deploy token again (infra/bootstrap/deploy-token.sh): the Engine DB is new.
+# writes the release results manifest. Manual only; it never runs on pull_request.
 name: E2E
 on:
   workflow_dispatch:
@@ -40,7 +39,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/wheel"
           curl -fsSL -o "$RUNNER_TEMP/wheel/$name" "$WHEEL_URL"
           echo "$WHEEL_SHA256  $RUNNER_TEMP/wheel/$name" | sha256sum -c -
-          echo "ETL_CRAFT_WHEEL=$RUNNER_TEMP/wheel/$name" >> "$GITHUB_ENV"
+          echo "SI_EVIDENCE_CANDIDATE=$RUNNER_TEMP/wheel/$name" >> "$GITHUB_ENV"
           echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Create a fresh disposable demo
         id: fresh
@@ -58,8 +57,11 @@ jobs:
           fi
           : "${LAKE_PROD_ACCESS_KEY_ID:?set the disposable runner lake access key ID}"
           : "${LAKE_PROD_SECRET_ACCESS_KEY:?set the disposable runner lake secret access key}"
-          ln -sfn "$SI_STATE" .state
-          sh infra/bootstrap/up.sh
+          umask 077
+          mkdir -p .state
+          echo "owned=true" >> "$GITHUB_OUTPUT"
+          sh ci/e2e-bootstrap.sh "$SI_EVIDENCE_CANDIDATE"
+          echo "KUBECONFIG=$PWD/.state/kubeconfig" >> "$GITHUB_ENV"
       - name: Deliver fixed batches and wait for the client runs and SI_DM
         run: sh ci/e2e-batches.sh
       - name: Acceptance checks
@@ -109,6 +111,6 @@ jobs:
           name: example-support-insights
           path: example-support-insights.json
           retention-days: 90
-      - name: Hand the credentials back to the workstation owner
-        if: always() && steps.fresh.outcome == 'success'
-        run: chown -R "$SI_OWNER" "$SI_STATE"
+      - name: Stop the disposable cluster
+        if: always() && steps.fresh.outputs.owned == 'true'
+        run: k3d cluster delete support-insights

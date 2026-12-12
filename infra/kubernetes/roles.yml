@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: controller
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - controller
         - --no-ui
@@ -124,7 +124,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: ui
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-ui:release
         args:
         - ui
         - --project

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Bootstrap and deploy select one etl-craft version from PyPI. Deploy applies infrastructure
+  on every run, upgrades the role images when the selected version changes, and reports alpha
+  migration refusals without deleting the Engine DB.
+- Recreate the demo with `sh infra/bootstrap/up.sh --fresh`. Candidate wheel installation
+  remains confined to the disposable release evidence workflow.
+
 - Pins etl-craft c7b12d14 (#568): the erasure coverage cache keeps one entry per deploy, so
   SQL writes stop timing out on erasure-filter lookups whichever pipeline's run asks.
 
