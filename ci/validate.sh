@@ -1,10 +1,9 @@
 #!/bin/sh
-# Validate project/ the way a pull request does: no secrets, no cluster. It builds the wheel at
-# the commit in ci/PACKAGE_COMMIT, migrates an empty Engine DB, bootstraps a local DuckDB
+# Validate project/ the way a pull request does: no secrets, no cluster. It installs the current PyPI release,
+# migrates an empty Engine DB, bootstraps a local DuckDB
 # warehouse, then runs `deploy --plan`, `deploy` and `validate` on a
 # scratch copy of project/.
 #   SI_CI_WORK   keep the scratch folder here (default: a new temporary folder, removed on exit)
-#   ETL_CRAFT_WHEEL   use this wheel instead of building the pinned commit
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${SI_CI_WORK:-}

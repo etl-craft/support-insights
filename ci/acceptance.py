@@ -161,7 +161,10 @@ def check_views(since: datetime) -> dict:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         time.sleep(3)
-        image = f"support-insights-generator:{(ROOT / 'ci/PACKAGE_COMMIT').read_text().strip()}"
+        image = subprocess.check_output(
+            ["kubectl", "get", "deployment", "generator", "-o", "jsonpath={.spec.template.spec.containers[0].image}"],
+            text=True,
+        ).strip()
         done = subprocess.run(
             ["docker", "run", "--rm", "--network", "host", "--entrypoint", "python",
              "-e", "SI_TRINO_HOST=127.0.0.1", "-e", f"SI_TRINO_PORT={port}",

@@ -28,7 +28,7 @@ spec:
         envFrom:
         - secretRef:
             name: etl-craft-source-credentials
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -122,7 +122,7 @@ spec:
         envFrom:
         - secretRef:
             name: etl-craft-source-credentials
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -216,7 +216,7 @@ spec:
         envFrom:
         - secretRef:
             name: etl-craft-source-credentials
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -308,7 +308,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -400,7 +400,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -492,7 +492,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -584,7 +584,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -676,7 +676,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -768,7 +768,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -860,7 +860,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -952,7 +952,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:
@@ -1044,7 +1044,7 @@ spec:
       containers:
       - name: agent
         envFrom: []
-        image: etl-craft-project:1.0.0rc1
+        image: support-insights-project:release
         args:
         - agent
         securityContext:

@@ -4,6 +4,10 @@ k3d cluster create support-insights --image rancher/k3s:v1.35.5-k3s1 \
   --servers 1 --agents 0 --port '127.0.0.1:8080:80@loadbalancer' \
   --volume "$(pwd)/infra/kubernetes/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/90-swap.conf@server:*" \
   --wait --timeout 120s
+umask 077
+mkdir -p .state
+k3d kubeconfig get support-insights > .state/kubeconfig
+export KUBECONFIG="$PWD/.state/kubeconfig"
 # Saved host and agent tokens stay: enroll.sh registers them again in the new Engine DB.
 kubectl apply --dry-run=server -f infra/kubernetes/system-resources.yml
 kubectl apply -f infra/kubernetes/system-resources.yml

@@ -16,7 +16,7 @@ eligible. The [project guide](project/README.md) describes the source mappings a
 ## Getting started
 
 1. Check the [workstation and versions](#workstation-and-versions): Docker, k3d, kubectl, Git,
-   uv and OpenSSL, and the package commit in `ci/PACKAGE_COMMIT`.
+   uv, OpenSSL, and access to PyPI.
 2. [Start the stack](#start-the-stack) and [bootstrap the project](#bootstrap-the-project).
    `sh infra/bootstrap/up.sh` does both without prompts and ends with schedules enabled.
 3. Operate it: [environments](#environments), [browser single sign-on](#browser-single-sign-on),
@@ -48,11 +48,10 @@ for package roles; the generator tag is imported into the node. The engine has t
 one required synchronous standby, and a transaction-mode PgBouncer Pooler for the two UI copies.
 The controller and notification listeners connect directly to `engine-rw`.
 
-Pinned package commit: the one in `ci/PACKAGE_COMMIT`. The validation job, `infra/bootstrap/build.sh` and every image tag in `infra/` use it.
-The measured memory/disk figures are recorded below.
-Images are built locally with that commit's S7.F Dockerfiles and imported with `k3d image import`.
-Nothing is pushed to a registry. A release candidate's acceptance builds the same images around the
-candidate wheel (`ETL_CRAFT_WHEEL`), verified by its SHA-256.
+The resident demo installs an exact etl-craft version from PyPI. It prefers final releases
+once one exists. Before then it selects the newest available prerelease. The host CLI and the
+role images use the same version. Role images layer the demo on the corresponding GHCR base,
+or install an exact PyPI requirement when the matching base is unavailable.
 
 ## Start the stack
 
@@ -63,58 +62,18 @@ Use the planned deployment procedure for the running demo. The fresh bootstrap b
 creates infrastructure. Run from this repository. Stop the package development services first. Keep test temporary
 files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
 
-`sh infra/bootstrap/up.sh` runs every step below and in [Bootstrap the project](#bootstrap-the-project)
-without prompts and ends with schedules enabled (about 40 minutes). `ETL_CRAFT_WHEEL=path` installs a
-candidate wheel instead of building one at `ci/PACKAGE_COMMIT`. The steps, one at a time:
+Run `sh infra/bootstrap/up.sh` for a first install. To recreate the existing demo, run:
 
 ```sh
-export ETL_CRAFT_PROFILE=prod
-sh infra/bootstrap/cluster.sh
-sh infra/bootstrap/build.sh
-kubectl apply --dry-run=server -f infra/kubernetes/services.yml
-kubectl apply -f infra/kubernetes/services.yml
-sh infra/bootstrap/sources.sh
-sh infra/bootstrap/warehouse.sh
-sh infra/bootstrap/tls.sh
-export ALLOWED_AUTO_RESTARTS=NONE
-sh infra/bootstrap/configure.sh
-kubectl apply --dry-run=server -f infra/bootstrap/admin.yml
-kubectl apply -f infra/bootstrap/admin.yml
-kubectl wait --for=condition=Ready pod/craft-admin --timeout=120s
+sh infra/bootstrap/up.sh --fresh
 ```
 
-`warehouse.sh` uses the Trino CLI to create the schemas. The package never creates warehouse
-schemas. Iceberg REST uses a persistent SQLite catalog; `minio-lake` stores lake data, bundles
-and logs. `minio-gamma` is a separate source service.
-
-Create the first admin through the package CLI. For setup, pipe your chosen password on
-stdin (a single line); login prompts for it interactively:
-
-```sh
-kubectl exec -i craft-admin -- etl-craft setup --admin-name admin --password-stdin
-kubectl exec -it craft-admin -- etl-craft login
-kubectl exec craft-admin -- etl-craft --yes project add --project support_insights \
-  --environment-type PROD --environment-name 'Support Insights PROD' --governance STRICT \
-  --reason 'Demo bootstrap'
-kubectl exec craft-admin -- etl-craft pool add --name ingestion --reason 'Demo ingestion capacity'
-kubectl exec craft-admin -- etl-craft pool add --name warehouse --reason 'Demo warehouse capacity'
-```
-
-Enroll one host service token and twelve distinct, pool-bound agent tokens. The script
-keeps the private credentials under ignored `.state/`: a new cluster's Engine DB registers the
-saved values again (`token create --token-stdin`), so they outlive the cluster.
-Each one-replica S7.F agent Deployment has its own Secret, containing only ETL_CRAFT_TOKEN.
-A shared token cannot be scaled across multiple agent processes.
-
-```sh
-sh infra/bootstrap/enroll.sh
-kubectl apply --dry-run=server -k infra/kubernetes
-kubectl apply -k infra/kubernetes
-for deployment in $(kubectl get deployment -o name); do
-  kubectl rollout status "$deployment" --timeout=300s
-done
-# Keep craft-admin until the project bootstrap below finishes.
-```
+The rebuild deletes the `support-insights` k3d cluster and its data. It retains the registered
+runner, the admin password in `.state/admin-password`, saved tokens, and the recorded demo
+users. The script provisions the warehouse, TLS, configured SSO, and project, enrolls the
+agents, and enables schedules. The lake credentials can be supplied in the environment or
+reused from the private bootstrap state. Load `.state/kubeconfig` to target the rebuilt cluster
+explicitly.
 
 The controller is headless with a 1 GiB limit. Its S7.F Recreate strategy stops the old
 controller before starting the replacement; two active controllers are refused. Three ingestion agents expose one Python slot
@@ -141,7 +100,7 @@ First deploy a project copy without seeds. Keep `columns.csv` in the copy becaus
 references those columns. Then run SI_SETUP to create its managed targets. Warehouse schemas come from `infra/bootstrap/warehouse.sql`.
 
 ```sh
-ci/install.sh "$PWD/.state/cli"
+# Use the exact host CLI installed by up.sh.
 export PATH="$PWD/.state/cli/venv/bin:$PATH"
 export ETL_CRAFT_TOKEN="$(cat .state/host-token)"
 etl-craft --api http://localhost:8080 alert-channel set --project support_insights \
@@ -152,7 +111,7 @@ cp -R project/config project/python_scripts project/sql_scripts project/validati
 etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project" --plan
 etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir "$bootstrap_project"
 etl-craft --api http://localhost:8080 --project support_insights run \
-  --pipeline-code SI_SETUP --init-only --run-key bootstrap-setup
+  --pipeline-code SI_SETUP --init-only --run-key bootstrap-setup --reason 'Demo bootstrap'
 ```
 
 Wait for that exact run to end SUCCESS using `status --pipeline-code SI_SETUP --run-id ID`.
@@ -164,7 +123,7 @@ reviewed project migrations on the controller's host. [Remote CLI guide](https:/
 etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project --plan
 etl-craft --api http://localhost:8080 deploy --project support_insights --project-dir project
 etl-craft --api http://localhost:8080 --project support_insights run \
-  --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference
+  --pipeline-code SI_REFERENCE --init-only --run-key bootstrap-reference --reason 'Demo bootstrap'
 # Wait for this exact SI_REFERENCE run to end SUCCESS before enabling schedules.
 kubectl patch configmap support-insights-environment --type merge \
   -p '{"data":{"ALLOWED_AUTO_RESTARTS":"SCHEDULE|ALWAYS"}}'
@@ -180,19 +139,17 @@ The controller/API host configuration resides on the project PVC. Uploads and pr
 share one mount across both UI copies and the controller. The project guide covers maintenance
 pauses and source policies.
 
-## Try a package change without rebuilding
+## Apply a deployed version
 
-`infra/bootstrap/update.sh [CHECKOUT]` re-installs the etl-craft package from a local checkout
-(default `../etl-craft`) on top of the pinned project image, re-imports the images under their pinned
-tags, stops the etl-craft processes, migrates the Engine DB from a fresh admin pod and restarts them. It
-keeps the cluster, the Engine DB and every token; runs in flight are lost (they can be recovered).
-It also updates the host command line in `.state/cli` and rebuilds lineage and the catalog with the new
-package. The images no longer match their pinned commit afterwards, so it is a
-development loop: release with a new pin and `build.sh`.
+Each deployment resolves one exact PyPI version. If the running version differs, it builds and
+imports the role images, stops etl-craft processes for migration, then applies the manifests and
+rolls the workloads. The host CLI follows the selected version. With the same version, deploy
+applies the infrastructure and project with the existing images.
 
-Check the Engine DB's compatibility before using this update path. The current package requires
-the `baseline-0.9.0` migration record. An Engine DB created by an earlier build needs a fresh
-bootstrap. [Engine DB upgrade guide](https://docs.etl-craft.dev/dev/deploying/engine-db/#upgrading)
+Alphas have no Engine DB upgrade path. If migration refuses an alpha upgrade, the deploy
+reports both versions and stops. Run `sh infra/bootstrap/up.sh --fresh` to recreate the demo.
+Stable releases use the package's migrations. See the
+[Engine DB upgrade guide](https://docs.etl-craft.dev/dev/deploying/engine-db/#upgrading).
 
 ## Environments
 
@@ -364,18 +321,17 @@ requests; access grants use the package's admin commands outside config CI; reti
 `ACTIVE_FLAG = 'N'`. Nobody edits the Engine DB by hand.
 
 - **`validate.yml`** runs on every pull request on a GitHub-hosted runner without secrets.
-  Run the same local walkthrough with Git and `uv` by invoking `ci/validate.sh`. It builds the
-  wheel at `ci/PACKAGE_COMMIT`, initializes SQLite and DuckDB, creates the admin, project, pools
+  Run the same local walkthrough with Git and `uv` by invoking `ci/validate.sh`. It installs the
+  current PyPI release, initializes SQLite and DuckDB, creates the admin, project, pools
   and email channel, then runs `deploy --plan`, `deploy` and `validate` on a scratch project.
   The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
   refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
   run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
-- **`deploy.yml`** runs after approved changes to `project/` or `ci/PACKAGE_COMMIT` reach `main`,
-  or through **Run workflow**, in the
-  reviewed `production` environment on the self-hosted runner labelled `support-insights`.
-  Using the developer token, it runs `deploy --plan`, `deploy`, `validate`,
-  `lineage --re-parse`, `generate-docs --with-warehouse` and the `SI_REFERENCE` run, all with
-  `--api`. The reference run records the GitHub Actions run URL as its reason.
+- **`deploy.yml`** runs on main pushes, on its schedule, and through **Run workflow** in the
+  reviewed `production` environment. It resolves one PyPI version, applies Kubernetes
+  manifests, and records the apply output and resolved version in the job summary. The project
+  steps plan, deploy, validate, re-parse lineage, rebuild the catalog and run SI_REFERENCE.
+  The reference run reason records the selected etl-craft version and workflow URL.
   [Remote CLI guide](https://docs.etl-craft.dev/dev/guides/remote-cli/)
 
 Before the first developer deployment on a fresh cluster, an admin approves the connection
@@ -415,7 +371,7 @@ candidate wheel's HTTPS link (its GitHub release asset) and SHA-256. After a pro
 approves it, the self-hosted runner:
 
 1. verifies the wheel's SHA-256;
-2. creates a fresh demo with `up.sh` and that wheel after checking that no resident cluster exists;
+2. uses `ci/e2e-bootstrap.sh` to install the verified wheel on the disposable evidence cluster;
 3. delivers one 1,000-row batch per client (`ci/e2e-batches.sh`), waits for each client's next run
    and then SI_DM to end SUCCESS, clones the audit tables and publishes the views (SI_VIEWS);
 4. runs the acceptance checks (`ci/acceptance.py`), each writing `results/checks/<id>.json` with
@@ -453,7 +409,7 @@ approves it, the self-hosted runner:
 6. writes `example-support-insights.json` (`ci/manifest.py`) for the package release pull request,
    as the package's `release/README.md` describes.
 
-The saved credentials are registered again by `up.sh`, as above.
+The disposable run uses fresh credentials and deletes only the cluster it created.
 
 The disposable runner creates the cluster through its host's Docker, so it runs on the host, not in the
 cluster. `infra/bootstrap/runner.sh` builds it (`infra/runner/Dockerfile` adds pinned k3d and
@@ -483,7 +439,7 @@ docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
   -v "$(pwd)/tests:/app/tests:ro" \
   -v "$(pwd)/project:/app/project:ro" \
   -v "$(pwd)/reference:/app/reference:ro" \
-  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" -m unittest discover -s tests
+  "support-insights-generator:$(uv run --no-project --with packaging python ci/pypi-version.py)" -m unittest discover -s tests
 ```
 
 For the small live row checks, use unused fixture keys (this validation uses 9000–9002, beyond its random batches). Deliver once after random batch checks, then run each client with
@@ -519,7 +475,7 @@ docker run --rm --network host --entrypoint python \
   -e SI_ORACLE_INPUTS=/app/oracle-inputs.json \
   -v "$(pwd)/.state/oracle-inputs.json:/app/oracle-inputs.json:ro" \
   -v "$(pwd)/tests:/app/tests:ro" -v "$(pwd)/project:/app/project:ro" \
-  "support-insights-generator:$(cat ci/PACKAGE_COMMIT)" \
+  "support-insights-generator:$(uv run --no-project --with packaging python ci/pypi-version.py)" \
   -m unittest discover -s tests -p test_pipeline_rows.py
 ```
 
@@ -595,8 +551,8 @@ starts after it.
 
 ## Scenarios
 
-Use the [workstation versions](#workstation-and-versions), the package in
-`ci/PACKAGE_COMMIT`, deployed reference seeds and the generator image built from this checkout.
+Use the [workstation versions](#workstation-and-versions), the deployed PyPI version,
+reference seeds and the generator image built from this checkout.
 Run one client at a time on an idle demo. Pause random generation for that client while collecting
 counts. The commands below use Gamma. Substitute `alpha` or `beta` in the script name for the
 Mongo or Kafka client.
@@ -731,7 +687,7 @@ need separate runs with their provider credentials.
 | Stage hard delete | [S2.D][S2.D-item] | deletion | Two client batches | Old stage key disappears while ODS retains it | open |
 | Correction and flag retirement | [S6.D][S6.D-item] | correction | [Two normal deliveries][load-test] | Admitted correction; historical flag inactive and gone ≥ 1 | Offline DuckDB |
 | Fact and metrics views | [S8.D][S8.D-item] | [project SQL](project/sql_scripts/) | [reference queries][accept] | View rows and per-run counts match independent queries | [view evidence](docs/s8d/); planted cases open |
-| Local project deploy | [S8.C][S8.C-item] | [CI connector](ci/craft-connector.yml) | [scratch validation](ci/validate.sh) | Plan, deploy and validate one pinned commit | [pin contract](tests/test_ci_contract.py) |
+| Local project deploy | [S8.C][S8.C-item] | [CI connector](ci/craft-connector.yml) | [scratch validation](ci/validate.sh) | Plan, deploy and validate one resolved PyPI release | [version contract](tests/test_ci_contract.py) |
 | Atomic multi-partition reads | [S5.AH][S5.AH-item] | Beta Kafka offsets | [partitions][accept] | Only failed partitions retry; successful positions survive | open for candidate |
 | Signal deduplication | [S5.AI][S5.AI-item] | Gamma object and ETag | [events][accept] | One delivery per object identity | [offline check](tests/test_gamma_duplicate_signal.py); live open |
 | Agent recovery | [S3.D][S3.D-item] | Held Alpha attempt | [recovery][accept] | LOST attempt retries once | open for candidate |
@@ -817,7 +773,7 @@ need separate runs with their provider credentials.
 | Redaction | [S7.C][S7.C-item] | open | open | Secrets are masked in logs, output and failure records | open |
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
 | Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
-| Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the pinned package build | `s8h-images` |
+| Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the resolved package version | `s8h-images` |
 | Upgrade compatibility | [S7.G][S7.G-item] | Package | Package evidence | An upgrade preserves stored config and history | Not shown in one stack: S7.G's release evidence |
 | Warehouse providers | [S7.H][S7.H-item] | Package | Package evidence | Each supported provider passes its own credentialed run | Not shown in one stack: S7.H's release evidence |
 | Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | Not shown in one stack: S7.I's release evidence |
