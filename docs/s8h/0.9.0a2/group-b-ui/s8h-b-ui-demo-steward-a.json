@@ -1,0 +1,10 @@
+{
+  "actor": "demo-steward-a",
+  "reason": "S8.H compare the steward UI with its existing grants",
+  "outcome": "passed",
+  "counts": {
+    "upload_grants": 4,
+    "run_refusals": 1,
+    "role_admin_refusals": 1
+  }
+}

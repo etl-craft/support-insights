@@ -1,0 +1,228 @@
+"""Run Group B browser checks with the existing demo admin and steward accounts."""
+
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import quote
+from uuid import uuid4
+
+from etl_craft.core.text import parse_env_file
+from playwright.sync_api import expect, sync_playwright
+
+PROJECT = "support_insights"
+PIPELINE = "SI_S8H_TRANSACTIONS"
+ROOT = f"/ui/projects/{PROJECT}"
+PIPELINE_URL = f"{ROOT}/pipelines/{PIPELINE}"
+API = f"/api/v1/projects/{PROJECT}"
+UPLOADS = {
+    "SI_STEWARD_DS_AGENTS",
+    "SI_STEWARD_DS_CUSTOMER_TYPES",
+    "SI_STEWARD_DS_SUPPORT_AREAS",
+    "SI_STEWARD_BUSINESS",
+}
+STEWARD_PREFIXES = ("DEMO_STEWARD_A", "DEMO_STEWARD_B", "S8D_STEWARD")
+
+
+def sign_in(page, base_url, destination, name, password):
+    page.goto(f"{base_url}/ui/signin?return_to={quote(destination, safe='')}")
+    page.get_by_label("Account name", exact=True).fill(name)
+    page.get_by_label("Password", exact=True).fill(password)
+    page.get_by_role("button", name="Sign in", exact=True).click()
+    page.wait_for_url(f"{base_url}{destination}")
+
+
+def screenshot(page, path):
+    page.screenshot(path=path, animations="disabled")
+
+
+def admin_browse(page, base_url, shots):
+    page.goto(f"{base_url}/ui")
+    expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
+    page.get_by_role("link", name=PROJECT, exact=True).click()
+    page.get_by_role("navigation", name="Main").get_by_role(
+        "link", name="Pipelines"
+    ).click()
+    expect(page.get_by_role("heading", name="Monitor", exact=True)).to_be_visible()
+    page.goto(f"{base_url}/ui/admin?tab=roles")
+    roles = page.get_by_role("table", name="Roles", exact=True)
+    expect(roles.get_by_role("row").filter(has_text="CAN_MANAGE")).to_be_visible()
+    screenshot(page, shots / "admin-roles.png")
+    return {"counts": {"home": 1, "monitor": 1, "admin_role_tables": 1}}
+
+
+def start_generated_run(page, base_url, reason, shots):
+    page.goto(f"{base_url}{PIPELINE_URL}")
+    expect(
+        page.get_by_role("heading", name=PIPELINE, exact=True, level=1)
+    ).to_be_visible()
+    page.get_by_role("button", name="Run now", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Reason", exact=False).fill(reason)
+    confirm = dialog.get_by_label("This is PRODUCTION.", exact=False)
+    if confirm.count():
+        confirm.fill(PROJECT)
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith(f"{API}/runs") and response.request.method == "POST"
+        )
+    ) as admitted:
+        dialog.get_by_role("button", name="Run now", exact=True).click()
+    response = admitted.value
+    assert response.ok, f"generated run refused with HTTP {response.status}"
+    run_id = response.json()["run"]["pipeline_run_id"]
+    page.goto(f"{base_url}{ROOT}/runs/{PIPELINE}/{run_id}")
+    expect(
+        page.get_by_role("heading", name=f"Run #{run_id}", exact=True)
+    ).to_be_visible()
+    selector = page.get_by_role("tab", name="List", exact=True)
+    expect(selector).to_be_visible()
+    selector.click()
+    task = page.get_by_role("button", name="load_transactions", exact=True)
+    expect(task).to_be_visible()
+    task.click()
+    expect(
+        page.get_by_role("heading", name="load_transactions", exact=True)
+    ).to_be_visible()
+    screenshot(page, shots / "admin-generated-run.png")
+    return {"counts": {"admitted_runs": 1, "task_details": 1}, "runs": [run_id]}
+
+
+def steward_matrix(page, base_url, shots, label):
+    with page.expect_response(
+        lambda response: response.url.endswith("/api/v1/roles")
+    ) as roles:
+        page.goto(f"{base_url}/ui/admin?tab=roles")
+    public_roles = roles.value
+    if public_roles.ok:
+        expect(
+            page.get_by_role("button", name="Create role", exact=True)
+        ).to_be_disabled()
+    else:
+        assert public_roles.status in {403, 404}, (
+            f"{label}: roles returned HTTP {public_roles.status}"
+        )
+
+    page.goto(f"{base_url}{PIPELINE_URL}")
+    expect(
+        page.get_by_role("heading", name=PIPELINE, exact=True, level=1)
+    ).to_be_visible()
+    expect(page.get_by_role("button", name="Run now", exact=True)).to_be_disabled()
+    page.goto(f"{base_url}{ROOT}/uploads")
+    expect(page.get_by_text("Upload a file", exact=True)).to_be_visible()
+    picker = page.get_by_role("combobox", name="Pipeline", exact=True)
+    expect(picker).to_be_enabled()
+    actual = set(
+        picker.locator("option").evaluate_all(
+            "options => options.map(option => option.value)"
+        )
+    )
+    assert actual == UPLOADS, f"{label}: eligible pipelines are {sorted(actual)}"
+    screenshot(page, shots / f"{label.lower()}-uploads.png")
+    return {
+        "counts": {
+            "upload_grants": len(actual),
+            "run_refusals": 1,
+            "role_admin_refusals": 1,
+        }
+    }
+
+
+def record(folder, case, actor, reason, action):
+    try:
+        outcome = {"outcome": "passed", **action()}
+    except Exception as error:
+        outcome = {
+            "outcome": "failed",
+            "counts": {"failures": 1},
+            "failure": type(error).__name__,
+        }
+        if isinstance(error, AssertionError):
+            outcome["failure"] = str(error)[:850]
+    data = {"actor": actor, "reason": reason, **outcome}
+    (folder / f"{case}.json").write_text(json.dumps(data, indent=2) + "\n")
+    print(f"{case}: {outcome['outcome']} {outcome.get('failure', '')}", flush=True)
+    return outcome["outcome"] == "passed"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("results", type=Path)
+    parser.add_argument("--base-url", default="http://localhost:8080")
+    parser.add_argument(
+        "--check", action="append", choices=("navigation", "run", "roles")
+    )
+    args = parser.parse_args()
+    folder, shots = (args.results / child for child in ("scenarios", "screenshots"))
+    folder.mkdir(parents=True, exist_ok=True)
+    shots.mkdir(parents=True, exist_ok=True)
+    passwords = parse_env_file(Path(".env.demo-users").read_text())
+    reason = f"S8.H Group B Playwright generated run {uuid4().hex}"
+    results = []
+    checks = set(args.check or ("navigation", "run", "roles"))
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        with browser.new_context() as context:
+            page = context.new_page()
+            page.set_default_timeout(20_000)
+            try:
+                sign_in(
+                    page,
+                    args.base_url,
+                    "/ui",
+                    "admin",
+                    Path(".state/admin-password").read_text().strip(),
+                )
+            except Exception:
+                raise SystemExit("The demo admin could not sign in") from None
+            if "navigation" in checks:
+                results.append(
+                    record(
+                        folder,
+                        "s8h-b-ui-navigation",
+                        "admin",
+                        "S8.H inspect navigation and roles",
+                        lambda: admin_browse(page, args.base_url, shots),
+                    )
+                )
+            if "run" in checks:
+                results.append(
+                    record(
+                        folder,
+                        "s8h-b-ui-run",
+                        "admin",
+                        reason,
+                        lambda: start_generated_run(page, args.base_url, reason, shots),
+                    )
+                )
+        for prefix in STEWARD_PREFIXES if "roles" in checks else ():
+            name = passwords[f"{prefix}_USERNAME"]
+            with browser.new_context() as context:
+                page = context.new_page()
+                page.set_default_timeout(20_000)
+                try:
+                    sign_in(
+                        page,
+                        args.base_url,
+                        PIPELINE_URL,
+                        name,
+                        passwords[f"{prefix}_PASSWORD"],
+                    )
+                except Exception:
+                    print(f"{prefix}: demo steward could not sign in", flush=True)
+                    results.append(False)
+                    continue
+                results.append(
+                    record(
+                        folder,
+                        f"s8h-b-ui-{prefix.lower().replace('_', '-')}",
+                        name,
+                        "S8.H compare the steward UI with its existing grants",
+                        lambda: steward_matrix(page, args.base_url, shots, prefix),
+                    )
+                )
+        browser.close()
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
