@@ -683,6 +683,25 @@ etl-craft --api http://localhost:8080 --project support_insights run \
   --rerun --with-downstream --reason 'Corrected duration is in CDC'
 ```
 
+### Live browser actions and access
+
+Use a Python environment containing etl-craft and Playwright with Chromium installed. From the
+demo checkout, run the navigation and existing grant checks. The script reads the existing
+local demo accounts from gitignored bootstrap files.
+
+```sh
+python tests/run_group_b_ui.py results --check navigation --check roles
+```
+
+To admit one generated transactions run through the browser and open its exact run and task
+details, add `--check run`. The confirmation records the generated reason under the admin's
+user account. The run records the controller's service account when it starts. The three
+steward sessions each offer the four granted upload pipelines. They lack permission to run
+the generated transactions pipeline or administer roles.
+
+[Live browser evidence](docs/s8h/0.9.0a2/group-b-ui-manifest.json) and
+[reviewed screenshots](docs/s8h/0.9.0a2/group-b-ui/screenshots/) cover these actions on 0.9.0a2.
+
 ### Feature-to-scenario coverage matrix
 
 [Group A live evidence on PyPI 0.9.0a2](docs/s8h/0.9.0a2/group-a-manifest.json)
@@ -784,7 +803,7 @@ need separate runs with their provider credentials.
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
 | Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; retry identity remains open |
-| Role and group grants | [S5.AD][S5.AD-item] | open | open | Group grants admit authorized pipelines only | open |
+| Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; group binding and changes to grants remain open |
 | SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
 | Controller leadership | [S4.B][S4.B-item] | open | open | An eligible controller resumes after leader loss | open |
@@ -813,10 +832,10 @@ need separate runs with their provider credentials.
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
 | Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | Open. The completed trigger attempt lacked process and query acknowledgements on 0.9.0a2. |
-| Dashboard navigation | [S7.AS][S7.AS-item] | open | open | The dashboard links to the selected project and pipeline | open |
-| Available actions | [S7.AU][S7.AU-item] | open | open | UI enables only actions permitted in the current state | open |
-| Project selection | [S7.AV][S7.AV-item] | open | open | Shared deployments require an explicit valid project | open |
-| Pipeline/run/task details | [S7.AX][S7.AX-item] | open | open | Selected task attempts and their logs agree | open |
+| Dashboard navigation | [S7.AS][S7.AS-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Select Support Insights from Projects and open its Monitor | `s8h-b-ui-navigation` |
+| Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and steward results; state-dependent recovery and cancel actions remain open |
+| Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; invalid and cross-project selection remain open |
+| Pipeline/run/task details | [S7.AX][S7.AX-item] | Generated transactions | [Playwright run selection](tests/run_group_b_ui.py) | The browser opens the returned run and its generated task details | `s8h-b-ui-run`; attempt log comparison remains open |
 | Personal-data erasure | [S7.U][S7.U-item] | Generated transactions | [Live DROP and ANONYMIZE](tests/run_group_b_data.py) | Replay drops the DROP row, masks the ANONYMIZE identifier, and preserves the control row | `s8h-b-transactions-erasure` |
 | Lineage re-parse | [S7.AZ][S7.AZ-item] | open | open | Re-parsing updates lineage without initiating a run | open |
 | Incident handoff | [S7.BC][S7.BC-item] | open | open | Incident details identify the failed attempt and remedy | open |

@@ -1,0 +1,23 @@
+{
+  "actor": "admin",
+  "reason": "S8.H Group B Playwright generated run b8536e3e082a40bc8835d54321cf86e8",
+  "outcome": "passed",
+  "counts": {
+    "admitted_runs": 1,
+    "task_details": 1
+  },
+  "runs": [
+    97
+  ],
+  "request_audit": {
+    "actor": "admin",
+    "kind": "USER",
+    "outcome": "SUCCESS"
+  },
+  "run_result": {
+    "run_id": 97,
+    "status": "SUCCESS",
+    "started_by": "demo-host",
+    "task_status": "SUCCESS"
+  }
+}

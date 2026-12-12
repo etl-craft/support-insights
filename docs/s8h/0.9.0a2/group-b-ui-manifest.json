@@ -1,0 +1,68 @@
+{
+  "demo_commit": "ec06e22542e7c0d6d645fd3993bdfb7b1b81cacb",
+  "wheel_sha256": "b2ee1cc9ca4e47d91effba84f45f100ab1ab2afabb339059aa4499af90e149fd",
+  "started_at": "2026-12-12T19:35:27Z",
+  "ended_at": "2026-12-12T19:41:21Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-ui-demo-steward-a",
+      "outcome": "passed",
+      "counts": {
+        "upload_grants": 4,
+        "run_refusals": 1,
+        "role_admin_refusals": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-ui"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-demo-steward-b",
+      "outcome": "passed",
+      "counts": {
+        "upload_grants": 4,
+        "run_refusals": 1,
+        "role_admin_refusals": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-ui"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-navigation",
+      "outcome": "passed",
+      "counts": {
+        "home": 1,
+        "monitor": 1,
+        "admin_role_tables": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-ui"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-run",
+      "outcome": "passed",
+      "counts": {
+        "admitted_runs": 1,
+        "task_details": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-ui"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-s8d-steward",
+      "outcome": "passed",
+      "counts": {
+        "upload_grants": 4,
+        "run_refusals": 1,
+        "role_admin_refusals": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a2/group-b-ui"
+      ]
+    }
+  ]
+}

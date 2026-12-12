@@ -1,0 +1,10 @@
+{
+  "actor": "admin",
+  "reason": "S8.H inspect navigation and roles",
+  "outcome": "passed",
+  "counts": {
+    "home": 1,
+    "monitor": 1,
+    "admin_role_tables": 1
+  }
+}
