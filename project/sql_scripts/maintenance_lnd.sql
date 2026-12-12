@@ -29,3 +29,7 @@ ALTER TABLE lnd.steward_cs_data EXECUTE remove_orphan_files(retention_threshold 
 ALTER TABLE lnd.gamma_object_events EXECUTE optimize(file_size_threshold => '128MB');
 ALTER TABLE lnd.gamma_object_events EXECUTE expire_snapshots(retention_threshold => '1d');
 ALTER TABLE lnd.gamma_object_events EXECUTE remove_orphan_files(retention_threshold => '1d');
+
+ALTER TABLE lnd.transactions EXECUTE optimize(file_size_threshold => '128MB');
+ALTER TABLE lnd.transactions EXECUTE expire_snapshots(retention_threshold => '7d');
+ALTER TABLE lnd.transactions EXECUTE remove_orphan_files(retention_threshold => '7d');
