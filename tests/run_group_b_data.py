@@ -5,6 +5,7 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from time import monotonic, sleep
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
@@ -116,12 +117,65 @@ def trigger_transactions(reason):
     return {"counts": {"parents": 1, "children": 1}, "runs": [parent_id, child_id]}
 
 
+def recover_transactions(reason):
+    pipeline = "SI_S8H_RECOVERY"
+    check_task = "check_generated_input"
+    run_id = start_run(pipeline, f"s8h-recover-{uuid4().hex}", f"{reason}: admit bad generated input")
+    initial = await_end(pipeline, run_id, minutes=5)
+    first = tasks_of(pipeline, run_id)
+    failed = first[check_task]
+    verify(initial["status"] == "FAILED" and failed["status"] == "FAILED",
+           f"{pipeline} run {run_id} did not report the generated input failure")
+    verify("s8h-erase-control" in (failed.get("error_message") or ""),
+           f"{pipeline} run {run_id} failed for a reason other than the generated control key")
+    repair = "SI_S8H_RECOVERY_REPAIR"
+    repair_id = start_run(repair, f"s8h-repair-{uuid4().hex}", f"{reason}: correct only the generated key")
+    verify(await_end(repair, repair_id, minutes=5)["status"] == "SUCCESS",
+           f"{repair} run {repair_id} did not correct the generated key")
+    cli("run", "--pipeline-code", pipeline, "--run-id", str(run_id), "--recover",
+        "--request-key", f"s8h-recovery-{uuid4().hex}", "--reason", reason)
+    deadline = monotonic() + 300
+    while monotonic() < deadline:
+        after = tasks_of(pipeline, run_id)
+        if after[check_task]["attempt_count"] > failed["attempt_count"]:
+            break
+        sleep(2)
+    else:
+        raise CheckFailed(f"{pipeline} run {run_id} did not start a new attempt for {check_task}")
+    ended = await_end(pipeline, run_id, minutes=5)
+    after = tasks_of(pipeline, run_id)
+    restored = load(f"{reason}: restore original generated rows")
+    verify(ended["status"] == "SUCCESS", f"{pipeline} run {run_id} ended {ended['status']} after recovery")
+    verify(after["trigger_transactions"]["attempt_count"] == first["trigger_transactions"]["attempt_count"],
+           f"{pipeline} run {run_id} repeated the completed trigger")
+    result = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))["run"]
+    verify(len(result["child_run_ids"]) == 1, f"{pipeline} run {run_id} triggered a second child")
+    return {"counts": {"recovered": 1, "child_runs": 1}, "runs": [run_id, repair_id, restored]}
+
+
+def redact_erasure_key(reason):
+    value = f"s8h-redaction-{uuid4().hex}"
+    since = datetime.now(UTC).isoformat()
+    result = cli("erase", "--table", TABLE, "--column", "customer_id", "--value", value,
+                 "--dry-run", "--reason", reason)
+    audit = cli("audit", "--mine", "--since", since)
+    matching = [entry for entry in audit["actions"]
+                if entry["command"] == "erase" and entry["arguments"].get("reason") == reason]
+    verify(len(matching) == 1, f"expected one erasure audit record for {reason}, found {len(matching)}")
+    verify(value not in json.dumps(result) and value not in json.dumps(matching[0]),
+           "raw generated erasure key appeared in the result or audit record")
+    verify(matching[0]["actor"] == cli("whoami")["name"], "erasure audit actor differs from CLI actor")
+    return {"counts": {"masked_results": 1, "masked_audit_rows": 1}, "action_id": matching[0]["action_id"]}
+
+
 CHECKS = {
     "s8h-b-backfill": backfill,
     "s8h-b-cancellation": cancel,
     "s8h-b-rename": rename_task,
     "s8h-b-task-hold": hold_task,
     "s8h-b-trigger": trigger_transactions,
+    "s8h-b-recovery": recover_transactions,
+    "s8h-b-redact-erasure": redact_erasure_key,
     "s8h-b-transactions-erasure": erase_transactions,
 }
 
