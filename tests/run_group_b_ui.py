@@ -2,11 +2,13 @@
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
 
 from etl_craft.core.text import parse_env_file
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect, sync_playwright
 
 PROJECT = "support_insights"
@@ -130,7 +132,7 @@ def steward_matrix(page, base_url, shots, label):
 def record(folder, case, actor, reason, action):
     try:
         outcome = {"outcome": "passed", **action()}
-    except Exception as error:
+    except (AssertionError, PlaywrightError, OSError, ValueError) as error:
         outcome = {
             "outcome": "failed",
             "counts": {"failures": 1},
@@ -172,7 +174,7 @@ def main():
                     "admin",
                     Path(".state/admin-password").read_text().strip(),
                 )
-            except Exception:
+            except (PlaywrightError, OSError, KeyError):
                 raise SystemExit("The demo admin could not sign in") from None
             if "navigation" in checks:
                 results.append(
@@ -207,7 +209,7 @@ def main():
                         name,
                         passwords[f"{prefix}_PASSWORD"],
                     )
-                except Exception:
+                except (PlaywrightError, OSError, KeyError):
                     print(f"{prefix}: demo steward could not sign in", flush=True)
                     results.append(False)
                     continue
@@ -217,7 +219,7 @@ def main():
                         f"s8h-b-ui-{prefix.lower().replace('_', '-')}",
                         name,
                         "S8.H compare the steward UI with its existing grants",
-                        lambda: steward_matrix(page, args.base_url, shots, prefix),
+                        partial(steward_matrix, page, args.base_url, shots, prefix),
                     )
                 )
         browser.close()
