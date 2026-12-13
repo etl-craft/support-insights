@@ -883,6 +883,6 @@ SI_S8H_TRIGGER_RETRY,trigger_failing_child,MEMORY_REQUEST_MB,128,Y
 SI_S8H_TRIGGER_RETRY,trigger_failing_child,CPU_REQUEST,1,Y
 SI_S8H_REDACTION,redact_probe,SCRIPT_FILE,python_scripts/s8h_redaction.py,Y
 SI_S8H_REDACTION,redact_probe,SCRIPT_KIND,UTILITY,Y
-SI_S8H_REDACTION,redact_probe,POOL,warehouse,Y
+SI_S8H_REDACTION,redact_probe,POOL,ingestion,Y
 SI_S8H_REDACTION,redact_probe,MEMORY_REQUEST_MB,128,Y
 SI_S8H_REDACTION,redact_probe,CPU_REQUEST,1,Y
