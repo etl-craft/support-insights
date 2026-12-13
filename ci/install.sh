@@ -17,6 +17,7 @@ if [ "${SI_SHARED_CLI:-}" = 1 ]; then
 elif [ ! -x "$work/venv/bin/python" ]; then
   uv venv --quiet --python /usr/bin/python3 "$work/venv"
 fi
-uv pip install --quiet --python "$work/venv/bin/python" --default-index https://pypi.org/simple \
+uv pip install --quiet --refresh-package etl-craft --python "$work/venv/bin/python" \
+  --default-index https://pypi.org/simple \
   "etl-craft${extras:+[$extras]}==$version"
 "$work/venv/bin/etl-craft" --version
