@@ -1,0 +1,16 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-paused-child-trigger",
+  "outcome": "passed",
+  "counts": {
+    "refused_triggers": 1,
+    "recovered": 1,
+    "children": 1
+  },
+  "seconds_to_fail": 12,
+  "error_message": "RunRefusedError: trigger SI_S8H_TRIGGER run 186: child pipeline SI_S8H_TRANSACTIONS is paused (DRAIN) since 2026-12-13 09:35:24.806979+00:00 by demo-host: S8.H generated transactions check s8h-b-paused-child-trigger: pause the child; expected an unpaused child to start; resume SI_S8H_TRANSACTIONS, then recover run 186 to fire the trigger",
+  "runs": [
+    186,
+    187
+  ]
+}

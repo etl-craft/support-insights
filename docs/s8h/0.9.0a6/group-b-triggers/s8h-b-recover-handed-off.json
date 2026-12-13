@@ -1,0 +1,26 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-recover-handed-off",
+  "outcome": "passed",
+  "counts": {
+    "recovered": 2,
+    "repairs": 1
+  },
+  "reconcile": {
+    "schema": "etl-craft/reconciliation/1",
+    "lost_attempt_ids": [],
+    "released_pipeline_run_ids": [],
+    "message": "reconcile: 0 attempt(s) LOST; 0 run lease(s) released; 0 ending evidence record(s) recovered",
+    "released_pipeline_run_labels": [],
+    "environment": {
+      "type": "PROD",
+      "name": "Support Insights PROD"
+    }
+  },
+  "runs": [
+    60,
+    102,
+    184,
+    185
+  ]
+}
