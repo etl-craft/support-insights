@@ -1,0 +1,9 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-connector-redaction",
+  "outcome": "failed",
+  "counts": {
+    "failures": 1
+  },
+  "failure": "SI_S8H_REDACTION run 62 ended CANCELLED"
+}

@@ -873,3 +873,16 @@ SI_S8H_RECOVERY_REPAIR,repair_generated_input,RETRY_ON,NONE,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,POOL,warehouse,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,MEMORY_REQUEST_MB,128,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,CPU_REQUEST,1,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,TRIGGER_PIPELINE_CODE,SI_S8H_RECOVERY,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,TRIGGER_MODE,WAIT,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,RETRIES,1,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,RETRY_DELAY_SECONDS,0,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,RETRY_ON,ANY,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,POOL,warehouse,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,MEMORY_REQUEST_MB,128,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,CPU_REQUEST,1,Y
+SI_S8H_REDACTION,redact_probe,SCRIPT_FILE,python_scripts/s8h_redaction.py,Y
+SI_S8H_REDACTION,redact_probe,SCRIPT_KIND,UTILITY,Y
+SI_S8H_REDACTION,redact_probe,POOL,ingestion,Y
+SI_S8H_REDACTION,redact_probe,MEMORY_REQUEST_MB,128,Y
+SI_S8H_REDACTION,redact_probe,CPU_REQUEST,1,Y
