@@ -15,13 +15,21 @@ ACCOUNT = "sso-test@example.test"
 
 
 def sso_sign_in(page, origin, screenshot_path):
-    page.goto(f"{origin}/ui/signin")
-    page.get_by_role("button", name="Sign in with SSO").click()
+    page.goto(f"{origin}/ui/signin", wait_until="domcontentloaded")
+    site = page.get_by_role("button", name="Visit Site", exact=True)
+    sso = page.get_by_role("button", name="Sign in with SSO", exact=True)
+    site.or_(sso).first.wait_for()
+    if site.is_visible():
+        site.click()
+    sso.click()
     page.wait_for_url(re.compile(re.escape(origin) + r"/dex/.*"))
-    if page.locator('input[type="password"]').count() == 0:
-        page.get_by_text("Log in with Email", exact=False).click()
+    password = page.locator('input[type="password"]')
+    email = page.get_by_text("Log in with Email", exact=False)
+    password.or_(email).first.wait_for()
+    if email.is_visible():
+        email.click()
     page.locator('input[name="login"]').fill(ACCOUNT)
-    page.locator('input[type="password"]').fill(
+    password.fill(
         Path(".state/sso-test-password").read_text().strip()
     )
     page.locator('button[type="submit"]').click()
@@ -39,9 +47,10 @@ def sso_sign_in(page, origin, screenshot_path):
 def change_membership(page, origin, group, reason, screenshot_path):
     account = parse_env_file(Path(".env.demo-users").read_text())["DEMO_STEWARD_A_USERNAME"]
     sign_in(
-        page, origin, "/ui/admin?tab=groups", "admin",
+        page, origin, "/ui", "admin",
         Path(".state/admin-password").read_text().strip(),
     )
+    page.goto(f"{origin}/ui/admin?tab=groups")
     dialog = page.get_by_role("dialog")
     page.get_by_role("button", name="Add group", exact=True).click()
     dialog.get_by_label("Group name").fill(group)
