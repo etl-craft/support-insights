@@ -706,6 +706,8 @@ local demo accounts from gitignored bootstrap files.
 
 ```sh
 python tests/run_group_b_ui.py results --check navigation --check roles
+# A trigger parent run with one child: follow its link to the child and back.
+python tests/run_group_b_ui.py results --check trigger-link --trigger-run <PARENT_RUN_ID>
 ```
 
 To admit one generated transactions run through the browser and open its exact run and task
@@ -844,7 +846,7 @@ need separate runs with their provider credentials.
 | Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
-| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; [retry remains open](docs/s8h/0.9.0a4/group-b-data/s8h-b-trigger-retry.json). The failed child left one handed-off attempt with one ANY retry configured. |
+| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) and [UI link check](tests/run_group_b_ui.py) | WAIT completes after one linked child succeeds; a failed child is retried once with the same child; the UI opens the exact child and returns to its parent | `s8h-b-trigger`; on 0.9.0a5 [retry and child link](docs/s8h/0.9.0a5/group-b-triggers-manifest.json) passed: two trigger attempts, one child, [reviewed screenshots](docs/s8h/0.9.0a5/group-b-triggers/screenshots/) |
 | Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; [add and remove membership](docs/s8h/0.9.0a4/group-b-membership/s8h-b-ui-group-membership.json). Changes to effective grants remain open. |
 | SSO and identity | [S7.B][S7.B-item] | Enrolled Dex test account | [Playwright sign-in](tests/run_group_b_identity.py) | The saved HTTPS origin signs in the enrolled viewer without a local password | [`s8h-b-ui-sso`](docs/s8h/0.9.0a4/group-b-identity/s8h-b-ui-sso.json); group role inheritance remains open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |

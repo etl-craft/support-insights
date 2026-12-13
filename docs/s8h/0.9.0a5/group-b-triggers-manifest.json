@@ -1,0 +1,31 @@
+{
+  "demo_commit": "789001a7f5f11835c3c8f4f802a3a8c0aa417f58",
+  "wheel_sha256": "37de177782e8c9b9d97afdd4bfa2fe1d6ffba12a5b46b97948cc88924f9ee81d",
+  "started_at": "2026-12-13T03:52:12Z",
+  "ended_at": "2026-12-13T03:54:53Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-trigger-retry",
+      "outcome": "passed",
+      "counts": {
+        "attempts": 2,
+        "children": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a5/group-b-triggers"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-trigger-link",
+      "outcome": "passed",
+      "counts": {
+        "child_links": 1,
+        "parent_links": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a5/group-b-triggers"
+      ]
+    }
+  ]
+}

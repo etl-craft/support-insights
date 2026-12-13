@@ -1,0 +1,13 @@
+{
+  "actor": "admin",
+  "reason": "S8.H follow the triggered child run link and return to its parent",
+  "outcome": "passed",
+  "counts": {
+    "child_links": 1,
+    "parent_links": 1
+  },
+  "runs": [
+    83,
+    84
+  ]
+}
