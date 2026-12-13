@@ -1,0 +1,13 @@
+{
+  "actor": "admin",
+  "reason": "S8.H abort a held run from the UI",
+  "outcome": "passed",
+  "counts": {
+    "aborted": 1,
+    "child_runs": 0
+  },
+  "control_id": 4,
+  "runs": [
+    101
+  ]
+}
