@@ -715,6 +715,33 @@ the generated transactions pipeline or administer roles.
 [Live browser evidence](docs/s8h/0.9.0a2/group-b-ui-manifest.json) and
 [reviewed screenshots](docs/s8h/0.9.0a2/group-b-ui/screenshots/) cover these actions on 0.9.0a2.
 
+On the 0.9.0a4 demo, the [identity and run checks](tests/run_group_b_identity.py) exercise the
+saved HTTPS origin, compare the generated attempt log from the browser and API, check steward
+refusal for an existing project, and preview the recovery action for a failed trigger.
+They also check that Cancel is available on a waiting Gamma run and absent on the failed run.
+
+Use an enrolled Dex test account and the canary run and attempt from
+`s8h-b-connector-redaction`. Create a generated SANDBOX project with no steward grants for
+the refusal check, then disable the project when the check is done. Supply the exact active
+Gamma and failed trigger run IDs.
+
+```sh
+craft_admin() { etl-craft --api http://localhost:8080 --yes "$@"; }
+craft_admin account add --name s8h-sso-test --role viewer --email sso-test@example.test --no-password
+craft_admin project add --project "$fixture" --name 'S8.H access fixture' \
+  --environment-type SANDBOX --allowed-auto-restarts NONE --reason 'S8.H cross-project refusal'
+python tests/run_group_b_identity.py results --membership \
+  --attempt "$canary_run" "$canary_attempt" --denied-project "$fixture" \
+  --state-runs "$active_gamma" "$failed_trigger"
+craft_admin project disable --project "$fixture" --reason 'S8.H clean up the generated project'
+```
+
+Register the Dex account once. The browser reads its password from the workstation bootstrap
+state. [Browser action evidence](docs/s8h/0.9.0a4/group-b-ui-manifest.json) and
+[SSO evidence](docs/s8h/0.9.0a4/group-b-identity-manifest.json) include the reviewed screenshots.
+The membership check adds and removes a steward in a generated group with no grants and
+disables the group afterward. [Membership evidence](docs/s8h/0.9.0a4/group-b-membership-manifest.json).
+
 ### Feature-to-scenario coverage matrix
 
 [Group A live evidence on PyPI 0.9.0a2](docs/s8h/0.9.0a2/group-a-manifest.json)
@@ -816,8 +843,8 @@ need separate runs with their provider credentials.
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
 | Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; [retry remains open](docs/s8h/0.9.0a4/group-b-data/s8h-b-trigger-retry.json). The failed child left one handed-off attempt with one ANY retry configured. |
-| Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; group binding and changes to grants remain open |
-| SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
+| Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; [add and remove membership](docs/s8h/0.9.0a4/group-b-membership/s8h-b-ui-group-membership.json). Changes to effective grants remain open. |
+| SSO and identity | [S7.B][S7.B-item] | Enrolled Dex test account | [Playwright sign-in](tests/run_group_b_identity.py) | The saved HTTPS origin signs in the enrolled viewer without a local password | [`s8h-b-ui-sso`](docs/s8h/0.9.0a4/group-b-identity/s8h-b-ui-sso.json); group role inheritance remains open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
 | Controller leadership | [S4.B][S4.B-item] | open | open | An eligible controller resumes after leader loss | open |
 | Fan-out | [S5.AK][S5.AK-item] | Disposable demo | Acceptance check | A failed item retries independently | `s8f-partitions` |
@@ -846,9 +873,9 @@ need separate runs with their provider credentials.
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
 | Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json) |
 | Dashboard navigation | [S7.AS][S7.AS-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Select Support Insights from Projects and open its Monitor | `s8h-b-ui-navigation` |
-| Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and steward results; state-dependent recovery and cancel actions remain open |
-| Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; invalid and cross-project selection remain open |
-| Pipeline/run/task details | [S7.AX][S7.AX-item] | Generated transactions | [Playwright run selection](tests/run_group_b_ui.py) | The browser opens the returned run and its generated task details | `s8h-b-ui-run`; attempt log comparison remains open |
+| Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and [state checks](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-state-actions.json). The waiting run offers Cancel, and the failed trigger shows its recovery preview. |
+| Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; [cross-project refusal](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-cross-project.json). Invalid project selection remains open. |
+| Pipeline/run/task details | [S7.AX][S7.AX-item] | Generated transactions | [Playwright run selection](tests/run_group_b_ui.py) | The browser opens the returned run and its generated task details | `s8h-b-ui-run`; [UI and API log comparison](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-attempt-log.json) |
 | Personal-data erasure | [S7.U][S7.U-item] | Generated transactions | [Live DROP and ANONYMIZE](tests/run_group_b_data.py) | Replay drops the DROP row, masks the ANONYMIZE identifier, and preserves the control row | `s8h-b-transactions-erasure` |
 | Lineage re-parse | [S7.AZ][S7.AZ-item] | open | open | Re-parsing updates lineage without initiating a run | open |
 | Incident handoff | [S7.BC][S7.BC-item] | open | open | Incident details identify the failed attempt and remedy | open |

@@ -1,0 +1,19 @@
+{
+  "demo_commit": "a9d0687ba3b2c2dde1911e6fe76829470bbbc8fe",
+  "wheel_sha256": "9545deded932eb158a9d4e46f4369c1156046f4686e111084be3f434b07209b2",
+  "started_at": "2026-12-13T01:50:59Z",
+  "ended_at": "2026-12-13T01:53:59Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-ui-sso",
+      "outcome": "passed",
+      "counts": {
+        "sso_sessions": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/blob/main/docs/s8h/0.9.0a4/group-b-identity/s8h-b-ui-sso.json"
+      ]
+    }
+  ]
+}

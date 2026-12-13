@@ -1,0 +1,13 @@
+{
+  "actor": "admin",
+  "reason": "S8.H compare the UI download and API response for the generated canary",
+  "outcome": "passed",
+  "counts": {
+    "matching_downloads": 1,
+    "bytes": 1821
+  },
+  "runs": [
+    63
+  ],
+  "attempt_id": 174
+}

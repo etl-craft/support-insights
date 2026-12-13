@@ -1,0 +1,14 @@
+{
+  "actor": "admin",
+  "reason": "S8.H inspect cancellation and preview recovery of the generated trigger",
+  "outcome": "passed",
+  "counts": {
+    "cancel_available": 1,
+    "cancel_hidden": 1,
+    "recovery_plans": 1
+  },
+  "runs": [
+    11,
+    59
+  ]
+}

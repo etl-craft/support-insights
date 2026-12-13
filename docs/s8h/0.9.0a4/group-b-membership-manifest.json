@@ -1,0 +1,20 @@
+{
+  "demo_commit": "11242469decc69540e483fec0bcfd0de124cc5e9",
+  "wheel_sha256": "9545deded932eb158a9d4e46f4369c1156046f4686e111084be3f434b07209b2",
+  "started_at": "2026-12-13T02:01:27Z",
+  "ended_at": "2026-12-13T02:02:41Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-ui-group-membership",
+      "outcome": "passed",
+      "counts": {
+        "added_members": 1,
+        "removed_members": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/blob/main/docs/s8h/0.9.0a4/group-b-membership/s8h-b-ui-group-membership.json"
+      ]
+    }
+  ]
+}

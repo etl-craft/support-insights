@@ -1,0 +1,9 @@
+{
+  "actor": "demo-steward-a",
+  "reason": "S8.H compare admin and steward access to the generated project",
+  "outcome": "passed",
+  "counts": {
+    "cross_project_refusals": 1
+  },
+  "fixture_project": "s8h_access_a1c40de2"
+}
