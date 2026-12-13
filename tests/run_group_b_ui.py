@@ -12,6 +12,17 @@ from etl_craft.core.text import parse_env_file
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect, sync_playwright
 
+# run_group_b_data puts ci/ on the path and imports these demo helpers from acceptance.
+from run_group_b_data import (
+    CheckFailed,
+    await_end,
+    cli,
+    load,
+    start_run,
+    tasks_of,
+    verify,
+)
+
 PROJECT = "support_insights"
 PIPELINE = "SI_S8H_TRANSACTIONS"
 ROOT = f"/ui/projects/{PROJECT}"
@@ -107,15 +118,163 @@ def trigger_link(page, base_url, parent, shots):
     screenshot(page, shots / "trigger-parent.png")
     link.click()
     page.wait_for_url(f"{base_url}{ROOT}/runs/{child_code}/{child}")
-    expect(page.get_by_role("heading", name=f"Run #{child}", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name=f"Run #{child}", exact=True)
+    ).to_be_visible()
     back = page.get_by_role("link", name=f"{parent_code} #{parent}", exact=True)
     expect(back).to_be_visible()
     expect(page.get_by_text(re.compile(r"^Loading"))).to_have_count(0)
     screenshot(page, shots / "trigger-child.png")
     back.click()
     page.wait_for_url(f"{base_url}{ROOT}/runs/{parent_code}/{parent}")
-    expect(page.get_by_role("heading", name=f"Run #{parent}", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name=f"Run #{parent}", exact=True)
+    ).to_be_visible()
     return {"counts": {"child_links": 1, "parent_links": 1}, "runs": [parent, child]}
+
+
+def submit_control(page, base_url, pipeline, run_id, reason, open_dialog, action):
+    """Open a run's control dialog, give the reason and submit it; return the control."""
+    open_run_pane(page, base_url, pipeline, run_id)
+    open_dialog()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Reason", exact=False).fill(reason)
+    confirm = dialog.get_by_label("This is PRODUCTION.", exact=False)
+    if confirm.count():
+        confirm.fill(PROJECT)
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith(f"{API}/controls")
+            and response.request.method == "POST"
+        )
+    ) as submitted:
+        dialog.get_by_role("button", name=action, exact=True).click()
+    response = submitted.value
+    assert response.ok, f"{action} on run {run_id} refused with HTTP {response.status}"
+    return response.json()["control_id"]
+
+
+def open_run_pane(page, base_url, pipeline, run_id):
+    """Open the run in its pipeline's workspace, where the run's controls are."""
+    page.goto(f"{base_url}{ROOT}/pipelines/{pipeline}?run={run_id}")
+    expect(page.get_by_role("heading", name="Run identifier", exact=True)).to_have_text(
+        f"Run #{run_id}"
+    )
+
+
+def settled(page, base_url, pipeline, run_id, shots, name):
+    open_run_pane(page, base_url, pipeline, run_id)
+    expect(page.get_by_text(re.compile(r"^Loading"))).to_have_count(0)
+    screenshot(page, shots / name)
+
+
+def cancel_run(page, base_url, reason, shots):
+    """Abort a held SI_S8H_RECOVERY run from the UI; the pipeline is resumed afterwards."""
+    pipeline = "SI_S8H_RECOVERY"
+    run_id = start_run(pipeline, f"s8h-cancel-{uuid4().hex}", f"{reason}: admit")
+    cli(
+        "pause",
+        "--pipeline-code",
+        pipeline,
+        "--active-runs",
+        "DRAIN",
+        "--reason",
+        f"{reason}: hold the run in progress",
+    )
+    try:
+        held = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))[
+            "run"
+        ]
+        verify(
+            held["status"] == "IN-PROGRESS",
+            f"{pipeline} run {run_id} ended {held['status']} before the hold",
+        )
+
+        def open_abort():
+            page.get_by_role("button", name="Run actions, logs and key").click()
+            page.get_by_role("menuitem", name="Abort", exact=True).click()
+
+        control = submit_control(
+            page, base_url, pipeline, run_id, reason, open_abort, "Abort"
+        )
+        ended = await_end(pipeline, run_id, minutes=5)
+        verify(
+            ended["status"] == "CANCELLED",
+            f"{pipeline} run {run_id} ended {ended['status']} after abort",
+        )
+        settled(page, base_url, pipeline, run_id, shots, "cancel-run.png")
+    finally:
+        cli(
+            "resume",
+            "--pipeline-code",
+            pipeline,
+            "--reason",
+            f"{reason}: release the fixture",
+        )
+    children = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))[
+        "run"
+    ]["child_run_ids"]
+    for child in children:
+        await_end("SI_S8H_TRANSACTIONS", child, minutes=5)
+    return {
+        "counts": {"aborted": 1, "child_runs": len(children)},
+        "control_id": control,
+        "runs": [run_id, *children],
+    }
+
+
+def recover_run(page, base_url, reason, shots):
+    """Recover a failed SI_S8H_RECOVERY run from the UI after its input is repaired."""
+    pipeline, check = "SI_S8H_RECOVERY", "check_generated_input"
+    run_id = start_run(
+        pipeline, f"s8h-recover-{uuid4().hex}", f"{reason}: admit bad generated input"
+    )
+    verify(
+        await_end(pipeline, run_id, minutes=5)["status"] == "FAILED",
+        f"{pipeline} run {run_id} did not fail on the generated input",
+    )
+    first = tasks_of(pipeline, run_id)
+    repair = "SI_S8H_RECOVERY_REPAIR"
+    repair_id = start_run(
+        repair, f"s8h-repair-{uuid4().hex}", f"{reason}: correct only the generated key"
+    )
+    verify(
+        await_end(repair, repair_id, minutes=5)["status"] == "SUCCESS",
+        f"{repair} run {repair_id} did not correct the generated key",
+    )
+    try:
+        control = submit_control(
+            page,
+            base_url,
+            pipeline,
+            run_id,
+            reason,
+            lambda: page.get_by_role("button", name="Recover run", exact=True).click(),
+            "Recover run",
+        )
+        ended = await_end(pipeline, run_id, minutes=5)
+        after = tasks_of(pipeline, run_id)
+        verify(
+            ended["status"] == "SUCCESS",
+            f"{pipeline} run {run_id} ended {ended['status']} after recovery",
+        )
+        verify(
+            after[check]["attempt_count"] > first[check]["attempt_count"],
+            f"{pipeline} run {run_id} did not start a new attempt for {check}",
+        )
+        verify(
+            after["trigger_transactions"]["attempt_count"]
+            == first["trigger_transactions"]["attempt_count"],
+            f"{pipeline} run {run_id} repeated the completed trigger",
+        )
+        settled(page, base_url, pipeline, run_id, shots, "recover-run.png")
+    finally:
+        restored = load(f"{reason}: restore original generated rows")
+    return {
+        "counts": {"recovered": 1, "repairs": 1},
+        "control_id": control,
+        "runs": [run_id, repair_id, restored],
+    }
 
 
 def steward_matrix(page, base_url, shots, label):
@@ -161,14 +320,16 @@ def steward_matrix(page, base_url, shots, label):
 def record(folder, case, actor, reason, action):
     try:
         outcome = {"outcome": "passed", **action()}
-    except (AssertionError, PlaywrightError, OSError, ValueError) as error:
+    except (AssertionError, CheckFailed, PlaywrightError, OSError, ValueError) as error:
         outcome = {
             "outcome": "failed",
             "counts": {"failures": 1},
             "failure": type(error).__name__,
         }
-        if isinstance(error, AssertionError):
+        if isinstance(error, (AssertionError, CheckFailed)):
             outcome["failure"] = str(error)[:850]
+        elif isinstance(error, PlaywrightError):
+            outcome["failure"] += ": " + " ".join(str(error).splitlines()[:3])[:850]
     data = {"actor": actor, "reason": reason, **outcome}
     (folder / f"{case}.json").write_text(json.dumps(data, indent=2) + "\n")
     print(f"{case}: {outcome['outcome']} {outcome.get('failure', '')}", flush=True)
@@ -180,9 +341,13 @@ def main():
     parser.add_argument("results", type=Path)
     parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument(
-        "--check", action="append", choices=("navigation", "run", "roles", "trigger-link")
+        "--check",
+        action="append",
+        choices=("navigation", "run", "roles", "trigger-link", "cancel", "recover"),
     )
-    parser.add_argument("--trigger-run", type=int, help="A trigger parent run with one child.")
+    parser.add_argument(
+        "--trigger-run", type=int, help="A trigger parent run with one child."
+    )
     args = parser.parse_args()
     folder, shots = (args.results / child for child in ("scenarios", "screenshots"))
     folder.mkdir(parents=True, exist_ok=True)
@@ -225,9 +390,35 @@ def main():
                         "s8h-b-ui-trigger-link",
                         "admin",
                         "S8.H follow the triggered child run link and return to its parent",
-                        lambda: trigger_link(page, args.base_url, args.trigger_run, shots),
+                        lambda: trigger_link(
+                            page, args.base_url, args.trigger_run, shots
+                        ),
                     )
                 )
+            for check, case, why, action in (
+                (
+                    "cancel",
+                    "s8h-b-ui-cancel",
+                    "S8.H abort a held run from the UI",
+                    cancel_run,
+                ),
+                (
+                    "recover",
+                    "s8h-b-ui-recover",
+                    "S8.H recover a repaired failed run from the UI",
+                    recover_run,
+                ),
+            ):
+                if check in checks:
+                    results.append(
+                        record(
+                            folder,
+                            case,
+                            "admin",
+                            why,
+                            partial(action, page, args.base_url, why, shots),
+                        )
+                    )
             if "run" in checks:
                 results.append(
                     record(

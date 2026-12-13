@@ -1,0 +1,41 @@
+{
+  "demo_commit": "ba1aa80a6f893b2bec0627f14be5f85df1518f9c",
+  "wheel_sha256": "37de177782e8c9b9d97afdd4bfa2fe1d6ffba12a5b46b97948cc88924f9ee81d",
+  "started_at": "2026-12-13T04:03:40Z",
+  "ended_at": "2026-12-13T04:28:00Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-ui-cancel",
+      "outcome": "passed",
+      "counts": {
+        "aborted": 1,
+        "child_runs": 0
+      },
+      "control_id": 4,
+      "runs": [
+        101
+      ],
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a5/group-b-controls"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-recover",
+      "outcome": "passed",
+      "counts": {
+        "recovered": 1,
+        "repairs": 1
+      },
+      "control_id": 5,
+      "runs": [
+        108,
+        110,
+        111
+      ],
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a5/group-b-controls"
+      ]
+    }
+  ]
+}
