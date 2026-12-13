@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from etl_craft.core.text import parse_env_file
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect, sync_playwright
 
 from run_group_b_ui import API, PROJECT, ROOT, record, screenshot, sign_in
@@ -30,8 +31,14 @@ def sso_sign_in(page, origin, screenshot_path):
         email.click()
     page.locator('input[name="login"]').fill(ACCOUNT)
     password.fill(Path(".state/sso-test-password").read_text().strip())
-    page.locator('button[type="submit"]').click()
-    page.wait_for_url(re.compile(re.escape(origin) + r"/ui(?:/[^?]*)?$"))
+    with page.expect_response(
+        lambda response: response.url.endswith("/api/v1/login/browser/callback")
+    ) as completed:
+        page.locator('button[type="submit"]').click()
+    assert completed.value.ok, (
+        f"SSO callback refused with HTTP {completed.value.status}"
+    )
+    page.wait_for_url(re.compile(re.escape(origin) + r"/ui/?$"))
     response = page.request.get(f"{origin}/api/v1/whoami")
     assert response.ok, f"SSO browser session returned HTTP {response.status}"
     identity = response.json()
@@ -65,10 +72,15 @@ def change_membership(page, origin, group, reason, screenshot_path):
     dialog.get_by_label("Description").fill(reason)
     dialog.get_by_role("button", name="Add group", exact=True).click()
     expect(dialog).to_be_hidden()
-    page.get_by_role("searchbox", name="Filter Groups", exact=True).fill(group)
-    row_button = page.get_by_role("button", name=group, exact=True)
-    expect(row_button).to_be_visible()
-    row_button.click()
+    try:
+        page.get_by_label("Filter Groups", exact=True).fill(group)
+        row_button = page.get_by_role("button", name=group, exact=True)
+        expect(row_button).to_be_visible()
+        row_button.click()
+    except (AssertionError, PlaywrightError):
+        raise AssertionError(
+            f"the Groups table did not expose generated group {group}"
+        ) from None
     members = page.get_by_role("region", name="Members", exact=True)
     try:
         page.get_by_role("button", name="Add member", exact=True).click()
@@ -80,6 +92,10 @@ def change_membership(page, origin, group, reason, screenshot_path):
         members.get_by_role("button", name="Remove", exact=True).click()
         dialog.get_by_role("button", name="Remove", exact=True).click()
         expect(members.get_by_text(account, exact=True)).to_have_count(0)
+    except (AssertionError, PlaywrightError):
+        raise AssertionError(
+            f"membership controls did not add and remove a member of {group}"
+        ) from None
     finally:
         row = page.get_by_role("row").filter(has=row_button)
         row.get_by_role("button", name="Disable", exact=True).click()
