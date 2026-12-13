@@ -1,0 +1,13 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-connector-redaction",
+  "outcome": "passed",
+  "counts": {
+    "masked_connector_values": 1,
+    "masked_attempt_logs": 1
+  },
+  "runs": [
+    63
+  ],
+  "attempt_id": 174
+}

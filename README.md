@@ -532,10 +532,10 @@ makes:
 
 ### Live operations on generated transactions
 
-The live walkthrough only writes the synthetic `warehouse.lnd.transactions` table and controls
-runs of `SI_S8H_TRANSACTIONS`. Deploy the project revision that includes the fixture, then create its
-table with the setup task if bootstrap has already run. Use the API address, kubeconfig and
-authorized operator credentials for the demo.
+The live walkthrough uses the generated transactions fixture, an Alpha interaction reserved for
+late publication, and a synthetic log canary. Deploy the project revision that includes the
+fixtures, then create the transactions table with the setup task if bootstrap has already run.
+Use the demo API address, kubeconfig and authorized operator credentials.
 
 ```sh
 export KUBECONFIG="$PWD/.state/kubeconfig"
@@ -548,6 +548,9 @@ python3 tests/run_group_b_data.py results \
   --check s8h-b-transactions-erasure --check s8h-b-task-hold \
   --check s8h-b-cancellation --check s8h-b-rename --check s8h-b-backfill \
   --check s8h-b-trigger --check s8h-b-recovery --check s8h-b-redact-erasure
+python3 tests/run_group_b_data.py results \
+  --check s8h-b-late-publication --check s8h-b-cancel-isolation \
+  --check s8h-b-trigger-retry --check s8h-b-connector-redaction
 ```
 
 The erasure check registers both `DROP` and `ANONYMIZE` on generated customer IDs. The initial
@@ -562,7 +565,15 @@ The backfill check uses one date and records the resulting run ID. The trigger c
 the generated parent and child runs and verifies the link in each direction. Recovery creates a
 deliberate invalid generated key, corrects only that key, then requests recovery of the exact
 run. The redaction check previews erasure of an unused generated key and checks the JSON result
-and audit record for masking.
+and audit record for masking. Late publication delivers both versions of the same generated
+Alpha interaction, then checks the active version in DM after each publication. Cancellation
+isolation targets the generated transactions run while an unrelated Gamma run remains in its
+event wait. Trigger retry checks the parent attempts and child identities. Connector redaction
+resolves a generated value through the package and checks the stored attempt log for masking.
+
+The [0.9.0a4 data operation evidence](docs/s8h/0.9.0a4/group-b-data-manifest.json) and
+[canary rerun](docs/s8h/0.9.0a4/group-b-redaction-manifest.json) record the scenarios run against
+the in-place upgrade. The initial canary was cancelled and then rerun on a Python-capable pool.
 
 [Live data operation evidence](docs/s8h/0.9.0a2/group-b-data-manifest.json) and
 [trigger evidence](docs/s8h/0.9.0a2/group-b-trigger-manifest.json) and
@@ -778,9 +789,9 @@ need separate runs with their provider credentials.
 | Cross-project conditions | [S7.BE][S7.BE-item] | open | open | Only authorized project references can satisfy the condition | open |
 | File waits | [S5.M][S5.M-item] | Disposable demo | Acceptance check | One settled delivery releases a wait without taking an agent slot | `s8f-events` |
 | Repair consumption | [S3.E][S3.E-item] | open | open | A repaired upstream revision is consumed only when enabled | open |
-| Backfills | [S7.X][S7.X-item] | Generated transactions and disposable demo | [Live backfill](tests/run_group_b_data.py) and [window][accept] | One dated generated run succeeds. The late-data publication window is a separate check. | `s8h-b-backfill`; `s8f-window` live coverage open |
+| Backfills | [S7.X][S7.X-item] | Generated transactions and disposable demo | [Live backfill](tests/run_group_b_data.py) and [window][accept] | One dated generated run succeeds. The older delivered Alpha version becomes the only active DM version after publication. | `s8h-b-backfill`; [`s8h-b-late-publication`](docs/s8h/0.9.0a4/group-b-data/s8h-b-late-publication.json) |
 | Retry classification | [S5.W][S5.W-item] | open | open | Transient failures retry; permanent failures retain their cause | open |
-| Task and pipeline cancellation | [S5.D][S5.D-item] | Generated transactions | [Live cancellation](tests/run_group_b_data.py) | The selected generated run ends CANCELLED | `s8h-b-cancellation`; isolation from other active runs remains open |
+| Task and pipeline cancellation | [S5.D][S5.D-item] | Generated transactions | [Live cancellation](tests/run_group_b_data.py) | The selected generated run ends CANCELLED while the unrelated Gamma run stays active | `s8h-b-cancellation`; [`s8h-b-cancel-isolation`](docs/s8h/0.9.0a4/group-b-data/s8h-b-cancel-isolation.json) |
 | Explain and status | [S4.F][S4.F-item] | open | open | The waiting run reports its unmet condition | open |
 | CLI/API/UI action parity | [S5.AA][S5.AA-item] | open | open | The same actor receives the same decision and one audit entry | open |
 | CLI JSON and exit codes | [S4.A][S4.A-item] | Live demo | Coverage check | Output fields and error classes match the published contracts | `s8h-cli-contracts` |
@@ -804,7 +815,7 @@ need separate runs with their provider credentials.
 | Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
-| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; retry identity remains open |
+| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) | WAIT completes after one linked child succeeds | `s8h-b-trigger`; [retry remains open](docs/s8h/0.9.0a4/group-b-data/s8h-b-trigger-retry.json). The failed child left one handed-off attempt with one ANY retry configured. |
 | Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; group binding and changes to grants remain open |
 | SSO and identity | [S7.B][S7.B-item] | open | open | A signed-in user's effective role follows assigned groups | open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
@@ -822,9 +833,9 @@ need separate runs with their provider credentials.
 | Refresh and validation | [S7.AA][S7.AA-item] | open | open | A failed refresh records its finding against the selected project | open |
 | Table business rules | [S7.AC][S7.AC-item] | reject_table_spike; `beta transferred_share` | [Table rule test](tests/test_rejectable_generation.py) | REPORT preserves observations and REJECT stops downstream work | Offline DuckDB; live open |
 | Offline pipeline samples | [S7.AE][S7.AE-item] | open | open | Expected rows are checked before deploy | open |
-| Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | Renamed objects retain their recorded history | Open. The 0.9.0a2 CLI timed out after 60 seconds, and the graph showed that the server applied both the rename and the fixture restoration. |
+| Identity-preserving renames | [S7.AH][S7.AH-item] | Generated transactions | [Live rename](tests/run_group_b_data.py) | The remote CLI renames the generated task and restores its name while preserving task and pipeline identity | [`s8h-b-rename`](docs/s8h/0.9.0a4/group-b-data/s8h-b-rename.json) |
 | Schema drift checker | [S7.AK][S7.AK-item] | open | open | A type mismatch names the table, column and remedy | open |
-| Redaction | [S7.C][S7.C-item] | Generated erasure key | [Live masking](tests/run_group_b_data.py) | The CLI result and attributed audit row omit the raw key | `s8h-b-redact-erasure`; resolved connector secrets and attempt logs remain open |
+| Redaction | [S7.C][S7.C-item] | Generated erasure key and connector canary | [Live masking](tests/run_group_b_data.py) | The CLI result and audit omit the raw key, and the stored log masks the resolved canary | `s8h-b-redact-erasure`; [`s8h-b-connector-redaction`](docs/s8h/0.9.0a4/group-b-redaction/s8h-b-connector-redaction.json) |
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
 | Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
 | Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the resolved package version | `s8h-images` |
@@ -833,7 +844,7 @@ need separate runs with their provider credentials.
 | Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | One-week candidate soak, workload totals and recovery checks pending: S7.I. |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
-| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | Open. The completed trigger attempt lacked process and query acknowledgements on 0.9.0a2. |
+| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json) |
 | Dashboard navigation | [S7.AS][S7.AS-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Select Support Insights from Projects and open its Monitor | `s8h-b-ui-navigation` |
 | Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and steward results; state-dependent recovery and cancel actions remain open |
 | Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; invalid and cross-project selection remain open |

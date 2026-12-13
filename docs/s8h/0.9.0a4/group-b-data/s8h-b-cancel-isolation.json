@@ -1,0 +1,13 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-cancel-isolation",
+  "outcome": "passed",
+  "counts": {
+    "cancelled": 1,
+    "unrelated_runs_still_active": 1
+  },
+  "runs": [
+    58
+  ],
+  "unrelated_run": 11
+}

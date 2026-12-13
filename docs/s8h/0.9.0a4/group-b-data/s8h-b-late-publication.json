@@ -1,0 +1,15 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-late-publication",
+  "outcome": "passed",
+  "counts": {
+    "versions": 2,
+    "active_versions": 1
+  },
+  "runs": [
+    54,
+    55,
+    56,
+    57
+  ]
+}

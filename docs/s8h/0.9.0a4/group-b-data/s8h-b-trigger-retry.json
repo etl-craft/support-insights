@@ -1,0 +1,9 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-trigger-retry",
+  "outcome": "failed",
+  "counts": {
+    "failures": 1
+  },
+  "failure": "run 59 did not exhaust its one trigger retry"
+}

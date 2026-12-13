@@ -1,0 +1,72 @@
+{
+  "demo_commit": "27195ee73389dda039e72405c72df7067467d7a1",
+  "wheel_sha256": "9545deded932eb158a9d4e46f4369c1156046f4686e111084be3f434b07209b2",
+  "started_at": "2026-12-13T01:01:44Z",
+  "ended_at": "2026-12-13T01:11:05Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-cancel-isolation",
+      "outcome": "passed",
+      "counts": {
+        "cancelled": 1,
+        "unrelated_runs_still_active": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-connector-redaction",
+      "outcome": "failed",
+      "counts": {
+        "failures": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-late-publication",
+      "outcome": "passed",
+      "counts": {
+        "versions": 2,
+        "active_versions": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-recovery",
+      "outcome": "passed",
+      "counts": {
+        "recovered": 1,
+        "child_runs": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-rename",
+      "outcome": "passed",
+      "counts": {
+        "renames": 2
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    },
+    {
+      "id": "s8h-b-trigger-retry",
+      "outcome": "failed",
+      "counts": {
+        "failures": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a4/group-b-data"
+      ]
+    }
+  ]
+}
