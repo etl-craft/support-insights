@@ -9,7 +9,7 @@ from uuid import uuid4
 from etl_craft.core.text import parse_env_file
 from playwright.sync_api import expect, sync_playwright
 
-from run_group_b_ui import API, ROOT, record, screenshot, sign_in
+from run_group_b_ui import API, PROJECT, ROOT, record, screenshot, sign_in
 
 ACCOUNT = "sso-test@example.test"
 
@@ -29,15 +29,18 @@ def sso_sign_in(page, origin, screenshot_path):
     if email.is_visible():
         email.click()
     page.locator('input[name="login"]').fill(ACCOUNT)
-    password.fill(
-        Path(".state/sso-test-password").read_text().strip()
-    )
+    password.fill(Path(".state/sso-test-password").read_text().strip())
     page.locator('button[type="submit"]').click()
     page.wait_for_url(re.compile(re.escape(origin) + r"/ui(?:/[^?]*)?$"))
     response = page.request.get(f"{origin}/api/v1/whoami")
     assert response.ok, f"SSO browser session returned HTTP {response.status}"
     identity = response.json()
-    assert identity.get("email") == ACCOUNT, "SSO session resolved to a different account"
+    assert identity.get("role") == "viewer", (
+        "SSO account did not receive the viewer role"
+    )
+    assert identity.get("email") == ACCOUNT, (
+        "SSO session resolved to a different account"
+    )
     assert identity.get("local_password") is False, "SSO session has a local password"
     expect(page.get_by_role("navigation", name="Main")).to_be_visible()
     screenshot(page, screenshot_path)
@@ -45,9 +48,14 @@ def sso_sign_in(page, origin, screenshot_path):
 
 
 def change_membership(page, origin, group, reason, screenshot_path):
-    account = parse_env_file(Path(".env.demo-users").read_text())["DEMO_STEWARD_A_USERNAME"]
+    account = parse_env_file(Path(".env.demo-users").read_text())[
+        "DEMO_STEWARD_A_USERNAME"
+    ]
     sign_in(
-        page, origin, "/ui", "admin",
+        page,
+        origin,
+        "/ui",
+        "admin",
         Path(".state/admin-password").read_text().strip(),
     )
     page.goto(f"{origin}/ui/admin?tab=groups")
@@ -57,6 +65,7 @@ def change_membership(page, origin, group, reason, screenshot_path):
     dialog.get_by_label("Description").fill(reason)
     dialog.get_by_role("button", name="Add group", exact=True).click()
     expect(dialog).to_be_hidden()
+    page.get_by_role("searchbox", name="Filter Groups", exact=True).fill(group)
     row_button = page.get_by_role("button", name=group, exact=True)
     expect(row_button).to_be_visible()
     row_button.click()
@@ -80,7 +89,9 @@ def change_membership(page, origin, group, reason, screenshot_path):
 
 
 def compare_download(page, origin, run_id, attempt_id, screenshot_path):
-    sign_in(page, origin, "/ui", "admin", Path(".state/admin-password").read_text().strip())
+    sign_in(
+        page, origin, "/ui", "admin", Path(".state/admin-password").read_text().strip()
+    )
     page.goto(
         f"{origin}{ROOT}/runs/SI_S8H_REDACTION/{run_id}/tasks/redact_probe/attempts/{attempt_id}"
     )
@@ -91,17 +102,101 @@ def compare_download(page, origin, run_id, attempt_id, screenshot_path):
     assert response.ok, f"attempt log API returned HTTP {response.status}"
     data = downloaded.value.path().read_bytes()
     assert data == response.body(), "the UI and API returned different log bytes"
-    assert b"S8.H connector canary: [REDACTED]" in data, "download omitted the masked canary"
-    assert f"synthetic-s8h-redaction:{run_id}".encode() not in data, "download exposed the canary"
+    assert b"S8.H connector canary: [REDACTED]" in data, (
+        "download omitted the masked canary"
+    )
+    assert f"synthetic-s8h-redaction:{run_id}".encode() not in data, (
+        "download exposed the canary"
+    )
     screenshot(page, screenshot_path)
-    return {"counts": {"matching_downloads": 1, "bytes": len(data)}, "runs": [run_id], "attempt_id": attempt_id}
+    return {
+        "counts": {"matching_downloads": 1, "bytes": len(data)},
+        "runs": [run_id],
+        "attempt_id": attempt_id,
+    }
+
+
+def cross_project_refusal(browser, origin, denied_project, screenshot_path):
+    users = parse_env_file(Path(".env.demo-users").read_text())
+    project_path = f"/ui/projects/{denied_project}/pipelines"
+    endpoint = f"/api/v1/projects/{denied_project}/pipelines"
+    with browser.new_context() as admin:
+        page = admin.new_page()
+        sign_in(
+            page,
+            origin,
+            "/ui",
+            "admin",
+            Path(".state/admin-password").read_text().strip(),
+        )
+        response = page.request.get(f"{origin}{endpoint}")
+        assert response.ok, f"admin fixture project returned HTTP {response.status}"
+    with browser.new_context() as steward:
+        page = steward.new_page()
+        sign_in(
+            page,
+            origin,
+            "/ui",
+            users["DEMO_STEWARD_A_USERNAME"],
+            users["DEMO_STEWARD_A_PASSWORD"],
+        )
+        response = page.request.get(f"{origin}{endpoint}")
+        assert response.status in {403, 404}, (
+            f"cross-project request returned HTTP {response.status}"
+        )
+        page.goto(f"{origin}{project_path}")
+        expect(page.get_by_role("heading", name="Monitor", exact=True)).to_have_count(0)
+        screenshot(page, screenshot_path)
+    return {"counts": {"cross_project_refusals": 1}, "fixture_project": denied_project}
+
+
+def state_actions(page, origin, active_run, failed_run, reason, screenshot_path):
+    sign_in(
+        page, origin, "/ui", "admin", Path(".state/admin-password").read_text().strip()
+    )
+    page.goto(f"{origin}{ROOT}/runs/SI_CLIENT_GAMMA/{active_run}")
+    expect(page.get_by_role("button", name="Cancel", exact=True)).to_be_enabled()
+    page.goto(f"{origin}{ROOT}/runs/SI_S8H_TRIGGER_RETRY/{failed_run}")
+    expect(
+        page.get_by_role("heading", name=f"Run #{failed_run}", exact=True)
+    ).to_be_visible()
+    expect(page.get_by_role("button", name="Cancel", exact=True)).to_have_count(0)
+    page.get_by_role("button", name="Recover", exact=True).click()
+    page.get_by_text("Recover failed tasks", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Reason", exact=False).fill(reason)
+    dialog.get_by_label("This is PRODUCTION.", exact=False).fill(PROJECT)
+    with page.expect_response(
+        lambda response: (
+            response.url.endswith(f"{API}/controls")
+            and response.request.method == "POST"
+        )
+    ) as previewed:
+        dialog.get_by_role("button", name="Preview recovery", exact=True).click()
+    preview = previewed.value
+    assert preview.ok, f"recovery preview returned HTTP {preview.status}"
+    assert preview.request.post_data_json["dry_run"] is True
+    expect(
+        dialog.get_by_text("trigger_failing_child", exact=True).first
+    ).to_be_visible()
+    screenshot(page, screenshot_path)
+    return {
+        "counts": {"cancel_available": 1, "cancel_hidden": 1, "recovery_plans": 1},
+        "runs": [active_run, failed_run],
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path)
     parser.add_argument("--membership", action="store_true")
-    parser.add_argument("--attempt", type=int, nargs=2, metavar=("RUN_ID", "ATTEMPT_ID"))
+    parser.add_argument("--denied-project")
+    parser.add_argument(
+        "--state-runs", type=int, nargs=2, metavar=("ACTIVE_GAMMA", "FAILED_TRIGGER")
+    )
+    parser.add_argument(
+        "--attempt", type=int, nargs=2, metavar=("RUN_ID", "ATTEMPT_ID")
+    )
     args = parser.parse_args()
     origin = Path(".state/sso-domain.txt").read_text().strip().rstrip("/")
     url = urlsplit(origin)
@@ -133,7 +228,11 @@ def main():
                 "admin",
                 reason,
                 lambda: change_membership(
-                    admin_page, "http://localhost:8080", group, reason, shots / "group-member.png"
+                    admin_page,
+                    "http://localhost:8080",
+                    group,
+                    reason,
+                    shots / "group-member.png",
                 ),
             )
             passed = passed and member_passed
@@ -146,10 +245,44 @@ def main():
                 "admin",
                 "S8.H compare the UI download and API response for the generated canary",
                 lambda: compare_download(
-                    log_page, "http://localhost:8080", *args.attempt, shots / "attempt-log.png"
+                    log_page,
+                    "http://localhost:8080",
+                    *args.attempt,
+                    shots / "attempt-log.png",
                 ),
             )
             passed = passed and log_passed
+        if args.denied_project:
+            reason = "S8.H compare admin and steward access to the generated project"
+            refused = record(
+                evidence,
+                "s8h-b-ui-cross-project",
+                "demo-steward-a",
+                reason,
+                lambda: cross_project_refusal(
+                    browser,
+                    "http://localhost:8080",
+                    args.denied_project,
+                    shots / "cross-project.png",
+                ),
+            )
+            passed = passed and refused
+        if args.state_runs:
+            reason = "S8.H inspect cancellation and preview recovery of the generated trigger"
+            actions = record(
+                evidence,
+                "s8h-b-ui-state-actions",
+                "admin",
+                reason,
+                lambda: state_actions(
+                    browser.new_page(),
+                    "http://localhost:8080",
+                    *args.state_runs,
+                    reason,
+                    shots / "state-actions.png",
+                ),
+            )
+            passed = passed and actions
         browser.close()
     return 0 if passed else 1
 
