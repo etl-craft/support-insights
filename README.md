@@ -753,7 +753,7 @@ need separate runs with their provider credentials.
 | Iceberg maintenance | [S6.A][S6.A-item] | [task config](project/config/task_parameters.csv) | [maintenance contract](tests/test_maintenance_contract.py) | Drained maintenance uses declared retention floors | snapshot-age proof open |
 | Run selection | [S3.C][S3.C-item] | Live demo | Coverage check | An explicit run key selects exactly one run | `s8h-run-selection` |
 | Task supervision | [S2.B][S2.B-item] | open | open | A stop signal ends the intended child | open |
-| Engine DB transactions | [S2.C][S2.C-item] | Package | Package evidence | A failed operation rolls back on SQLite and PostgreSQL | Not shown in one stack: S2.C's release evidence |
+| Engine DB transactions | [S2.C][S2.C-item] | Package | Package evidence | A failed operation rolls back on SQLite and PostgreSQL | [SQLite transaction tests](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/tests/integration/engine/test_sqlite_transactions.py) and [cross-dialect transition tests](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/tests/integration/engine/test_transitions.py). Candidate results pending: S2.C. |
 | Actor attribution | [S3.I][S3.I-item] | open | open | Unaudited writes are refused | open |
 | Atomic endings | [S3.F][S3.F-item] | open | open | Status, consumption and offsets commit together | open |
 | Canonical hashes and rehash | [S3.G.1][road] | open | open | Typed NULL and timestamp inputs hash consistently | open |
@@ -826,9 +826,9 @@ need separate runs with their provider credentials.
 | Alert channels | [S7.D][S7.D-item] | Disposable demo | Acceptance check | Failure and SLA alerts reach the configured recipient | `s8f-recovery`; SLA alert open |
 | Secret providers | [S7.E][S7.E-item] | open | open | Each configured provider resolves only the declared secret names | open |
 | Packaging and role images | [S7.F][S7.F-item] | Live demo | Coverage check | Each deployed role runs the resolved package version | `s8h-images` |
-| Upgrade compatibility | [S7.G][S7.G-item] | Package | Package evidence | An upgrade preserves stored config and history | Not shown in one stack: S7.G's release evidence |
-| Warehouse providers | [S7.H][S7.H-item] | Package | Package evidence | Each supported provider passes its own credentialed run | Not shown in one stack: S7.H's release evidence |
-| Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | Not shown in one stack: S7.I's release evidence |
+| Upgrade compatibility | [S7.G][S7.G-item] | Package | Package evidence | An upgrade preserves stored config and history | [Compatibility policy](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/docs/reference/compatibility.md). Supported-version candidate migration results pending: S7.G. |
+| Warehouse providers | [S7.H][S7.H-item] | Package | Package evidence | Each supported provider passes its own credentialed run | [Warehouse demo definitions](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/.github/workflows/ci.yml) and [release evidence requirements](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/release/README.md). Candidate wheel-demo and credentialed Snowflake and Databricks results pending: S7.H. |
+| Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | One-week candidate soak, workload totals and recovery checks pending: S7.I. |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
 | Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | Open. The completed trigger attempt lacked process and query acknowledgements on 0.9.0a2. |
@@ -844,8 +844,8 @@ need separate runs with their provider credentials.
 | Run statistics in alerts | [S7.BI][S7.BI-item] | open | open | Notifications include the statistics for the triggering run | open |
 | Table and column descriptions | [S7.BJ][S7.BJ-item] | open | open | Configured descriptions appear on their catalog pages | open |
 | Inactive writers | [S7.BL][S7.BL-item] | open | open | Inactive writers do not contribute to a deployed contract | open |
-| Generic ANSI dialect | [S7.Q][S7.Q-item] | Package | Package evidence | Unsupported warehouse operations fail with a specific remedy | Not shown in one stack: S7.Q's release evidence |
-| Candidate manifest | [S8.G][S8.G-item] | Package | Package evidence | Release gate rejects missing per-scenario evidence | Not shown in one stack: S8.G's release evidence |
+| Generic ANSI dialect | [S7.Q][S7.Q-item] | Package | Package evidence | Unsupported warehouse operations fail with a specific remedy | Managed action and unsupported-action refusal results pending: S7.Q. |
+| Candidate manifest | [S8.G][S8.G-item] | Package | Package evidence | Release gate rejects missing per-scenario evidence | [Pinned example manifest contract](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/release/example.toml) and [release-gate regressions](https://github.com/etl-craft/etl-craft/blob/c58e6305ce3ded7f8f750c44e422c82a092f8c8d/tests/unit/test_release_gate.py). Candidate gate result pending: S8.G. |
 
 [load-test]: tests/test_load_rejects.py
 [road]: https://github.com/etl-craft/etl-craft/blob/0fe7a2930895f3d39a89f4ece4cef29d77fffd76/docs/development/road-to-1.0.0.md#progress
