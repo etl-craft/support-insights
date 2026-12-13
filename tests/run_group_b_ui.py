@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from functools import partial
 from pathlib import Path
 from urllib.parse import quote
@@ -89,6 +90,34 @@ def start_generated_run(page, base_url, reason, shots):
     return {"counts": {"admitted_runs": 1, "task_details": 1}, "runs": [run_id]}
 
 
+def trigger_link(page, base_url, parent, shots):
+    """Follow the parent's triggered-run link to the exact child and back."""
+    api = page.request.get(f"{base_url}{API}/runs/{parent}")
+    assert api.ok, f"parent run {parent} returned HTTP {api.status}"
+    run = api.json()
+    parent_code = run["pipeline_code"]
+    [child] = run["child_run_ids"]
+    child_api = page.request.get(f"{base_url}{API}/runs/{child}")
+    assert child_api.ok, f"child run {child} returned HTTP {child_api.status}"
+    child_code = child_api.json()["pipeline_code"]
+    page.goto(f"{base_url}{ROOT}/runs/{parent_code}/{parent}")
+    link = page.get_by_role("link", name=f"{child_code} #{child}", exact=True)
+    expect(link).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^Loading"))).to_have_count(0)
+    screenshot(page, shots / "trigger-parent.png")
+    link.click()
+    page.wait_for_url(f"{base_url}{ROOT}/runs/{child_code}/{child}")
+    expect(page.get_by_role("heading", name=f"Run #{child}", exact=True)).to_be_visible()
+    back = page.get_by_role("link", name=f"{parent_code} #{parent}", exact=True)
+    expect(back).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^Loading"))).to_have_count(0)
+    screenshot(page, shots / "trigger-child.png")
+    back.click()
+    page.wait_for_url(f"{base_url}{ROOT}/runs/{parent_code}/{parent}")
+    expect(page.get_by_role("heading", name=f"Run #{parent}", exact=True)).to_be_visible()
+    return {"counts": {"child_links": 1, "parent_links": 1}, "runs": [parent, child]}
+
+
 def steward_matrix(page, base_url, shots, label):
     with page.expect_response(
         lambda response: response.url.endswith("/api/v1/roles")
@@ -151,8 +180,9 @@ def main():
     parser.add_argument("results", type=Path)
     parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument(
-        "--check", action="append", choices=("navigation", "run", "roles")
+        "--check", action="append", choices=("navigation", "run", "roles", "trigger-link")
     )
+    parser.add_argument("--trigger-run", type=int, help="A trigger parent run with one child.")
     args = parser.parse_args()
     folder, shots = (args.results / child for child in ("scenarios", "screenshots"))
     folder.mkdir(parents=True, exist_ok=True)
@@ -161,6 +191,8 @@ def main():
     reason = f"S8.H Group B Playwright generated run {uuid4().hex}"
     results = []
     checks = set(args.check or ("navigation", "run", "roles"))
+    if "trigger-link" in checks and args.trigger_run is None:
+        parser.error("--check trigger-link needs --trigger-run")
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         with browser.new_context() as context:
@@ -184,6 +216,16 @@ def main():
                         "admin",
                         "S8.H inspect navigation and roles",
                         lambda: admin_browse(page, args.base_url, shots),
+                    )
+                )
+            if "trigger-link" in checks:
+                results.append(
+                    record(
+                        folder,
+                        "s8h-b-ui-trigger-link",
+                        "admin",
+                        "S8.H follow the triggered child run link and return to its parent",
+                        lambda: trigger_link(page, args.base_url, args.trigger_run, shots),
                     )
                 )
             if "run" in checks:
