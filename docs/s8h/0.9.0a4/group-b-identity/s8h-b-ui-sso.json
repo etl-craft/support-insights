@@ -1,0 +1,8 @@
+{
+  "actor": "sso-test@example.test",
+  "reason": "S8.H sign in with the enrolled demo identity over HTTPS",
+  "outcome": "passed",
+  "counts": {
+    "sso_sessions": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "actor": "admin",
+  "reason": "S8.H add and remove a member of the ungranted group s8h-2102fbee0074",
+  "outcome": "passed",
+  "counts": {
+    "added_members": 1,
+    "removed_members": 1
+  },
+  "group": "s8h-2102fbee0074"
+}
