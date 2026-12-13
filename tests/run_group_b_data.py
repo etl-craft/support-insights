@@ -256,6 +256,123 @@ def connector_secret_redaction(reason):
             "runs": [run_id], "attempt_id": attempt_id}
 
 
+def recover_handed_off(reason):
+    """Recover runs whose handed-off trigger lost its agent before reporting the exit."""
+    pipeline, check_task = "SI_S8H_RECOVERY", "check_generated_input"
+    runs = [int(run) for run in os.environ["S8H_HANDED_OFF_RUNS"].split(",")]
+    reconciled = cli("reconcile", "--pipeline-code", pipeline, "--attest-ended",
+                     "--reason", f"{reason}: record exits whose agent instance is gone")
+    first = {run: tasks_of(pipeline, run) for run in runs}
+    repair = "SI_S8H_RECOVERY_REPAIR"
+    repair_id = start_run(repair, f"s8h-repair-{uuid4().hex}", f"{reason}: correct only the generated key")
+    verify(await_end(repair, repair_id, minutes=5)["status"] == "SUCCESS",
+           f"{repair} run {repair_id} did not correct the generated key")
+    try:
+        for run in runs:
+            cli("run", "--pipeline-code", pipeline, "--run-id", str(run), "--recover",
+                "--request-key", f"s8h-handed-off-{uuid4().hex}", "--reason", f"{reason}: run {run}")
+            ended = await_end(pipeline, run, minutes=5)
+            after = tasks_of(pipeline, run)
+            verify(ended["status"] == "SUCCESS", f"{pipeline} run {run} ended {ended['status']} after recovery")
+            verify(after[check_task]["attempt_count"] > first[run][check_task]["attempt_count"],
+                   f"{pipeline} run {run} did not start a new attempt for {check_task}")
+            verify(after["trigger_transactions"]["attempt_count"]
+                   == first[run]["trigger_transactions"]["attempt_count"],
+                   f"{pipeline} run {run} repeated the completed trigger")
+            children = cli("status", "--pipeline-code", pipeline, "--run-id", str(run))["run"]["child_run_ids"]
+            verify(len(children) == 1, f"{pipeline} run {run} recorded child runs {children}")
+    finally:
+        restored = load(f"{reason}: restore original generated rows")
+    return {"counts": {"recovered": len(runs), "repairs": 1}, "reconcile": reconciled,
+            "runs": [*runs, repair_id, restored]}
+
+
+def in_flight(pipeline, run_id):
+    """The trigger's attempt is claimed or running and has not admitted its child yet."""
+    run = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))
+    task = next(t for t in run["tasks"] if t["task_code"] == "trigger_transactions")
+    attempts = ((task["explanation"] or {}).get("task") or {}).get("attempts") or []
+    claimed = any(attempt["status"] in ("CLAIMED", "RUNNING") for attempt in attempts)
+    return claimed and not run["run"]["child_run_ids"]
+
+
+def drain_trigger(reason):
+    """A DRAIN pause of the parent lets its in-flight trigger admit the child and finish.
+
+    The drained run itself stays IN-PROGRESS until resume, as run control documents for DRAIN.
+    """
+    parent, discarded = "SI_S8H_TRIGGER", []
+    for _ in range(3):
+        run_id = start_run(parent, f"s8h-drain-{uuid4().hex}", f"{reason}: admit the trigger")
+        deadline = monotonic() + 120
+        while not in_flight(parent, run_id):
+            verify(monotonic() < deadline, f"{parent} run {run_id} never showed an in-flight trigger")
+        cli("pause", "--pipeline-code", parent, "--active-runs", "DRAIN",
+            "--reason", f"{reason}: drain during run {run_id}")
+        paused_at = datetime.now(UTC)
+        try:
+            deadline = monotonic() + 300
+            while (trigger := tasks_of(parent, run_id)["trigger_transactions"])["status"] == "IN-PROGRESS":
+                verify(monotonic() < deadline, f"{parent} run {run_id}: the trigger did not end while drained")
+                sleep(5)
+            held = cli("status", "--pipeline-code", parent, "--run-id", str(run_id))["run"]
+        finally:
+            cli("resume", "--pipeline-code", parent, "--reason", f"{reason}: end the drain")
+        ended = await_end(parent, run_id, minutes=5)
+        children = held["child_run_ids"]
+        verify(len(children) == 1, f"{parent} run {run_id} recorded child runs {children}")
+        child = cli("status", "--pipeline-code", PIPELINE, "--run-id", str(children[0]))["run"]
+        if datetime.fromisoformat(child["start_date"]) <= paused_at:
+            discarded.append(run_id)
+            continue
+        verify(trigger["status"] == "SUCCESS" and trigger["attempt_count"] == 1,
+               f"{parent} run {run_id}: trigger {trigger['status']} after {trigger['attempt_count']} "
+               f"attempt(s) while drained: {trigger.get('error_message')}")
+        verify(held["status"] == "IN-PROGRESS", f"{parent} run {run_id} was {held['status']} while drained")
+        verify(ended["status"] == "SUCCESS", f"{parent} run {run_id} ended {ended['status']} after resume")
+        verify(child["status"] == "SUCCESS" and child["parent_run_id"] == run_id,
+               f"child {children[0]} did not finish SUCCESS for parent {run_id}")
+        return {"counts": {"drained_triggers": 1, "children": 1, "too_late": len(discarded)},
+                "paused_at": paused_at.isoformat(), "child_started_at": child["start_date"],
+                "runs": [run_id, children[0], *discarded]}
+    raise CheckFailed(f"the child was admitted before the pause in runs {discarded}")
+
+
+def paused_child_trigger(reason):
+    """A trigger whose child pipeline is paused fails at once and names the unpause remedy."""
+    parent = "SI_S8H_TRIGGER"
+    cli("pause", "--pipeline-code", PIPELINE, "--active-runs", "DRAIN",
+        "--reason", f"{reason}: pause the child")
+    resumed = False
+    try:
+        run_id = start_run(parent, f"s8h-paused-child-{uuid4().hex}", f"{reason}: admit the trigger")
+        started = monotonic()
+        ended = await_end(parent, run_id, minutes=5)
+        seconds = round(monotonic() - started)
+        trigger = tasks_of(parent, run_id)["trigger_transactions"]
+        message = trigger.get("error_message") or ""
+        verify(ended["status"] == "FAILED" and trigger["status"] == "FAILED",
+               f"{parent} run {run_id} ended {ended['status']}, trigger {trigger['status']}")
+        verify(trigger["child_run_ids"] == [], f"{parent} run {run_id} admitted child {trigger['child_run_ids']}")
+        for part in (f"child pipeline {PIPELINE} is paused (DRAIN)",
+                     f"resume {PIPELINE}, then recover run {run_id}"):
+            verify(part in message, f"{parent} run {run_id} stored {message!r}; expected {part!r}")
+        verify("agent task process exited" not in message, f"stored error lost its class: {message!r}")
+        cli("resume", "--pipeline-code", PIPELINE, "--reason", f"{reason}: follow the remedy")
+        resumed = True
+        cli("run", "--pipeline-code", parent, "--run-id", str(run_id), "--recover",
+            "--request-key", f"s8h-paused-child-{uuid4().hex}", "--reason", f"{reason}: follow the remedy")
+        recovered = await_end(parent, run_id, minutes=5)
+        children = cli("status", "--pipeline-code", parent, "--run-id", str(run_id))["run"]["child_run_ids"]
+        verify(recovered["status"] == "SUCCESS" and len(children) == 1,
+               f"{parent} run {run_id} ended {recovered['status']} with children {children} after the remedy")
+    finally:
+        if not resumed:
+            cli("resume", "--pipeline-code", PIPELINE, "--reason", f"{reason}: end the child pause")
+    return {"counts": {"refused_triggers": 1, "recovered": 1, "children": 1},
+            "seconds_to_fail": seconds, "error_message": message, "runs": [run_id, children[0]]}
+
+
 CHECKS = {
     "s8h-b-backfill": backfill,
     "s8h-b-cancellation": cancel,
@@ -269,6 +386,9 @@ CHECKS = {
     "s8h-b-trigger-retry": retry_trigger,
     "s8h-b-connector-redaction": connector_secret_redaction,
     "s8h-b-transactions-erasure": erase_transactions,
+    "s8h-b-recover-handed-off": recover_handed_off,
+    "s8h-b-drain-trigger": drain_trigger,
+    "s8h-b-paused-child-trigger": paused_child_trigger,
 }
 
 

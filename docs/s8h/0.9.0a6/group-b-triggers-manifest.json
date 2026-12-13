@@ -1,0 +1,55 @@
+{
+  "demo_commit": "176a402a09b6c8522be8261c511769c5143649f2",
+  "wheel_sha256": "7c730a388302dec060bb7a41fbe56e10cf1a97ab51264ced28d91f89750b48c7",
+  "started_at": "2026-12-13T09:34:15Z",
+  "ended_at": "2026-12-13T09:47:23Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-drain-trigger",
+      "outcome": "passed",
+      "counts": {
+        "drained_triggers": 1,
+        "children": 1,
+        "too_late": 2
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a6/group-b-triggers"
+      ]
+    },
+    {
+      "id": "s8h-b-paused-child-trigger",
+      "outcome": "passed",
+      "counts": {
+        "refused_triggers": 1,
+        "recovered": 1,
+        "children": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a6/group-b-triggers"
+      ]
+    },
+    {
+      "id": "s8h-b-recover-handed-off",
+      "outcome": "passed",
+      "counts": {
+        "recovered": 2,
+        "repairs": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a6/group-b-triggers"
+      ]
+    },
+    {
+      "id": "s8h-b-ui-recover",
+      "outcome": "passed",
+      "counts": {
+        "recovered": 1,
+        "repairs": 1
+      },
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a6/group-b-triggers"
+      ]
+    }
+  ]
+}

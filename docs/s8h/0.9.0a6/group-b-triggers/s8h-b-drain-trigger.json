@@ -1,0 +1,18 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H generated transactions check s8h-b-drain-trigger",
+  "outcome": "passed",
+  "counts": {
+    "drained_triggers": 1,
+    "children": 1,
+    "too_late": 2
+  },
+  "paused_at": "2026-12-13T09:42:57.703672+00:00",
+  "child_started_at": "2026-12-13T09:42:58.946179+00:00",
+  "runs": [
+    195,
+    196,
+    191,
+    193
+  ]
+}

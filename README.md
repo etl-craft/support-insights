@@ -553,6 +553,11 @@ python3 tests/run_group_b_data.py results \
 python3 tests/run_group_b_data.py results \
   --check s8h-b-late-publication --check s8h-b-cancel-isolation \
   --check s8h-b-trigger-retry --check s8h-b-connector-redaction
+# Recover failed runs whose handed-off trigger lost its agent (comma-separated run IDs).
+S8H_HANDED_OFF_RUNS=60,102 python3 tests/run_group_b_data.py results \
+  --check s8h-b-recover-handed-off
+python3 tests/run_group_b_data.py results \
+  --check s8h-b-paused-child-trigger --check s8h-b-drain-trigger
 ```
 
 The erasure check registers both `DROP` and `ANONYMIZE` on generated customer IDs. The initial
@@ -572,6 +577,15 @@ Alpha interaction, then checks the active version in DM after each publication. 
 isolation targets the generated transactions run while an unrelated Gamma run remains in its
 event wait. Trigger retry checks the parent attempts and child identities. Connector redaction
 resolves a generated value through the package and checks the stored attempt log for masking.
+
+Handed-off recovery runs `reconcile --attest-ended` on SI_S8H_RECOVERY, repairs the generated
+key once, recovers each listed run and checks that the trigger is not repeated. The paused-child
+check pauses SI_S8H_TRANSACTIONS with DRAIN, admits SI_S8H_TRIGGER, and expects the trigger to
+fail at once with the stored remedy; it then resumes the child and recovers the parent run as
+the remedy says. The DRAIN check pauses SI_S8H_TRIGGER once its trigger attempt is claimed and
+before the child is admitted. It counts a run only when the child started after the pause
+returned, retrying up to three times. It expects the trigger to admit the child and succeed
+while the run stays IN-PROGRESS, then resumes the pipeline and expects the run to end SUCCESS.
 
 The [0.9.0a4 data operation evidence](docs/s8h/0.9.0a4/group-b-data-manifest.json) and
 [canary rerun](docs/s8h/0.9.0a4/group-b-redaction-manifest.json) record the scenarios run against
@@ -856,7 +870,7 @@ need separate runs with their provider credentials.
 | Run parameters | [S5.Q.4][road] | Live demo | Run-control check | The bound parameter values appear on the run | `s8h-run-parameters` |
 | Team-owned config | [S5.V][S5.V-item] | open | open | User-maintained tables remain available without package guards | open |
 | Tags and filters | [S5.AB][S5.AB-item] | Live demo | Coverage check | A tag selects the same pipelines across interfaces | `s8h-tags`; UI filter open |
-| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) and [UI link check](tests/run_group_b_ui.py) | WAIT completes after one linked child succeeds; a failed child is retried once with the same child; the UI opens the exact child and returns to its parent | `s8h-b-trigger`; on 0.9.0a5 [retry and child link](docs/s8h/0.9.0a5/group-b-triggers-manifest.json) passed: two trigger attempts, one child, [reviewed screenshots](docs/s8h/0.9.0a5/group-b-triggers/screenshots/) |
+| Pipeline triggers | [S5.AC][S5.AC-item] | Generated transactions | [Live trigger](tests/run_group_b_data.py) and [UI link check](tests/run_group_b_ui.py) | WAIT completes after one linked child succeeds; a failed child is retried once with the same child; the UI opens the exact child and returns to its parent | `s8h-b-trigger`; on 0.9.0a5 [retry and child link](docs/s8h/0.9.0a5/group-b-triggers-manifest.json) passed: two trigger attempts, one child, [reviewed screenshots](docs/s8h/0.9.0a5/group-b-triggers/screenshots/). On 0.9.0a6 [a DRAIN pause during a trigger and a paused child](docs/s8h/0.9.0a6/group-b-triggers-manifest.json) passed: the drained trigger admitted its child and succeeded (run 195, child 196), with the run held IN-PROGRESS until resume; a trigger whose child was paused failed after 12 s with the stored unpause remedy and recovered to SUCCESS after resume (run 186) |
 | Role and group grants | [S5.AD][S5.AD-item] | Three existing stewards | [Live grant matrix](tests/run_group_b_ui.py) | Each steward gets the four configured upload pipelines and cannot start the generated pipeline or administer roles | `s8h-b-ui-*`; [add and remove membership](docs/s8h/0.9.0a4/group-b-membership/s8h-b-ui-group-membership.json). On 0.9.0a5 [effective grant inheritance](docs/s8h/0.9.0a5/group-b-grants-manifest.json) passed: CAN_RUN bound to a generated group reached steward A only while a member, in `access explain` and the steward's own Run now ([screenshots](docs/s8h/0.9.0a5/group-b-grants/screenshots/)); the binding was revoked and the group disabled. |
 | SSO and identity | [S7.B][S7.B-item] | Enrolled Dex test account | [Playwright sign-in](tests/run_group_b_identity.py) | The saved HTTPS origin signs in the enrolled viewer without a local password | [`s8h-b-ui-sso`](docs/s8h/0.9.0a4/group-b-identity/s8h-b-ui-sso.json); group role inheritance remains open |
 | Gateway replicas | [S5.AE][S5.AE-item] | open | open | A second UI replica accepts the existing session | open |
@@ -885,7 +899,7 @@ need separate runs with their provider credentials.
 | Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | One-week candidate soak, workload totals and recovery checks pending: S7.I. |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
-| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger, from the CLI and the UI | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json); on 0.9.0a5 [UI Recover run](docs/s8h/0.9.0a5/group-b-controls-manifest.json) passed on run 108. Earlier run 102 could not be recovered: its handed-off trigger attempt had no exit evidence (etl-craft#606). |
+| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger, from the CLI and the UI | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json); on 0.9.0a5 [UI Recover run](docs/s8h/0.9.0a5/group-b-controls-manifest.json) passed on run 108. Earlier run 102 could not be recovered: its handed-off trigger attempt had no exit evidence (etl-craft#606). On 0.9.0a6 [runs 60 and 102 recovered](docs/s8h/0.9.0a6/group-b-triggers-manifest.json) after `reconcile --attest-ended` recorded both exits ([output](docs/s8h/0.9.0a6/group-b-triggers/reconcile-attest-ended.txt)), and UI Recover run passed on fresh run 197, whose trigger exit the agent observed ([screenshot](docs/s8h/0.9.0a6/group-b-triggers/screenshots/recover-run.png)). |
 | Dashboard navigation | [S7.AS][S7.AS-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Select Support Insights from Projects and open its Monitor | `s8h-b-ui-navigation` |
 | Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and [state checks](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-state-actions.json). The waiting run offers Cancel, and the failed trigger shows its recovery preview. On 0.9.0a5 [Abort and Recover run were submitted](docs/s8h/0.9.0a5/group-b-controls-manifest.json): run 101 ended CANCELLED (control 4), run 108 recovered to SUCCESS (control 5), with [reviewed screenshots](docs/s8h/0.9.0a5/group-b-controls/screenshots/). |
 | Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; [cross-project refusal](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-cross-project.json). Invalid project selection remains open. |

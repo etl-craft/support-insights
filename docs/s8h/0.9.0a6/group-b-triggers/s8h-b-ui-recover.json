@@ -1,0 +1,15 @@
+{
+  "actor": "admin",
+  "reason": "S8.H recover a repaired failed run from the UI",
+  "outcome": "passed",
+  "counts": {
+    "recovered": 1,
+    "repairs": 1
+  },
+  "control_id": 9,
+  "runs": [
+    197,
+    202,
+    203
+  ]
+}
