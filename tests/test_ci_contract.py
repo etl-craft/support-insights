@@ -126,7 +126,7 @@ class ConfigurationCi(unittest.TestCase):
         self.assertNotRegex(connector, r"(?i)(trino|s3://|minio|postgres|\bSecret:)")
 
 class DeploymentUpdate(unittest.TestCase):
-    def run_update(self, old, new, *flags):
+    def run_update(self, old, new, *flags, host_version=None, migration_exit=17):
         import os
         import tempfile
 
@@ -146,15 +146,31 @@ class DeploymentUpdate(unittest.TestCase):
                 'case "$1 $2" in\n'
                 '  "get deployment") echo "support-insights-ui:$OLD" ;;\n'
                 '  "get deployments") echo \'{"items":[{"metadata":{"name":"etl-craft-ui"},"spec":{"replicas":2}}]}\' ;;\n'
-                '  "exec craft-admin") exit 17 ;;\n'
+                '  "exec craft-admin") exit "$MIGRATION_EXIT" ;;\n'
                 'esac\n'
             )
             kubectl.chmod(0o755)
+            installer = folder / "ci/install.sh"
+            installer.parent.mkdir()
+            installer.write_text(
+                '#!/bin/sh\nprintf "install CLI %s %s\\n" "$SI_SHARED_CLI" "$2" >> "$CALLS"\n'
+            )
+            installer.chmod(0o755)
+            if host_version:
+                host_cli = folder / ".state/cli/venv/bin/etl-craft"
+                host_cli.parent.mkdir(parents=True)
+                host_cli.write_text(f"#!/bin/sh\necho etl-craft {host_version}\n")
+                host_cli.chmod(0o755)
             calls = folder / "calls"
             result = subprocess.run(
                 ["sh", "infra/bootstrap/update.sh", new, *flags], cwd=folder, text=True,
                 capture_output=True,
-                env=os.environ | {"PATH": f"{folder}:{os.environ['PATH']}", "CALLS": str(calls), "OLD": old},
+                env=os.environ | {
+                    "PATH": f"{folder}:{os.environ['PATH']}",
+                    "CALLS": str(calls),
+                    "OLD": old,
+                    "MIGRATION_EXIT": str(migration_exit),
+                },
             )
             return result, calls.read_text()
 
@@ -165,10 +181,27 @@ class DeploymentUpdate(unittest.TestCase):
         self.assertNotIn("build.sh", calls)
 
     def test_same_version_applies_manifests_without_building_or_rolling_images(self):
-        result, calls = self.run_update("0.9.0a2", "0.9.0a2")
+        result, calls = self.run_update("0.9.0a2", "0.9.0a2", host_version="0.9.0a2")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("apply -f -", calls)
         self.assertNotIn("build.sh", calls)
+        self.assertNotIn("scale deployment", calls)
+        self.assertNotIn("install CLI", calls)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq required for migration preflight")
+    def test_upgrade_installs_shared_cli_after_workloads_roll(self):
+        result, calls = self.run_update("0.9.0a3", "0.9.0a4", migration_exit=0)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(calls.index("apply -f -"), calls.index("install CLI 1 0.9.0a4"))
+        self.assertLess(
+            calls.index("scale deployment/etl-craft-ui --replicas=2"),
+            calls.index("install CLI 1 0.9.0a4"),
+        )
+
+    def test_same_version_repairs_a_stale_host_cli(self):
+        result, calls = self.run_update("0.9.0a4", "0.9.0a4", host_version="0.9.0a3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("install CLI 1 0.9.0a4", calls)
         self.assertNotIn("scale deployment", calls)
 
     @unittest.skipUnless(shutil.which("jq"), "jq required for migration preflight")
@@ -179,6 +212,7 @@ class DeploymentUpdate(unittest.TestCase):
         self.assertIn("sh infra/bootstrap/up.sh --fresh", result.stderr)
         self.assertIn("scale deployment/etl-craft-ui --replicas=2", calls)
         self.assertNotIn("delete deployment", calls)
+        self.assertNotIn("install CLI", calls)
 
 
 if __name__ == "__main__":

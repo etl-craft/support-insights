@@ -42,9 +42,6 @@ elif [ "${2:-}" = --dry-run ]; then
   printf 'etl-craft %s: apply infrastructure and deploy project with existing images\n' "$version"
   exit 0
 fi
-if [ "$old" != "$version" ]; then
-  ci/install.sh "${SI_HOST_CLI:-.state/cli}" "$version"
-fi
 manifest=$(sh infra/bootstrap/render.sh "$version" all)
 printf '%s\n' "$manifest" | kubectl apply -f -
 kubectl apply -f infra/kubernetes/system-resources.yml
@@ -59,3 +56,8 @@ fi
 for deployment in $(kubectl get deployment -o name); do
   kubectl rollout status "$deployment" --timeout=300s
 done
+# Running the host CLI installer after rollout keeps service available if local tooling fails.
+host_cli=${SI_HOST_CLI:-.state/cli}
+if [ "$("$host_cli/venv/bin/etl-craft" --version 2>/dev/null || true)" != "etl-craft $version" ]; then
+  SI_SHARED_CLI=1 ci/install.sh "$host_cli" "$version"
+fi

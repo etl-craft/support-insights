@@ -143,8 +143,10 @@ pauses and source policies.
 
 Each deployment resolves one exact PyPI version. If the running version differs, it builds and
 imports the role images, stops etl-craft processes for migration, then applies the manifests and
-rolls the workloads. The host CLI follows the selected version. With the same version, deploy
-applies the infrastructure and project with the existing images.
+rolls the workloads. The deploy then brings the host CLI to the same version. Its Python
+installation lives under `.state/cli` so the host and runner use the same interpreter. With the
+same version, deploy applies the infrastructure and project with the existing images and repairs
+the host CLI if it is missing or stale.
 
 Alphas have no Engine DB upgrade path. If migration refuses an alpha upgrade, the deploy
 reports both versions and stops. Run `sh infra/bootstrap/up.sh --fresh` to recreate the demo.
