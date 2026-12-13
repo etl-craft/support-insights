@@ -1,0 +1,24 @@
+{
+  "demo_commit": "ba1aa80a6f893b2bec0627f14be5f85df1518f9c",
+  "wheel_sha256": "37de177782e8c9b9d97afdd4bfa2fe1d6ffba12a5b46b97948cc88924f9ee81d",
+  "started_at": "2026-12-13T04:31:10Z",
+  "ended_at": "2026-12-13T04:31:16Z",
+  "checks": [],
+  "scenarios": [
+    {
+      "id": "s8h-b-ui-grant-inheritance",
+      "outcome": "passed",
+      "counts": {
+        "granted_stages": 1,
+        "refused_stages": 2
+      },
+      "group": "s8h-4a2244aecd4f",
+      "allowed_by": [
+        "binding 19: CAN_RUN to group:s8h-4a2244aecd4f on pipeline SI_S8H_TRANSACTIONS"
+      ],
+      "evidence": [
+        "https://github.com/etl-craft/support-insights/tree/main/docs/s8h/0.9.0a5/group-b-grants"
+      ]
+    }
+  ]
+}

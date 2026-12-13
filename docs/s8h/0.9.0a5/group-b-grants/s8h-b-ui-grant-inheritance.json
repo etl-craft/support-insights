@@ -1,0 +1,13 @@
+{
+  "actor": "demo-host",
+  "reason": "S8.H bind CAN_RUN to a generated group and change the steward's membership",
+  "outcome": "passed",
+  "counts": {
+    "granted_stages": 1,
+    "refused_stages": 2
+  },
+  "group": "s8h-4a2244aecd4f",
+  "allowed_by": [
+    "binding 19: CAN_RUN to group:s8h-4a2244aecd4f on pipeline SI_S8H_TRANSACTIONS"
+  ]
+}

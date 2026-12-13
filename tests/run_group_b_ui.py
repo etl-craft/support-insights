@@ -277,6 +277,83 @@ def recover_run(page, base_url, reason, shots):
     }
 
 
+def explain_run(account):
+    return cli(
+        "access",
+        "explain",
+        "--account",
+        account,
+        "--action",
+        "run",
+        "--pipeline",
+        PIPELINE,
+    )
+
+
+def run_now_for(browser, base_url, name, password, shots, shot):
+    """Whether the steward's own session offers Run now on the generated pipeline."""
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.set_default_timeout(20_000)
+        sign_in(page, base_url, PIPELINE_URL, name, password)
+        button = page.get_by_role("button", name="Run now", exact=True)
+        expect(button).to_be_visible()
+        expect(page.get_by_text(re.compile(r"^Loading"))).to_have_count(0)
+        enabled = button.is_enabled()
+        screenshot(page, shots / shot)
+        return enabled
+
+
+def grant_inheritance(browser, base_url, name, password, reason, shots):
+    """A group binding reaches a steward only while the steward is a member."""
+    group = f"s8h-{uuid4().hex[:12]}"
+    cli("group", "add", "--name", group, "--description", reason)
+    binding = (
+        "--group",
+        group,
+        "--role",
+        "CAN_RUN",
+        "--project",
+        PROJECT,
+        "--pipeline",
+        PIPELINE,
+    )
+    states = []
+    try:
+        cli("access", "grant", *binding, "--reason", f"{reason}: bind {group}")
+        for stage, change in (
+            ("before", None),
+            ("member", "add-member"),
+            ("removed", "remove-member"),
+        ):
+            if change:
+                cli("group", change, "--name", group, "--account", name)
+            explained = explain_run(name)
+            offered = run_now_for(
+                browser, base_url, name, password, shots, f"grant-{stage}.png"
+            )
+            states.append(
+                (stage, explained["allowed"], offered, explained["allowed_by"])
+            )
+    finally:
+        cli("access", "revoke", *binding, "--reason", f"{reason}: unbind {group}")
+        cli("group", "disable", "--name", group)
+    expected = [
+        ("before", False, False),
+        ("member", True, True),
+        ("removed", False, False),
+    ]
+    actual = [state[:3] for state in states]
+    assert actual == expected, (
+        f"run permission by stage (stage, explain, Run now): {actual}"
+    )
+    return {
+        "counts": {"granted_stages": 1, "refused_stages": 2},
+        "group": group,
+        "allowed_by": states[1][3],
+    }
+
+
 def steward_matrix(page, base_url, shots, label):
     with page.expect_response(
         lambda response: response.url.endswith("/api/v1/roles")
@@ -343,7 +420,15 @@ def main():
     parser.add_argument(
         "--check",
         action="append",
-        choices=("navigation", "run", "roles", "trigger-link", "cancel", "recover"),
+        choices=(
+            "navigation",
+            "run",
+            "roles",
+            "trigger-link",
+            "cancel",
+            "recover",
+            "grant-inheritance",
+        ),
     )
     parser.add_argument(
         "--trigger-run", type=int, help="A trigger parent run with one child."
@@ -429,6 +514,26 @@ def main():
                         lambda: start_generated_run(page, args.base_url, reason, shots),
                     )
                 )
+        if "grant-inheritance" in checks:
+            name = passwords["DEMO_STEWARD_A_USERNAME"]
+            why = "S8.H bind CAN_RUN to a generated group and change the steward's membership"
+            results.append(
+                record(
+                    folder,
+                    "s8h-b-ui-grant-inheritance",
+                    "demo-host",
+                    why,
+                    partial(
+                        grant_inheritance,
+                        browser,
+                        args.base_url,
+                        name,
+                        passwords["DEMO_STEWARD_A_PASSWORD"],
+                        why,
+                        shots,
+                    ),
+                )
+            )
         for prefix in STEWARD_PREFIXES if "roles" in checks else ():
             name = passwords[f"{prefix}_USERNAME"]
             with browser.new_context() as context:
