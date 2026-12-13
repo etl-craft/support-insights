@@ -82,21 +82,26 @@ def change_membership(page, origin, group, reason, screenshot_path):
             f"the Groups table did not expose generated group {group}"
         ) from None
     members = page.get_by_role("region", name="Members", exact=True)
+    stage = "open the add member dialog"
     try:
         page.get_by_role("button", name="Add member", exact=True).click()
+        stage = "select the generated group"
         dialog.get_by_label("Group", exact=True).select_option(group)
+        stage = "submit the add member dialog"
         dialog.get_by_label("Account name", exact=True).fill(account)
         dialog.get_by_role("button", name="Add member", exact=True).click()
+        stage = "read the added member from the group"
         expect(members.get_by_text(account, exact=True)).to_be_visible()
         screenshot(page, screenshot_path)
+        stage = "remove the added member"
         members.get_by_role("button", name="Remove", exact=True).click()
         dialog.get_by_role("button", name="Remove", exact=True).click()
         expect(members.get_by_text(account, exact=True)).to_have_count(0)
     except (AssertionError, PlaywrightError):
-        raise AssertionError(
-            f"membership controls did not add and remove a member of {group}"
-        ) from None
+        raise AssertionError(f"could not {stage} for generated group {group}") from None
     finally:
+        if dialog.is_visible():
+            page.keyboard.press("Escape")
         row = page.get_by_role("row").filter(has=row_button)
         row.get_by_role("button", name="Disable", exact=True).click()
         dialog.get_by_role("button", name="Disable", exact=True).click()
