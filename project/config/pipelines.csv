@@ -15,3 +15,5 @@ SI_S8H_TRANSACTIONS,Generated transactions for S8.H,Rebuilds the fixed generated
 SI_S8H_TRIGGER,Generated transactions trigger,Runs the generated transactions pipeline and waits for its child.,FULL,N,,UTC,,N,1,SKIP,,1,0,Y,,,,,,,Y
 SI_S8H_RECOVERY,Generated recovery check,Loads generated transactions and verifies that the control key is numeric.,FULL,N,,UTC,,N,1,SKIP,,1,0,Y,,,,,,,Y
 SI_S8H_RECOVERY_REPAIR,Repair generated recovery input,Corrects the generated control key before an exact run is recovered.,FULL,N,,UTC,,N,1,SKIP,,1,0,Y,,,,,,,Y
+SI_S8H_TRIGGER_RETRY,Retry a generated trigger,Retry a generated trigger,FULL,N,,UTC,,N,1,SKIP,,1,0,Y,,,,,,,Y
+SI_S8H_REDACTION,Mask a generated connector value,Mask a generated connector value,FULL,N,,UTC,,N,1,SKIP,,1,0,Y,,,,,,,Y

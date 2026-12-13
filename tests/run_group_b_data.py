@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+from http.client import HTTPConnection
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,7 +12,8 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 
-from acceptance import CheckFailed, await_end, cli, start_run, tasks_of, trino  # noqa: E402
+from acceptance import CheckFailed, await_end, cli, dm_run, start_run, tasks_of, trino  # noqa: E402
+from operations_checks import deliver  # noqa: E402
 
 PIPELINE = "SI_S8H_TRANSACTIONS"
 TABLE = "warehouse.lnd.transactions"
@@ -168,6 +171,91 @@ def redact_erasure_key(reason):
     return {"counts": {"masked_results": 1, "masked_audit_rows": 1}, "action_id": matching[0]["action_id"]}
 
 
+def late_publication(reason):
+    records = []
+    for batch in ("late_update", "late_update:2"):
+        deliver("alpha", batch)
+        source_id = start_run("SI_CLIENT_ALPHA", f"s8h-late-{uuid4().hex}", f"{reason}: load {batch}")
+        source = await_end("SI_CLIENT_ALPHA", source_id)
+        verify(source["status"] == "SUCCESS", f"Alpha run {source_id} ended {source['status']}")
+        dm_id, _ = dm_run(f"s8h-late-{uuid4().hex}", f"{reason}: publish {batch}")
+        records.extend((source_id, dm_id))
+        if batch == "late_update":
+            verify(late_versions() == [("2026-01-02", "Y")],
+                   "the first generated delivery did not create its single active January 2 version")
+    versions = late_versions()
+    verify(versions == [("2026-01-01", "Y"), ("2026-01-02", "N")],
+           f"the late generated delivery created unexpected published versions {versions}")
+    return {"counts": {"versions": len(versions), "active_versions": 1}, "runs": records}
+
+
+def late_versions():
+    rows = trino(
+        "SELECT CAST(CAST(interaction_date AS DATE) AS VARCHAR) AS event_day, active_flag "
+        "FROM warehouse.dm.customer_support_fact "
+        "WHERE source_id = 1 AND source_system_identifier = 'CLIENT_ALPHA-90023' "
+        "ORDER BY event_day, active_flag"
+    )
+    return [(row["event_day"], row["active_flag"]) for row in rows]
+
+
+def cancel_isolation(reason):
+    gamma = "SI_CLIENT_GAMMA"
+    history = cli("history", "--pipeline-code", gamma, "--all", "--limit", "10")["entries"]
+    active = [run for run in history if run["status"] == "IN-PROGRESS"]
+    verify(len(active) == 1, "expected one active Gamma event wait before cancellation")
+    other_id = active[0]["pipeline_run_id"]
+    unrelated = cli("status", "--pipeline-code", gamma, "--run-id", str(other_id))
+    verify(any(wait["task_code"] == "gamma_wait_objects" for wait in unrelated["run"]["pending_waits"]),
+           f"Gamma run {other_id} has not recorded its event wait")
+    result = cancel(reason)
+    status = cli("status", "--pipeline-code", gamma, "--run-id", str(other_id))["run"]["status"]
+    verify(status == "IN-PROGRESS", f"unrelated Gamma run {other_id} changed to {status}")
+    result["counts"]["unrelated_runs_still_active"] = 1
+    result["unrelated_run"] = other_id
+    return result
+
+
+def retry_trigger(reason):
+    pipeline = "SI_S8H_TRIGGER_RETRY"
+    run_id = start_run(pipeline, f"s8h-trigger-retry-{uuid4().hex}", reason)
+    ended = await_end(pipeline, run_id, minutes=10)
+    verify(ended["status"] == "FAILED", f"expected the generated child failure, got {ended['status']}")
+    run = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))["run"]
+    children = run["child_run_ids"]
+    verify(len(children) == 1, f"trigger retry admitted {len(children)} children")
+    trigger = tasks_of(pipeline, run_id)["trigger_failing_child"]
+    verify(trigger["attempt_count"] == 2 and trigger["status"] == "FAILED",
+           f"run {run_id} did not exhaust its one trigger retry")
+    child = cli("status", "--pipeline-code", "SI_S8H_RECOVERY", "--run-id", str(children[0]))["run"]
+    verify(child["status"] == "FAILED" and child["parent_run_id"] == run_id,
+           f"child {children[0]} has the wrong outcome or parent")
+    return {"counts": {"attempts": 2, "children": 1}, "runs": [run_id, children[0]]}
+
+
+def connector_secret_redaction(reason):
+    pipeline = "SI_S8H_REDACTION"
+    run_id = start_run(pipeline, f"s8h-redaction-{uuid4().hex}", reason)
+    ended = await_end(pipeline, run_id, minutes=5)
+    verify(ended["status"] == "SUCCESS", f"{pipeline} run {run_id} ended {ended['status']}")
+    attempts = tasks_of(pipeline, run_id)["redact_probe"]["attempts"]
+    verify(len(attempts) == 1, f"{pipeline} run {run_id}: expected a single attempt")
+    attempt_id = attempts[0]["attempt_id"]
+    api = HTTPConnection("localhost", 8080, timeout=30)
+    try:
+        api.request("GET", f"/api/v1/projects/support_insights/attempts/{attempt_id}/log",
+                    headers={"Authorization": f"Bearer {os.environ['ETL_CRAFT_TOKEN']}"})
+        response = api.getresponse()
+        log = response.read()
+        verify(response.status == 200, f"attempt {attempt_id} log returned HTTP {response.status}")
+    finally:
+        api.close()
+    verify(b"S8.H connector canary: [REDACTED]" in log, "stored attempt log omitted the masked canary")
+    verify(f"synthetic-s8h-redaction:{run_id}".encode() not in log, "stored attempt log exposed the generated canary")
+    return {"counts": {"masked_connector_values": 1, "masked_attempt_logs": 1},
+            "runs": [run_id], "attempt_id": attempt_id}
+
+
 CHECKS = {
     "s8h-b-backfill": backfill,
     "s8h-b-cancellation": cancel,
@@ -176,6 +264,10 @@ CHECKS = {
     "s8h-b-trigger": trigger_transactions,
     "s8h-b-recovery": recover_transactions,
     "s8h-b-redact-erasure": redact_erasure_key,
+    "s8h-b-late-publication": late_publication,
+    "s8h-b-cancel-isolation": cancel_isolation,
+    "s8h-b-trigger-retry": retry_trigger,
+    "s8h-b-connector-redaction": connector_secret_redaction,
     "s8h-b-transactions-erasure": erase_transactions,
 }
 

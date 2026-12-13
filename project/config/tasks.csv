@@ -117,3 +117,5 @@ SI_S8H_TRIGGER,trigger_transactions,ETL,RUN_PIPELINE,,,,,Y,Y
 SI_S8H_RECOVERY,trigger_transactions,ETL,RUN_PIPELINE,,,,,Y,Y
 SI_S8H_RECOVERY,check_generated_input,ETL,SQL_SCRIPT,trigger_transactions.SUCCESS,,,,Y,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,ETL,SQL_SCRIPT,,,,,Y,Y
+SI_S8H_TRIGGER_RETRY,trigger_failing_child,ETL,RUN_PIPELINE,,,,,Y,Y
+SI_S8H_REDACTION,redact_probe,ETL,PYTHON,,,,,Y,Y
