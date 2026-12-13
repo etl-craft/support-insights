@@ -86,7 +86,7 @@ def change_membership(page, origin, group, reason, screenshot_path):
     try:
         page.get_by_role("button", name="Add member", exact=True).click()
         stage = "select the generated group"
-        dialog.get_by_label("Group", exact=True).select_option(group)
+        dialog.locator("select").select_option(group)
         stage = "submit the add member dialog"
         dialog.get_by_label("Account name", exact=True).fill(account)
         dialog.get_by_role("button", name="Add member", exact=True).click()
