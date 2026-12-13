@@ -205,11 +205,12 @@ class DeploymentUpdate(unittest.TestCase):
         self.assertNotIn("scale deployment", calls)
 
     @unittest.skipUnless(shutil.which("jq"), "jq required for migration preflight")
-    def test_refused_migration_keeps_old_replicas_and_names_the_rebuild(self):
+    def test_refused_migration_keeps_old_replicas_and_reports_a_defect(self):
         result, calls = self.run_update("0.9.0a2", "0.9.0a3")
         self.assertEqual(result.returncode, 1)
         self.assertIn("0.9.0a2 -> 0.9.0a3: Engine DB migration refused", result.stderr)
-        self.assertIn("sh infra/bootstrap/up.sh --fresh", result.stderr)
+        self.assertIn("this is an etl-craft defect", result.stderr)
+        self.assertNotIn("--fresh", result.stderr)
         self.assertIn("scale deployment/etl-craft-ui --replicas=2", calls)
         self.assertNotIn("delete deployment", calls)
         self.assertNotIn("install CLI", calls)

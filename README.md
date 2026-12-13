@@ -62,7 +62,8 @@ Use the planned deployment procedure for the running demo. The fresh bootstrap b
 creates infrastructure. Run from this repository. Stop the package development services first. Keep test temporary
 files on disk at `$HOME/.cache/etl-craft/tests/tmp-codex`, use at most two workers and one suite.
 
-Run `sh infra/bootstrap/up.sh` for a first install. To recreate the existing demo, run:
+Run `sh infra/bootstrap/up.sh` for a first install. `--fresh` is a manual tool that deletes
+the demo and its data; an upgrade never needs it. To recreate the existing demo, run:
 
 ```sh
 sh infra/bootstrap/up.sh --fresh
@@ -148,9 +149,10 @@ installation lives under `.state/cli` so the host and runner use the same interp
 same version, deploy applies the infrastructure and project with the existing images and repairs
 the host CLI if it is missing or stale.
 
-Alphas have no Engine DB upgrade path. If migration refuses an alpha upgrade, the deploy
-reports both versions and stops. Run `sh infra/bootstrap/up.sh --fresh` to recreate the demo.
-Stable releases use the package's migrations. See the
+Every published etl-craft version, alphas included, upgrades the Engine DB in place with
+`etl-craft migrate`. If migration refuses, the deploy names both versions and fails with the
+migration error, which is an etl-craft defect to report; the old version stays stopped and
+nothing is rebuilt. See the
 [Engine DB upgrade guide](https://docs.etl-craft.dev/dev/deploying/engine-db/#upgrading).
 
 ## Environments
