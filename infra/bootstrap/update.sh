@@ -33,7 +33,7 @@ if [ "$old" != "$version" ]; then
   printf '%s\n' "$admin_manifest" | kubectl apply -f -
   kubectl wait --for=condition=Ready pod/craft-admin --timeout=300s
   if ! kubectl exec craft-admin -- etl-craft --project support_insights migrate; then
-    printf 'etl-craft %s -> %s: Engine DB migration refused. For an alpha, recreate the demo with sh infra/bootstrap/up.sh --fresh. For a stable release, inspect the migration error above and resolve it before deploying.\n' "$old" "$version" >&2
+    printf 'etl-craft %s -> %s: Engine DB migration refused. Every published etl-craft version upgrades in place, so this is an etl-craft defect: report it with the migration error above. The old version stays stopped; the Engine DB is unchanged.\n' "$old" "$version" >&2
     exit 1
   fi
   # The old binaries must stay stopped if applying the new manifests fails after migration.
