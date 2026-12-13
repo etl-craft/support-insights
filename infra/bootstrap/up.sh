@@ -19,7 +19,7 @@ mode=${1:-}
 case "$mode" in
   ''|--fresh)
     version=$(uv run --no-project --with packaging python ci/pypi-version.py)
-    ci/install.sh "$PWD/.state/cli" "$version"
+    SI_SHARED_CLI=1 ci/install.sh "$PWD/.state/cli" "$version"
     sh infra/bootstrap/build.sh "$version"
     if [ "$mode" = --fresh ]; then
       k3d cluster delete support-insights
