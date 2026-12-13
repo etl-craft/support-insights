@@ -708,7 +708,15 @@ local demo accounts from gitignored bootstrap files.
 python tests/run_group_b_ui.py results --check navigation --check roles
 # A trigger parent run with one child: follow its link to the child and back.
 python tests/run_group_b_ui.py results --check trigger-link --trigger-run <PARENT_RUN_ID>
+# Abort a held generated recovery run, and recover a repaired failed one, from the UI.
+python tests/run_group_b_ui.py results --check cancel --check recover
 ```
+
+The cancel and recover checks need `ETL_CRAFT_CLI` and `ETL_CRAFT_TOKEN` as for the data
+checks. Cancel admits an `SI_S8H_RECOVERY` run, pauses that pipeline with DRAIN so the run stays
+in progress, submits Abort from the run's Actions menu and resumes the pipeline. Recover lets a
+new run fail on the generated control key, runs the repair pipeline, submits Recover run and
+reloads the original transaction rows. Neither touches Gamma.
 
 To admit one generated transactions run through the browser and open its exact run and task
 details, add `--check run`. The confirmation records the generated reason under the admin's
@@ -875,9 +883,9 @@ need separate runs with their provider credentials.
 | Endurance | [S7.I][S7.I-item] | Package | Package evidence | Committed work survives the full candidate soak | One-week candidate soak, workload totals and recovery checks pending: S7.I. |
 | Native catalog | [S7.AP][S7.AP-item] | open | open | A catalog table opens with its documented columns and dependencies | open |
 | Run identifiers | [S7.AQ][S7.AQ-item] | Live demo | Coverage check | CLI and UI identify the same run | `s8h-run-selection` |
-| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json) |
+| Restart and recover | [S7.AR][S7.AR-item] | Generated transactions and disposable demo | [Live recovery](tests/run_group_b_data.py) and [recovery][accept] | Recovery resumes the selected failed run and preserves the completed trigger, from the CLI and the UI | [`s8h-b-recovery`](docs/s8h/0.9.0a4/group-b-data/s8h-b-recovery.json); on 0.9.0a5 [UI Recover run](docs/s8h/0.9.0a5/group-b-controls-manifest.json) passed on run 108. Earlier run 102 could not be recovered: its handed-off trigger attempt had no exit evidence (etl-craft#606). |
 | Dashboard navigation | [S7.AS][S7.AS-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Select Support Insights from Projects and open its Monitor | `s8h-b-ui-navigation` |
-| Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and [state checks](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-state-actions.json). The waiting run offers Cancel, and the failed trigger shows its recovery preview. |
+| Available actions | [S7.AU][S7.AU-item] | Generated transactions and existing stewards | [Playwright action checks](tests/run_group_b_ui.py) | Admin can admit a run. Stewards cannot use Run now or create roles. | `s8h-b-ui-run` and [state checks](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-state-actions.json). The waiting run offers Cancel, and the failed trigger shows its recovery preview. On 0.9.0a5 [Abort and Recover run were submitted](docs/s8h/0.9.0a5/group-b-controls-manifest.json): run 101 ended CANCELLED (control 4), run 108 recovered to SUCCESS (control 5), with [reviewed screenshots](docs/s8h/0.9.0a5/group-b-controls/screenshots/). |
 | Project selection | [S7.AV][S7.AV-item] | Live demo | [Playwright project navigation](tests/run_group_b_ui.py) | Selecting Support Insights scopes project navigation | `s8h-b-ui-navigation`; [cross-project refusal](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-cross-project.json). Invalid project selection remains open. |
 | Pipeline/run/task details | [S7.AX][S7.AX-item] | Generated transactions | [Playwright run selection](tests/run_group_b_ui.py) | The browser opens the returned run and its generated task details | `s8h-b-ui-run`; [UI and API log comparison](docs/s8h/0.9.0a4/group-b-ui/s8h-b-ui-attempt-log.json) |
 | Personal-data erasure | [S7.U][S7.U-item] | Generated transactions | [Live DROP and ANONYMIZE](tests/run_group_b_data.py) | Replay drops the DROP row, masks the ANONYMIZE identifier, and preserves the control row | `s8h-b-transactions-erasure` |
