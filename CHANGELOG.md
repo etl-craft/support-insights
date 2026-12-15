@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Alpha, Beta and Gamma set `COMMIT_POSITIONS=RUN` (etl-craft 0.9.0a8): their offsets and
+  consumed objects commit only when the run ends `SUCCESS`, so a run that fails after landing
+  (Gamma 979, 988, 998) no longer loses its objects; the next run reads them again.
 - Bootstrap and deploy select one etl-craft version from PyPI. Deploy applies infrastructure
   on every run, upgrades the role images when the selected version changes, and upgrades the
   Engine DB in place. A refused migration fails the deploy as an etl-craft defect, with no
