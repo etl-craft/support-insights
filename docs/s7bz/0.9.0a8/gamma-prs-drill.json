@@ -1,0 +1,27 @@
+{
+  "scenario": "s7bz-gamma-prs-drill",
+  "etl_craft": "0.9.0a8",
+  "demo_commit": "496b5ad88ba6dd5a33188c44ee3cbb883b9998cc",
+  "actor": "demo-host",
+  "outcome": "passed",
+  "method": "Trino scaled to 0 and its pod force-deleted once run 914's gamma_lnd_to_prs started (05:22:11Z); restored after run 914 ended FAILED (05:23:34Z).",
+  "failed_run": {
+    "pipeline_run_id": 914,
+    "status": "FAILED",
+    "landed_rows": 236,
+    "failed_task": "gamma_lnd_to_prs",
+    "held_event_keys": 2,
+    "committed_event_keys": 0,
+    "ui_panel": "Source positions not committed"
+  },
+  "next_run": {
+    "pipeline_run_id": 916,
+    "status": "SUCCESS",
+    "same_event_keys_consumed": 2,
+    "consumed_at": "2026-12-15T05:27:41Z",
+    "landed_rows": 236,
+    "prs_source_rows": 236,
+    "prs_rows_written": 279,
+    "cdc_rows_written": 234
+  }
+}
