@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `aud_mirror.aud_cfg_pipelines_history` declares the `commit_positions` column that
+  etl-craft 0.9.0a8 added; without it, re-parse refused every pipeline over schema drift.
+  The three `*_cdc_to_preods` `APPEND_TABLE` warnings under `COMMIT_POSITIONS=RUN` are
+  accepted: each run's `*_preods_delete` empties the stage first, so a re-read run does not
+  append twice.
 - Alpha, Beta and Gamma set `COMMIT_POSITIONS=RUN` (etl-craft 0.9.0a8): their offsets and
   consumed objects commit only when the run ends `SUCCESS`, so a run that fails after landing
   (Gamma 979, 988, 998) no longer loses its objects; the next run reads them again.

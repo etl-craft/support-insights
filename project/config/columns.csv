@@ -160,6 +160,7 @@ warehouse,aud_mirror,aud_cfg_pipelines_history,calendar_id,BIGINT,34,Y,Calendar 
 warehouse,aud_mirror,aud_cfg_pipelines_history,non_business_day,VARCHAR,35,Y,What a schedule tick on a non-business day does: SKIP or NEXT_BUSINESS_DAY.,Y
 warehouse,aud_mirror,aud_cfg_pipelines_history,stewardable_flag,VARCHAR,36,Y,Whether stewards may upload to the pipeline.,Y
 warehouse,aud_mirror,aud_cfg_pipelines_history,auto_restart_condition,VARCHAR,37,Y,When the pipeline restarts by itself after a failure.,Y
+warehouse,aud_mirror,aud_cfg_pipelines_history,commit_positions,VARCHAR,38,Y,"When source positions commit: TASK at each task's success, RUN with the run's.",Y
 warehouse,aud_mirror,aud_cfg_tasks_history,change_id,BIGINT,1,Y,Configuration change that produced this version.,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,valid_from,TIMESTAMP(6) WITH TIME ZONE,2,Y,When this version became current.,Y
 warehouse,aud_mirror,aud_cfg_tasks_history,valid_to,TIMESTAMP(6) WITH TIME ZONE,3,Y,When this version stopped being current.,Y
