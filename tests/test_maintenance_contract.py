@@ -64,3 +64,26 @@ class MaintenanceContract(unittest.TestCase):
             )
         self.assertEqual(row["RUN_SCHEDULE"], "0 2 * * *")
         self.assertEqual(row["SCHEDULE_TIMEZONE"], "UTC")
+
+    def test_object_events_expire_hourly_without_retry(self):
+        script = (ROOT / "sql_scripts/expire_object_event_snapshots.sql").read_text()
+        self.assertEqual(
+            re.findall(r"ALTER TABLE ([\w.]+) EXECUTE (\w+)\(retention_threshold => '(\w+)'", script),
+            [("lnd.gamma_object_events", "expire_snapshots", "1h")],
+        )
+        self.assertIn("expire_snapshots_min_retention = '1h'", script)
+        with (ROOT / "config/pipelines.csv").open() as stream:
+            row = next(
+                row
+                for row in csv.DictReader(stream)
+                if row["PIPELINE_CODE"] == "SI_EVENT_MAINTENANCE"
+            )
+        self.assertEqual((row["RUN_SCHEDULE"], row["OVERLAP_POLICY"]), ("40 * * * *", "SKIP"))
+        with (ROOT / "config/task_parameters.csv").open() as stream:
+            retry = [
+                row["PARAMETER_VALUE"]
+                for row in csv.DictReader(stream)
+                if row["PIPELINE_CODE"] == "SI_EVENT_MAINTENANCE"
+                and row["PARAMETER_NAME"] == "RETRY_ON"
+            ]
+        self.assertEqual(retry, ["NONE"])
