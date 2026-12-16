@@ -54,8 +54,9 @@ See [Scenarios](../README.md#scenarios) for the mixed batch, expected flags and 
 ## Maintenance window
 
 SI_EVENT_MAINTENANCE expires `lnd.gamma_object_events` snapshots older than one hour, every
-hour at :40, without draining writers. Expiry changes only table metadata, and the object-event
-writer commits about once a minute, so a day of snapshots made loading the table outrun the
+hour at :40, without draining writers. Expiry changes only table metadata. Each Gamma generator run
+uploads its rows as several small objects (about 45 an hour), and the webhook commits one
+row per object, so a day of snapshots made loading the table outrun the
 Gamma wait's 30-second query limit. Its script lowers Trino's one-day minimum retention for its
 own session only.
 
