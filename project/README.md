@@ -53,6 +53,12 @@ See [Scenarios](../README.md#scenarios) for the mixed batch, expected flags and 
 
 ## Maintenance window
 
+SI_EVENT_MAINTENANCE expires `lnd.gamma_object_events` snapshots older than one hour, every
+hour at :40, without draining writers. Expiry changes only table metadata, and the object-event
+writer commits about once a minute, so a day of snapshots made loading the table outrun the
+Gamma wait's 30-second query limit. Its script lowers Trino's one-day minimum retention for its
+own session only.
+
 Client schedules skip 02:00–03:00 UTC. Before 02:00, pause each client definition with
 `etl-craft pause --pipeline-code SI_CLIENT_ALPHA --reason 'Iceberg maintenance'` (and Beta,
 Gamma), then hold each active run with

@@ -660,6 +660,11 @@ SI_MAINTENANCE,maintain_lnd,RETRY_ON,NONE,Y
 SI_MAINTENANCE,maintain_lnd,POOL,warehouse,Y
 SI_MAINTENANCE,maintain_lnd,MEMORY_REQUEST_MB,128,Y
 SI_MAINTENANCE,maintain_lnd,CPU_REQUEST,1,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,SCRIPT_FILE,sql_scripts/expire_object_event_snapshots.sql,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,RETRY_ON,NONE,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,POOL,warehouse,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,MEMORY_REQUEST_MB,128,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,CPU_REQUEST,1,Y
 SI_MAINTENANCE,maintain_prs,SCRIPT_FILE,sql_scripts/maintenance_prs.sql,Y
 SI_MAINTENANCE,maintain_prs,RETRY_ON,NONE,Y
 SI_MAINTENANCE,maintain_prs,POOL,warehouse,Y
@@ -818,6 +823,7 @@ SI_STEWARD_BUSINESS,steward_failure_alert,DOCUMENTATION,Sends email through the 
 SI_DM,ods_to_dm,DOCUMENTATION,"Merges the rows selected from ods.agents, ods.customer_types, ods.interactions, ods.support_areas into dm.customer_support_fact as history keyed by source_id, source_system_identifier: a changed row closes its previous version and opens a new one. Only rows whose ods_changed_at is later than the last committed window are read.",Y
 SI_DM,dm_failure_alert,DOCUMENTATION,Sends email through the support_team channel when the pipeline ends FAILED.,Y
 SI_MAINTENANCE,maintain_lnd,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_lnd.sql; every statement is audited.,Y
+SI_EVENT_MAINTENANCE,expire_object_event_snapshots,DOCUMENTATION,Runs the unmanaged script sql_scripts/expire_object_event_snapshots.sql; every statement is audited.,Y
 SI_MAINTENANCE,maintain_prs,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_prs.sql; every statement is audited.,Y
 SI_MAINTENANCE,maintain_cdc,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_cdc.sql; every statement is audited.,Y
 SI_MAINTENANCE,maintain_pre_ods,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_pre_ods.sql; every statement is audited.,Y
