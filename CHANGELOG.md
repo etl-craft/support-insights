@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The nine failure-alert tasks name the event instead of saying "failed": subject
+  `$$pipeline_code: $$trigger · run $$pipeline_run_id`, body with `$$trigger` and the run's
+  `$$status`. A `LOST` attempt that a retry recovered (Gamma run 1842) no longer arrives as
+  "SI_CLIENT_GAMMA failed".
 - The Iceberg REST catalog gets a 512 MB heap (pod limit 768 Mi) and exits on
   `OutOfMemoryError`. With 256 MB it ran out of heap loading audit-mirror tables, kept
   answering with errors until the liveness probe killed it minutes later, and failed every
