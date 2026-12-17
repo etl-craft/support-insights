@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- The Iceberg REST catalog gets a 512 MB heap (pod limit 768 Mi) and exits on
+  `OutOfMemoryError`. With 256 MB it ran out of heap loading audit-mirror tables, kept
+  answering with errors until the liveness probe killed it minutes later, and failed every
+  Trino query meanwhile (25 restarts in four days; most of Gamma's failed runs on 2026-12-16
+  and 17).
 - `aud_mirror.aud_cfg_pipelines_history` declares the `commit_positions` column that
   etl-craft 0.9.0a8 added; without it, re-parse refused every pipeline over schema drift.
   The three `*_cdc_to_preods` `APPEND_TABLE` warnings under `COMMIT_POSITIONS=RUN` are
