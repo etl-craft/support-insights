@@ -340,12 +340,13 @@ spec:
             memory: 64Mi
           limits:
             cpu: '1'
-            memory: 512Mi
+            memory: 768Mi
         ports:
         - containerPort: 8181
         # Loading a table reads its metadata from MinIO. The fixture's shared S3 client can
         # shut down ("Connection pool shut down") and never recover; every catalog call then
-        # hangs about ten minutes. This probe restarts the pod when that happens.
+        # hangs about ten minutes. This probe restarts the pod when that happens. A full heap
+        # also stops that client; ExitOnOutOfMemoryError restarts the pod at once instead.
         livenessProbe:
           httpGet:
             path: /v1/namespaces/lnd/tables/gamma_object_events
@@ -384,7 +385,7 @@ spec:
         - name: AWS_REGION
           value: us-east-1
         - name: JAVA_TOOL_OPTIONS
-          value: -Xms64m -Xmx256m
+          value: -Xms64m -Xmx512m -XX:+ExitOnOutOfMemoryError
         volumeMounts:
         - name: data
           mountPath: /data

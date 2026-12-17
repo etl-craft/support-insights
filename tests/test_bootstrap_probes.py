@@ -34,6 +34,13 @@ class BootstrapProbes(unittest.TestCase):
                 "/v1/namespaces/lnd/tables/gamma_object_events",
             )
 
+    def test_rest_catalog_restarts_at_once_when_its_heap_fills(self):
+        container = deployment(self.render("all"), "iceberg-rest")["containers"][0]
+        options = next(e["value"] for e in container["env"] if e["name"] == "JAVA_TOOL_OPTIONS")
+        self.assertIn("-XX:+ExitOnOutOfMemoryError", options.split())
+        self.assertIn("-Xmx512m", options.split())
+        self.assertEqual(container["resources"]["limits"]["memory"], "768Mi")
+
     def test_each_agent_waits_for_tls_verified_readiness(self):
         final = self.render("all")
         for name in ("agent-ingestion-01", "agent-warehouse-01"):
