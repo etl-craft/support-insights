@@ -12,7 +12,7 @@ class MaintenanceContract(unittest.TestCase):
     def test_explicit_table_list_covers_the_lake(self):
         with (ROOT / "config/tables.csv").open() as stream:
             rows = [row for row in csv.DictReader(stream) if row["OBJECT_KIND"] != "VIEW"]
-        # Cloning writes aud_mirror, so the package's own retention maintains it, not a script.
+        # Cloning writes aud_mirror; the package expires the registered tables but compacts none.
         mirrored = [row for row in rows if row["SCHEMA_NAME"] == "aud_mirror"]
         self.assertTrue(mirrored)
         for row in mirrored:
@@ -29,10 +29,13 @@ class MaintenanceContract(unittest.TestCase):
         statements = {}
         for path in (ROOT / "sql_scripts").glob("maintenance_*.sql"):
             for table, operation in re.findall(
-                r"ALTER TABLE ([\w.]+) EXECUTE (\w+)\(", path.read_text()
+                r"ALTER TABLE ([\w.]+)\s+EXECUTE (\w+)\(", path.read_text()
             ):
                 statements.setdefault(table, []).append(operation)
-        self.assertEqual(set(statements), tables)
+        mirror = {table for table in statements if table.startswith("aud_mirror.")}
+        self.assertEqual(set(statements) - mirror, tables)
+        self.assertLessEqual({"aud_mirror." + row["TABLE_NAME"] for row in mirrored}, mirror)
+        self.assertIn("aud_mirror.aud_agent_request_receipts", mirror)
         for table, operations in statements.items():
             self.assertEqual(
                 operations,
