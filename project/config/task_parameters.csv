@@ -705,6 +705,11 @@ SI_MAINTENANCE,maintain_info,RETRY_ON,NONE,Y
 SI_MAINTENANCE,maintain_info,POOL,warehouse,Y
 SI_MAINTENANCE,maintain_info,MEMORY_REQUEST_MB,128,Y
 SI_MAINTENANCE,maintain_info,CPU_REQUEST,1,Y
+SI_MAINTENANCE,maintain_aud_mirror,SCRIPT_FILE,sql_scripts/maintenance_aud_mirror.sql,Y
+SI_MAINTENANCE,maintain_aud_mirror,RETRY_ON,NONE,Y
+SI_MAINTENANCE,maintain_aud_mirror,POOL,warehouse,Y
+SI_MAINTENANCE,maintain_aud_mirror,MEMORY_REQUEST_MB,128,Y
+SI_MAINTENANCE,maintain_aud_mirror,CPU_REQUEST,1,Y
 SI_VIEWS,customer_support_fact_view,SQL_ACTION,CREATE_VIEW,Y
 SI_VIEWS,customer_support_fact_view,SCRIPT_FILE,sql_scripts/customer_support_fact_view.sql,Y
 SI_VIEWS,customer_support_fact_view,POOL,warehouse,Y
@@ -832,6 +837,7 @@ SI_MAINTENANCE,maintain_dm,DOCUMENTATION,Runs the unmanaged maintenance script s
 SI_MAINTENANCE,maintain_dwh,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_dwh.sql; every statement is audited.,Y
 SI_MAINTENANCE,maintain_ds,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_ds.sql; every statement is audited.,Y
 SI_MAINTENANCE,maintain_info,DOCUMENTATION,Runs the unmanaged maintenance script sql_scripts/maintenance_info.sql; every statement is audited.,Y
+SI_MAINTENANCE,maintain_aud_mirror,DOCUMENTATION,"Compacts and expires every table Cloning mirrors into aud_mirror; Cloning rewrites changed keys every few minutes, so without compaction each table gathers thousands of small and delete files. Runs the unmanaged script sql_scripts/maintenance_aud_mirror.sql; every statement is audited.",Y
 SI_VIEWS,customer_support_fact_view,DOCUMENTATION,"Creates or replaces the view vw.customer_support_fact_view over aud_mirror.aud_business_rules_results, aud_mirror.aud_business_rules_run_log, aud_mirror.aud_cfg_pipelines_history, aud_mirror.aud_cfg_tasks_history, aud_mirror.aud_task_run_log, aud_mirror.aud_uploads, dm.customer_support_fact, ds.agents, ds.sources, ods.interactions, pre_ods.customer_support_stage.",Y
 SI_VIEWS,data_metrics_view,DOCUMENTATION,"Creates or replaces the view vw.data_metrics_view over aud_mirror.aud_business_rules_results, aud_mirror.aud_business_rules_run_log, aud_mirror.aud_cfg_pipelines_history, aud_mirror.aud_cfg_tasks_history, aud_mirror.aud_pipelines_run_log, aud_mirror.aud_task_attempts, aud_mirror.aud_task_run_log, ds.sources.",Y
 SI_VIEWS,views_failure_alert,DOCUMENTATION,Sends email through the support_team channel when the pipeline ends FAILED.,Y

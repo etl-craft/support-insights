@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Nightly SI_MAINTENANCE gains `maintain_aud_mirror`: `optimize`, `expire_snapshots` and
+  `remove_orphan_files` on all 73 Cloning mirror tables in `aud_mirror`. Cloning rewrites
+  changed keys every five minutes and nothing compacted the mirrors, so
+  `aud_mirror.aud_agent_request_receipts` grew to 118,991 files for 60,631 rows. Each Cloning
+  delete then took 55 to 158 seconds on Trino's single CPU, Gamma's 30-second event probe timed
+  out, and two 0.9.0a11 deploys failed validation. A one-off compaction brought it to one file.
 - The nine failure-alert tasks name the event instead of saying "failed": subject
   `$$pipeline_code: $$trigger · run $$pipeline_run_id`, body with `$$trigger` and the run's
   `$$status`. A `LOST` attempt that a retry recovered (Gamma run 1842) no longer arrives as
