@@ -29,7 +29,7 @@ class MaintenanceContract(unittest.TestCase):
         statements = {}
         for path in (ROOT / "sql_scripts").glob("maintenance_*.sql"):
             for table, operation in re.findall(
-                r"ALTER TABLE ([\w.]+) EXECUTE (\w+)\(", path.read_text()
+                r"ALTER TABLE ([\w.]+)\s+EXECUTE (\w+)\(", path.read_text()
             ):
                 statements.setdefault(table, []).append(operation)
         mirror = {table for table in statements if table.startswith("aud_mirror.")}
