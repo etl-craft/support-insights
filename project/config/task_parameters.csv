@@ -647,6 +647,7 @@ SI_DM,ods_to_dm,WATERMARK_START,2026-01-01T00:00:00+00:00,Y
 SI_DM,ods_to_dm,WATERMARK_SOURCE_PIPELINES,"[""SI_CLIENT_ALPHA"",""SI_CLIENT_BETA"",""SI_CLIENT_GAMMA"",""SI_STEWARD_BUSINESS""]",Y
 SI_DM,ods_to_dm,POOL,warehouse,Y
 SI_DM,ods_to_dm,MEMORY_REQUEST_MB,128,Y
+SI_DM,ods_to_dm,TASK_TIMEOUT_SECONDS,3600,Y
 SI_DM,ods_to_dm,CPU_REQUEST,1,Y
 SI_DM,dm_failure_alert,ALERT_CHANNEL,support_team,Y
 SI_DM,dm_failure_alert,ALERT_SUBJECT,$$pipeline_code: $$trigger · run $$pipeline_run_id,Y

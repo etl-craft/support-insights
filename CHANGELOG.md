@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- SI_DM's `ods_to_dm` gets `TASK_TIMEOUT_SECONDS=3600` instead of the project's 600-second
+  default. Once 0.9.0a12 released its window fence, run 3173 admitted seven days of backlog
+  (2026-12-13 12:57 to 2026-12-20 17:56) and both attempts timed out mid-merge. A catch-up
+  window, here and in each S8.L warehouse run, needs more than ten minutes.
 - Nightly SI_MAINTENANCE gains `maintain_aud_mirror`: `optimize`, `expire_snapshots` and
   `remove_orphan_files` on all 73 Cloning mirror tables in `aud_mirror`. Cloning rewrites
   changed keys every five minutes and nothing compacted the mirrors, so
