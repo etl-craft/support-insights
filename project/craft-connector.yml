@@ -109,7 +109,7 @@ Warehouse:
     User: etl_craft  # value
     Auth_mode: NONE  # value
 Cloning:
-  Every_minutes: 5  # value
+  Every_minutes: 1440  # value
   dev:
     Enabled: false  # value
     Scope: AUD  # value
