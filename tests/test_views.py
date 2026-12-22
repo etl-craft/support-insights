@@ -33,7 +33,7 @@ def rows(name):
 class Views(unittest.TestCase):
     def test_the_metrics_view_keeps_the_legacy_columns_in_order(self):
         self.assertEqual(
-            output_names(SQL / "data_metrics_view.sql"),
+            output_names(SQL / "data_metrics_view.trino_iceberg.sql"),
             [
                 "dag_run_id",
                 "source_name",
@@ -50,7 +50,7 @@ class Views(unittest.TestCase):
         )
 
     def test_the_fact_view_keeps_the_legacy_columns_then_adds_provenance_and_freshness(self):
-        names = output_names(SQL / "customer_support_fact_view.sql")
+        names = output_names(SQL / "customer_support_fact_view.trino_iceberg.sql")
         self.assertEqual(
             names[:15],
             [
@@ -88,7 +88,7 @@ class Views(unittest.TestCase):
         )
 
     def test_the_fact_view_reads_active_versions_only_and_excludes_rejected_keys(self):
-        sql = (SQL / "customer_support_fact_view.sql").read_text()
+        sql = (SQL / "customer_support_fact_view.trino_iceberg.sql").read_text()
         self.assertIn("f.active_flag = 'Y'", sql)
         self.assertIn("f.delete_flag = 'N'", sql)
         self.assertIn("r.status = 'REJECT'", sql)
@@ -96,7 +96,7 @@ class Views(unittest.TestCase):
         self.assertNotIn("NOW()", sql.upper().replace("CURRENT_TIMESTAMP", ""))
 
     def test_the_metrics_view_reads_the_mirrored_audit_tables_not_a_dag_table(self):
-        sql = (SQL / "data_metrics_view.sql").read_text()
+        sql = (SQL / "data_metrics_view.trino_iceberg.sql").read_text()
         self.assertNotRegex(sql, r"(?i)dag_runs|\baud\.")
         for table in ("aud_pipelines_run_log", "aud_task_run_log", "aud_business_rules_results"):
             self.assertIn(f"aud_mirror.{table}", sql)
@@ -119,14 +119,14 @@ class Views(unittest.TestCase):
                 and actions.get((pipeline, task)) in {"APPEND_TABLE", "OVERWRITE_TABLE", "SCD2_MERGE"}
             ):
                 expected.add((pipeline, task, "TRUE" if target == "pre_ods" else "FALSE"))
-        sql = (SQL / "data_metrics_view.sql").read_text()
+        sql = (SQL / "data_metrics_view.trino_iceberg.sql").read_text()
         actual = set(re.findall(r"\('([^']+)', '([^']+)', (TRUE|FALSE)\)", sql))
         self.assertTrue(expected)
         self.assertEqual(actual, expected)
 
     def test_each_view_is_one_read_only_select_created_by_a_create_view_task(self):
         for name in ("customer_support_fact_view", "data_metrics_view"):
-            sql = (SQL / f"{name}.sql").read_text()
+            sql = (SQL / f"{name}.trino_iceberg.sql").read_text()
             self.assertNotRegex(sql, r"(?i)\b(create|insert|update|delete|drop|merge)\b")
             self.assertEqual(sql.count(";"), 0)
             params = {
@@ -185,7 +185,7 @@ class ViewAudit(unittest.TestCase):
     def test_fact_rejections_bind_to_the_originating_run(self):
         import duckdb
 
-        sql = (SQL / "customer_support_fact_view.sql").read_text()
+        sql = (SQL / "customer_support_fact_view.trino_iceberg.sql").read_text()
         rejection = sql.split("), committed AS (", 1)[0] + ") SELECT * FROM rejected"
         with duckdb.connect() as conn:
             conn.execute("""
@@ -271,7 +271,7 @@ class ViewAudit(unittest.TestCase):
                 UPDATE aud_mirror.aud_pipelines_run_log SET status = 'FAILED'
                 WHERE pipeline_run_id = 12;
             """)
-            sql = (SQL / "data_metrics_view.sql").read_text()
+            sql = (SQL / "data_metrics_view.trino_iceberg.sql").read_text()
             expected = [
                 (10, "CLIENT_ALPHA", 9, 4, 0, 3, 2, 3, 50.0, 1.0),
                 (11, "CLIENT_ALPHA", 0, 0, 0, 0, 0, 0, None, 1.0),

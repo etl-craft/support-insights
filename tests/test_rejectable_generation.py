@@ -207,7 +207,6 @@ def test_flags_counts_and_ods():
 def test_source_fields_reach_the_named_rules(client):
     """Execute the demo projection and rule predicates against independent source rows."""
     import duckdb
-    import sqlglot
 
     spec = TRUTH["clients"][client]
     table = f"cdc.client_{client}_cs_data"
@@ -293,8 +292,7 @@ def test_source_fields_reach_the_named_rules(client):
         db.executemany(
             f"INSERT INTO {table} VALUES ({','.join('?' for _ in inserts[0])})", inserts
         )
-        source = (ROOT / f"project/sql_scripts/{client}_cdc_to_preods.sql").read_text()
-        sql = sqlglot.transpile(source, read="trino", write="duckdb")[0]
+        sql = (ROOT / f"project/sql_scripts/{client}_cdc_to_preods.duckdb.sql").read_text()
         db.execute(
             f"CREATE VIEW stage AS SELECT source_record_id + 1000 AS row_id, * REPLACE (CAST(handle_time AS BIGINT) AS handle_time, "
             f"CAST(work_time AS BIGINT) AS work_time, CAST(customer_rating AS BIGINT) AS customer_rating) FROM ({sql})"

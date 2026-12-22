@@ -1,0 +1,9 @@
+VACUUM (ANALYZE) lnd.client_alpha_cs_data;
+VACUUM (ANALYZE) lnd.client_beta_cs_data;
+VACUUM (ANALYZE) lnd.client_gamma_cs_data;
+VACUUM (ANALYZE) lnd.steward_ds_agents;
+VACUUM (ANALYZE) lnd.steward_ds_customer_types;
+VACUUM (ANALYZE) lnd.steward_ds_support_areas;
+VACUUM (ANALYZE) lnd.steward_cs_data;
+VACUUM (ANALYZE) lnd.gamma_object_events;
+VACUUM (ANALYZE) lnd.transactions;

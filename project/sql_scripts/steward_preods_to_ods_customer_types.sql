@@ -14,4 +14,4 @@ JOIN ds.customer_types AS d
     ON d.customer_type_id = s.customer_type_id
 WHERE
     s.load_source = 'STEWARD'
-    AND NOT CAST(s.row_id AS VARCHAR) IN ($$rule_flags(steward_rules, REJECT))
+    AND NOT CAST(s.row_id AS VARCHAR(20)) IN ($$rule_flags(steward_rules, REJECT))

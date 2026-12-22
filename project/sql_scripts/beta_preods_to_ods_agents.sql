@@ -15,4 +15,4 @@ JOIN ds.agents AS d
     ON d.agent_id = s.agent_id
 WHERE
     s.load_source = 'BETA'
-    AND NOT CAST(s.row_id AS VARCHAR) IN ($$rule_flags(beta_rules, REJECT))
+    AND NOT CAST(s.row_id AS VARCHAR(20)) IN ($$rule_flags(beta_rules, REJECT))

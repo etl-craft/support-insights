@@ -332,7 +332,8 @@ requests; access grants use the package's admin commands outside config CI; reti
   and email channel, then runs `deploy --plan`, `deploy` and `validate` on a scratch project.
   The real seed files load into DuckDB. `SI_CI_WORK=dir` keeps the scratch folder. It first
   refuses any SQL line over 100 characters (`ci/sql_layout.py check`; a lone string literal may
-  run longer); `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
+  run longer) and checks shared SQL against all five warehouse parsers.
+  `ci/sql_layout.py same BEFORE AFTER` proves a reformat changed layout only.
 - **`deploy.yml`** runs on main pushes, on its schedule, and through **Run workflow** in the
   reviewed `production` environment. It resolves one PyPI version, applies Kubernetes
   manifests, and records the apply output and resolved version in the job summary. The project
@@ -1443,8 +1444,15 @@ dispatch. Use the Runs page and explicit status identities to confirm that no wr
 still RUNNING; do not take only the most recent rows. Keep the pauses if a write does not
 finish. Only then start SI_MAINTENANCE with an explicit run key.
 
-The nine SQL_SCRIPT tasks explicitly cover the 32 lake tables, including Gamma signals.
-They use RETRY_ON=NONE: statements commit independently, so inspect a failed statement before
+The nightly SQL_SCRIPT tasks explicitly name the lake and audit mirror tables, including Gamma
+signals. Task metadata names the base path and etl-craft selects its warehouse variant.
+Trino keeps Iceberg optimization and snapshot and orphan expiry. PostgreSQL runs
+`VACUUM (ANALYZE)` on each named table. Native DuckDB has no Iceberg snapshots or orphan files.
+It analyzes each named table and checkpoints the database to reclaim eligible deleted space.
+Snowflake and Databricks maintenance are deferred to the cloud slice. Deploy to either warehouse
+refuses the missing maintenance variant.
+
+The tasks use RETRY_ON=NONE: statements commit independently, so inspect a failed statement before
 any explicit retry. Trino's ALTER TABLE EXECUTE is opaque to the generic parser; validate
 reports parser diagnostics but cannot infer the managed-target overlap warning here. The
 independent inventory test checks every registered table plus the signal table. The DRAIN
