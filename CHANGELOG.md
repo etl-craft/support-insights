@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Split the `etl-craft-ui` Deployment probes so `livenessProbe` calls `/health/live` and
+  `readinessProbe` calls `/health/ready`, matching `etl-craft-controller` and the etl-craft
+  deployment docs (S7.CB, etl-craft #592). Both UI probes previously targeted `/health`, which
+  checks the Engine DB, causing repeated UI container restarts during transient Engine DB
+  unavailability and leaving no ready UI endpoints during deploy run 51007251293's HTTP 503.
+
 - Made shared project SQL portable and added warehouse variants for the remaining
   dialect-specific statements. Trino keeps its existing parsing and Iceberg maintenance.
   PostgreSQL vacuums and analyzes the named tables. DuckDB analyzes them and checkpoints

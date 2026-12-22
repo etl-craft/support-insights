@@ -49,3 +49,10 @@ class BootstrapProbes(unittest.TestCase):
             self.assertIn("https://traefik.kube-system.svc/health/ready", gate["args"][0])
             self.assertIn("ssl.create_default_context", gate["args"][0])
             self.assertEqual(gate["volumeMounts"][0]["name"], "ca")
+
+    def test_controller_and_ui_split_liveness_and_readiness_probes(self):
+        final = self.render("all")
+        for name in ("etl-craft-controller", "etl-craft-ui"):
+            container = deployment(final, name)["containers"][0]
+            self.assertEqual(container["livenessProbe"]["httpGet"]["path"], "/health/live")
+            self.assertEqual(container["readinessProbe"]["httpGet"]["path"], "/health/ready")
