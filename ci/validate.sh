@@ -16,6 +16,7 @@ mkdir -p "$work"
 (cd "$root" && python3 ci/sql_layout.py check)
 EXTRAS=duckdb "$root/ci/install.sh" "$work"
 PATH="$work/venv/bin:$PATH"
+(cd "$root" && python -m unittest discover -s tests -p test_portable_sql.py)
 
 # A scratch copy: the project's own files, with this job's connector in place of the deployment's.
 rm -rf "$work/project"

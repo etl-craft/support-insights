@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Made shared project SQL portable and added warehouse variants for the remaining
+  dialect-specific statements. Trino keeps its existing parsing and Iceberg maintenance.
+  PostgreSQL vacuums and analyzes the named tables. DuckDB analyzes them and checkpoints
+  the database. Snowflake and Databricks maintenance will ship with the cloud slice.
+
 - Cloning runs once a day (`Every_minutes: 1440`) instead of every five minutes. On Trino over
   Iceberg every mirror write is its own commit and its own small file: `aud_protection_events`
   held 8,250 files for 457,465 rows, one cycle took 2,731 s for 7,247 changed rows, and the

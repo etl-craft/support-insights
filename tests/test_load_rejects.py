@@ -12,7 +12,6 @@ from pathlib import Path
 
 import duckdb
 import pytest
-import sqlglot
 
 from test_rejectable_generation import ROOT, TRUTH, expected
 
@@ -85,11 +84,13 @@ def write_local_config(path, *, stewardship=False):
                     continue
                 if row.get("PARAMETER_NAME") == "SCRIPT_FILE":
                     script = Path(row["PARAMETER_VALUE"])
-                    sql = (ROOT / "project" / script).read_text()
-                    (path / script).parent.mkdir(exist_ok=True)
-                    if script.stem.endswith("_cdc_to_preods"):
-                        sql = sqlglot.transpile(sql, read="trino", write="duckdb")[0]
-                    (path / script).write_text(sql)
+                    source = ROOT / "project" / script
+                    destination = (path / script).parent
+                    destination.mkdir(exist_ok=True)
+                    candidates = [source, *source.parent.glob(f"{source.stem}.*.sql")]
+                    for candidate in candidates:
+                        if candidate.is_file():
+                            shutil.copyfile(candidate, destination / candidate.name)
                 writer.writerow(row)
 
 

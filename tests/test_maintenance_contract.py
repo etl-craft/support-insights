@@ -27,7 +27,7 @@ class MaintenanceContract(unittest.TestCase):
         }
         tables.add("lnd.gamma_object_events")
         statements = {}
-        for path in (ROOT / "sql_scripts").glob("maintenance_*.sql"):
+        for path in (ROOT / "sql_scripts").glob("maintenance_*.trino_iceberg.sql"):
             for table, operation in re.findall(
                 r"ALTER TABLE ([\w.]+)\s+EXECUTE (\w+)\(", path.read_text()
             ):
@@ -42,6 +42,26 @@ class MaintenanceContract(unittest.TestCase):
                 ["optimize", "expire_snapshots", "remove_orphan_files"],
                 table,
             )
+
+    def test_native_maintenance_has_the_same_explicit_tables(self):
+        scripts = ROOT / "sql_scripts"
+        for trino in sorted(scripts.glob("*.trino_iceberg.sql")):
+            tables = set(re.findall(r"ALTER TABLE ([\w.]+)\s+EXECUTE", trino.read_text()))
+            if not tables:
+                continue
+            stem = trino.name.removesuffix(".trino_iceberg.sql")
+            with self.subTest(script=stem):
+                postgres = scripts / f"{stem}.postgres.sql"
+                duckdb = scripts / f"{stem}.duckdb.sql"
+                self.assertEqual(
+                    set(re.findall(r"^VACUUM \(ANALYZE\) ([\w.]+);$", postgres.read_text(), re.M)),
+                    tables,
+                )
+                self.assertEqual(
+                    set(re.findall(r"^ANALYZE ([\w.]+);$", duckdb.read_text(), re.M)), tables
+                )
+                self.assertIn("CHECKPOINT;", duckdb.read_text().splitlines())
+                self.assertFalse((scripts / f"{stem}.sql").exists())
 
     def test_nightly_maintenance_has_no_retry(self):
         with (ROOT / "config/tasks.csv").open() as stream:
@@ -69,7 +89,7 @@ class MaintenanceContract(unittest.TestCase):
         self.assertEqual(row["SCHEDULE_TIMEZONE"], "UTC")
 
     def test_object_events_expire_hourly_without_retry(self):
-        script = (ROOT / "sql_scripts/expire_object_event_snapshots.sql").read_text()
+        script = (ROOT / "sql_scripts/expire_object_event_snapshots.trino_iceberg.sql").read_text()
         self.assertEqual(
             re.findall(r"ALTER TABLE ([\w.]+) EXECUTE (\w+)\(retention_threshold => '(\w+)'", script),
             [("lnd.gamma_object_events", "expire_snapshots", "1h")],
