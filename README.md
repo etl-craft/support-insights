@@ -1052,7 +1052,7 @@ etl-craft --api http://localhost:8080 --project support_insights run --pipeline-
   (`data_quality_score`) is 100 times `valid_count` divided by `checked_count`, or NULL
   when `checked_count` is zero. Dedupe removals appear only in `duplicate_count`.
   The audit counts preserve run history when PRE_ODS is replaced or load rejects expire.
-- **Cloning** is on (`Scope: AUD`, every five minutes) into `aud_mirror` on Trino over Iceberg.
+- **Cloning** is on (`Scope: AUD`, once a day; checks run `etl-craft clone` first) into `aud_mirror` on Trino over Iceberg.
   The validation cycle copied 65 audit tables. Wait for cloning to finish before checking the views
   so they can see the corresponding pipeline, task attempt and rule records.
 

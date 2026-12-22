@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Cloning runs once a day (`Every_minutes: 1440`) instead of every five minutes. On Trino over
+  Iceberg every mirror write is its own commit and its own small file: `aud_protection_events`
+  held 8,250 files for 457,465 rows, one cycle took 2,731 s for 7,247 changed rows, and the
+  nightly compaction timed out. The acceptance checks that read `aud_mirror` run
+  `etl-craft clone` before they wait.
 - SI_DM's `ods_to_dm` gets `TASK_TIMEOUT_SECONDS=3600` instead of the project's 600-second
   default. Once 0.9.0a12 released its window fence, run 3173 admitted seven days of backlog
   (2026-12-13 12:57 to 2026-12-20 17:56) and both attempts timed out mid-merge. A catch-up

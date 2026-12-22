@@ -240,7 +240,11 @@ def tasks_of(pipeline: str, run_id: int) -> dict[str, dict]:
 
 
 def await_mirror(sql: str, ready: Callable[[list[dict]], bool], what: str, minutes: int = 15) -> list[dict]:
-    """Query aud_mirror until ``ready``: the Engine DB is cloned into it every five minutes."""
+    """Clone the Engine DB now, then query aud_mirror until ``ready``; scheduled Cloning is daily."""
+    command = [*shlex.split(os.environ.get("ETL_CRAFT_CLI", "etl-craft")), "clone"]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode:
+        raise CheckFailed(f"etl-craft clone exited {done.returncode}: {done.stderr.strip()[-400:]}")
     deadline = time.monotonic() + minutes * 60
     while True:
         rows = trino(sql)
