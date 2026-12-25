@@ -41,7 +41,7 @@ project to model your own on.
 ## Workstation and versions
 
 This workstation has 14 GiB RAM, 12 cores, 15 GiB zram and a 16 GiB NVMe swapfile.
-Use Docker, k3d 5.9.0, kubectl 1.37.2, Git, uv and OpenSSL. No Helm is required.
+Use Docker with the buildx plugin (the build scripts require BuildKit), k3d 5.9.0, kubectl 1.37.2, Git, uv and OpenSSL. No Helm is required.
 The cluster pins k3s v1.35.5-k3s1 and CloudNativePG 1.28.1's release manifest.
 The service manifests pin their image versions. Local images have imagePullPolicy Never
 for package roles; the generator tag is imported into the node. The engine has three PostgreSQL instances,

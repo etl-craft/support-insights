@@ -1,6 +1,8 @@
 #!/bin/sh
 # This separate path installs the verified candidate only on the disposable evidence runner.
 set -eu
+# BuildKit only: without the buildx plugin Docker refuses instead of falling back to the legacy builder.
+export DOCKER_BUILDKIT=1
 wheel=$1
 folder=$(dirname "$wheel")
 uv venv --quiet .state/cli/venv

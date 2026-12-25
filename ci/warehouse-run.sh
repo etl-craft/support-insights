@@ -168,7 +168,8 @@ deploy setup config python_scripts sql_scripts validation_scripts
 finish SI_SETUP bootstrap-setup
 deploy all config python_scripts sql_scripts validation_scripts seeds
 finish SI_REFERENCE bootstrap-reference
-printf 'ALLOWED_AUTO_RESTARTS=SCHEDULE|ALWAYS\n' >> "$state/env"
+# The shell value wins over the env file in compose, so set it here for the recreated services.
+ALLOWED_AUTO_RESTARTS='SCHEDULE|ALWAYS'
 $compose up -d --wait ui controller
 $cli lineage --re-parse > /dev/null
 $cli generate-docs --with-warehouse
