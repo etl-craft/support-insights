@@ -8,6 +8,8 @@
 # Docker resolves bind mounts on the host, so the work folder and this checkout's .state are
 # mounted at their host paths; e2e.yml links .state there, keeping your tokens current.
 set -eu
+# BuildKit only: without the buildx plugin Docker refuses instead of falling back to the legacy builder.
+export DOCKER_BUILDKIT=1
 token=$(cat)
 [ -n "$token" ] || { echo 'expected a runner registration token on stdin' >&2; exit 1; }
 work="$HOME/.cache/support-insights-runner"

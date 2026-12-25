@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+# BuildKit only: without the buildx plugin Docker refuses instead of falling back to the legacy builder.
+export DOCKER_BUILDKIT=1
 version=$1
 build_role() {
   image=$1 suffix=$2 extras=$3

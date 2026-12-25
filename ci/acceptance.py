@@ -196,13 +196,16 @@ def check_catalog(since: datetime) -> dict:
     if writers != {"SI_DM.ods_to_dm"}:
         problems.append(f"the DM reads ODS through {sorted(writers)}; expected SI_DM.ods_to_dm only")
     every = cli("lineage")["lineages"]
-    untraced = [f"{l['task']}: {l['error']}" for l in every if l.get("error") and not l["task"].startswith("SI_MAINTENANCE.")]
+    # Every SQL_SCRIPT reads "unmanaged"; only statements lineage could not parse are untraced.
+    # Maintenance statements (VACUUM, CHECKPOINT, Iceberg procedures) have no lineage to trace.
+    untraced = [f"{l['task']}: {l['error']}" for l in every if l.get("error") and l["error"] != "unmanaged"
+                and not l["task"].startswith(("SI_MAINTENANCE.", "SI_EVENT_MAINTENANCE."))]
     problems += untraced
     copies = [l["task"] for l in every if l["task"].startswith("SI_REFERENCE.") and l["task"].endswith("_to_dwh")
               and "deletes" not in l["task"] and l["edges"]]
     if len(copies) != 5:
         problems.append(f"SI_REFERENCE traces {len(copies)} source-to-dwh copies; expected 5: {copies}")
-    built = run_in("controller", ["etl-craft", "--project", "support_insights", "generate-docs", "--with-warehouse",
+    built = run_in("controller", ["etl-craft", "--project", "support_insights", "generate-docs", "--yes", "--with-warehouse",
                                   "--output", "/tmp/acceptance-catalog"])
     pages = next((int(w) for line in built.stdout.splitlines() if "wrote" in line
                   for w in line.split() if w.isdigit()), 0)
@@ -235,13 +238,14 @@ def tasks_of(pipeline: str, run_id: int) -> dict[str, dict]:
 
 
 def await_mirror(sql: str, ready: Callable[[list[dict]], bool], what: str, minutes: int = 15) -> list[dict]:
-    """Clone the Engine DB now, then query aud_mirror until ``ready``; scheduled Cloning is daily."""
-    command = [*shlex.split(os.environ.get("ETL_CRAFT_CLI", "etl-craft")), "clone"]
-    done = subprocess.run(command, capture_output=True, text=True)
-    if done.returncode:
-        raise CheckFailed(f"etl-craft clone exited {done.returncode}: {done.stderr.strip()[-400:]}")
+    """Clone the Engine DB and query aud_mirror until ``ready``; scheduled Cloning is daily, so each
+    poll clones again to take rows committed after the previous clone."""
+    command = [*shlex.split(os.environ.get("ETL_CRAFT_CLI", "etl-craft")), "clone", "--yes"]
     deadline = time.monotonic() + minutes * 60
     while True:
+        done = subprocess.run(command, capture_output=True, text=True)
+        if done.returncode:
+            raise CheckFailed(f"etl-craft clone exited {done.returncode}: {done.stderr.strip()[-400:]}")
         rows = warehouse(sql)
         if ready(rows):
             return rows
@@ -638,7 +642,8 @@ def await_alert(subject: str, since: datetime, minutes: int = 10) -> dict:
 
 
 def at(iso: str) -> str:
-    return f"from_iso8601_timestamp('{iso}')"
+    """A UTC timestamp literal every warehouse reads, as coverage_checks.at writes it."""
+    return f"TIMESTAMP '{datetime.fromisoformat(iso).astimezone(UTC):%Y-%m-%d %H:%M:%S.%f} UTC'"
 
 
 def dm_run(key: str, reason: str) -> tuple[int, dict]:
@@ -675,13 +680,11 @@ def fail_alpha(before: int) -> tuple[int, dict]:
     try:
         run_id = start_run(pipeline, f"s8f-check4-{stopped:%Y%m%dT%H%M%SZ}", "S8.F check 4: MongoDB is stopped")
         failed = await_end(pipeline, run_id)
-        alert = await_alert(f"{pipeline} failed", stopped) if failed["status"] == "FAILED" else {}
+        alert = await_alert(f"{pipeline}: FAILURE · run {run_id}", stopped) if failed["status"] == "FAILED" else {}
     finally:
         set_mongodb(True)
     if failed["status"] != "FAILED":
         raise CheckFailed(f"{pipeline} run {run_id} ended {failed['status']} with MongoDB stopped; expected FAILED")
-    if f"Run {run_id} failed" not in alert.get("Snippet", ""):
-        raise CheckFailed(f"the alert {alert.get('Subject')!r} reads {alert.get('Snippet')!r}; expected run {run_id}")
     offset = int(cli("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")["offset_value"])
     if offset != before:
         raise CheckFailed(f"alpha_source_to_lnd moved its offset to {offset} in a failed run; expected {before}")

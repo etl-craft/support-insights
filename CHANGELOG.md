@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Acceptance check fixes from the first S8.L PostgreSQL run: the mirror wait clones on every poll
+  (the keys commit after the first clone and Cloning is daily); `clone` and `generate-docs` pass
+  `--yes` for the PROD profile; the recovery alert matches etl-craft's
+  `<pipeline>: FAILURE · run <id>` subject; window timestamps use a literal every warehouse reads
+  instead of Trino's `from_iso8601_timestamp`; the catalog check flags only incomplete lineage,
+  outside both maintenance pipelines, since every `SQL_SCRIPT` reads "unmanaged".
+- The image build scripts set `DOCKER_BUILDKIT=1`: without the buildx plugin Docker now refuses
+  with its install link instead of warning and falling back to the deprecated legacy builder.
+  `ci/e2e-bootstrap.sh` already needed BuildKit for `--build-context`.
+- `ci/warehouse-run.sh` sets `ALLOWED_AUTO_RESTARTS=SCHEDULE|ALWAYS` in its shell before
+  recreating the UI and controller. The value it appended to the env file lost to the exported
+  `NONE`, so the controller started no scheduled runs and the run waited for SI_CLIENT_ALPHA.
 - Added `ci/warehouse-run.sh` and `infra/compose/`: one sequential acceptance run on PostgreSQL or
   DuckDB as the warehouse, on a fresh docker compose stack that is removed afterwards (S8.L). The
   checks select the runtime and warehouse through `ci/runtime.py`; the Gamma webhook lands files
