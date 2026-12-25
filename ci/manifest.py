@@ -3,7 +3,10 @@
 Each acceptance check writes RESULTS/checks/<id>.json and each scenario RESULTS/scenarios/<id>.json:
 an object with ``outcome`` and ``counts``. The uploaded evidence link is added to every entry.
 
-    manifest.py RESULTS --wheel-sha256 SHA --started-at ISO --evidence URL --out FILE
+    manifest.py RESULTS --wheel-sha256 SHA --started-at ISO --evidence URL [--warehouse KEY] --out FILE
+
+``--warehouse`` names the warehouse the run used (S8.L): ``trino_iceberg``, the k3d demo's, by
+default; ``postgres`` or ``duckdb`` for a compose run.
 """
 
 import argparse
@@ -36,6 +39,7 @@ def main() -> int:
     parser.add_argument("--wheel-sha256", required=True)
     parser.add_argument("--started-at", required=True)
     parser.add_argument("--evidence", required=True)
+    parser.add_argument("--warehouse", choices=("trino_iceberg", "postgres", "duckdb"), default="trino_iceberg")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{64}", args.wheel_sha256):
@@ -48,6 +52,7 @@ def main() -> int:
     manifest = {
         "demo_commit": commit.stdout.strip(),
         "wheel_sha256": args.wheel_sha256,
+        "warehouse": args.warehouse,
         "started_at": args.started_at,
         "ended_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "checks": entries(args.results / "checks", args.evidence),

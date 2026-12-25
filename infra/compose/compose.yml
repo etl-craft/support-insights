@@ -1,0 +1,289 @@
+# S8.L: the whole Support Insights stack for one acceptance run on PostgreSQL or DuckDB, then
+# torn down. ci/warehouse-run.sh writes .state/compose-<warehouse>/env (the secrets, the agent
+# tokens and the version) and the connector, then drives the run; nothing here stays running.
+# COMPOSE_PROFILES selects the warehouse: `postgres` adds its database, `duckdb` adds nothing
+# (the file lives on the shared `warehouse` volume).
+
+x-craft: &craft
+  image: support-insights-project:${SI_VERSION:?set SI_VERSION}
+  user: "10001:10001"
+  environment: &craft-env
+    ETL_CRAFT_CONFIG: /state/craft-connector.yml
+    ETL_CRAFT_PROFILE: prod
+    ENGINE_JDBC_URL: jdbc:postgresql://engine:5432/etl_craft
+    ENGINE_PASSWORD: ${ENGINE_PASSWORD:?}
+    WAREHOUSE_SECRET: ${WAREHOUSE_PASSWORD:?}
+    LAKE_PROD_ACCESS_KEY_ID: ${LAKE_ACCESS_KEY_ID:?}
+    LAKE_PROD_SECRET_ACCESS_KEY: ${LAKE_SECRET_ACCESS_KEY:?}
+    PRIVACY_HMAC: ${PRIVACY_HMAC:?}
+    ALLOWED_AUTO_RESTARTS: ${ALLOWED_AUTO_RESTARTS:-NONE}
+    ETL_CRAFT_TOKEN: ${HOST_TOKEN:-}
+  volumes:
+    - ${SI_STATE:?}/craft-connector.yml:/state/craft-connector.yml:ro
+    - warehouse:/warehouse
+  # The connector's folder is the project directory: the catalog and logs are written there.
+  tmpfs: ["/tmp:mode=1777", "/state:uid=10001,gid=10001,mode=0700"]
+  depends_on:
+    engine: {condition: service_healthy}
+    init: {condition: service_completed_successfully}
+  restart: on-failure
+
+x-agent: &agent
+  image: support-insights-ingestion:${SI_VERSION:?}
+  user: "10001:10001"
+  command: [agent]
+  environment: &agent-env
+    ETL_CRAFT_CONFIG: /state/craft-connector.yml
+    ETL_CRAFT_PROFILE: prod
+    ETL_CRAFT_API: https://proxy
+    SSL_CERT_FILE: /etc/si/ca.pem
+    ALLOWED_AUTO_RESTARTS: ${ALLOWED_AUTO_RESTARTS:-NONE}
+    WAREHOUSE_SECRET: ${WAREHOUSE_PASSWORD:?}
+    LAKE_PROD_ACCESS_KEY_ID: ${LAKE_ACCESS_KEY_ID:?}
+    LAKE_PROD_SECRET_ACCESS_KEY: ${LAKE_SECRET_ACCESS_KEY:?}
+    PRIVACY_HMAC: ${PRIVACY_HMAC:?}
+    MONGO_USER: ${MONGO_READER_USER:?}
+    MONGO_PASSWORD: ${MONGO_READER_PASSWORD:?}
+    GAMMA_SOURCE_USER: ${GAMMA_READER_USER:?}
+    GAMMA_SOURCE_PASSWORD: ${GAMMA_READER_PASSWORD:?}
+  volumes:
+    - ${SI_STATE:?}/craft-connector.yml:/state/craft-connector.yml:ro
+    - ${SI_STATE:?}/tls/tls.crt:/etc/si/ca.pem:ro
+    - warehouse:/warehouse
+  tmpfs: ["/tmp:mode=1777", "/state:uid=10001,gid=10001,mode=0700"]
+  depends_on:
+    proxy: {condition: service_started}
+  healthcheck:
+    test: [CMD, etl-craft, agent, health]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 60s
+  stop_grace_period: 310s
+  mem_limit: 512m
+  restart: on-failure
+
+services:
+  init:
+    image: busybox:1.37
+    command: [sh, -c, "mkdir -p /warehouse/gamma-events && touch /warehouse/gamma-events/.seed.json && chown -R 10001:10001 /warehouse"]
+    volumes: [warehouse:/warehouse]
+
+  engine:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: etl_craft
+      POSTGRES_USER: etl_craft
+      POSTGRES_PASSWORD: ${ENGINE_PASSWORD:?}
+    volumes: [engine:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, etl_craft, -d, etl_craft]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+
+  warehouse:
+    profiles: [postgres]
+    image: postgres:16
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: etl_craft
+      POSTGRES_PASSWORD: ${WAREHOUSE_PASSWORD:?}
+    volumes: [warehouse-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, etl_craft, -d, warehouse]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 1g
+
+  minio-lake:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: ${LAKE_ACCESS_KEY_ID:?}
+      MINIO_ROOT_PASSWORD: ${LAKE_SECRET_ACCESS_KEY:?}
+    volumes: [lake:/data]
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  minio-gamma:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: local-demo-only
+      MINIO_NOTIFY_WEBHOOK_ENABLE_GAMMA: "on"
+      MINIO_NOTIFY_WEBHOOK_ENDPOINT_GAMMA: http://generator:1212/gamma/events
+      MINIO_NOTIFY_WEBHOOK_AUTH_TOKEN_GAMMA: local-webhook-only
+      MINIO_NOTIFY_WEBHOOK_QUEUE_DIR_GAMMA: /data/.events
+    volumes: [gamma:/data]
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  mongodb:
+    image: mongo:8.0.16
+    command: [--wiredTigerCacheSizeGB, "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: generator
+      MONGO_INITDB_ROOT_PASSWORD: local-mongo-only
+    volumes: [mongodb:/data/db]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 768m
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_LOG_RETENTION_MS: "86400000"
+      KAFKA_LOG_RETENTION_BYTES: "268435456"
+      KAFKA_LOG_SEGMENT_BYTES: "16777216"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    mem_limit: 640m
+
+  mailpit:
+    image: axllent/mailpit:v1.31
+    mem_limit: 128m
+
+  generator:
+    image: support-insights-generator:${SI_VERSION:?}
+    environment:
+      ORCH_SCRIPT_DIRS: /app/generators
+      ORCH_INPUT_MIN: "100"
+      ORCH_INPUT_MAX: "1000"
+      ORCH_DB_FILE: /app/storage/orchestrator.db
+      SQLITE_DB_FILE: /app/storage/generator.db
+      ORCH_NEXT_DELAY_MIN: "300"
+      ORCH_NEXT_DELAY_MAX: "600"
+      CHUNK_SIZE: "100"
+      MONGO_HOST: mongodb
+      MONGO_PORT: "27017"
+      MONGO_DB: support_insights
+      MONGO_COLLECTION: support
+      MONGO_USER: generator
+      MONGO_PASSWORD: local-mongo-only
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CLIENT_BETA_STORAGE_TOPIC: client-beta
+      MINIO_ENDPOINT: http://minio-gamma:9000
+      MINIO_USER: minioadmin
+      MINIO_PASSWORD: local-demo-only
+      MINIO_CLIENT_GAMMA_STORAGE_BUCKET: gamma
+      GAMMA_WEBHOOK_TOKEN: local-webhook-only
+      MINIO_HOST: minio-gamma
+      MINIO_PORT: "9000"
+      SI_WAREHOUSE: ${SI_WAREHOUSE:?}
+      SI_WAREHOUSE_URL: postgresql://etl_craft:${WAREHOUSE_PASSWORD:?}@warehouse:5432/warehouse
+      GAMMA_EVENTS_DIR: /warehouse/gamma-events
+    volumes:
+      - generator:/app/storage
+      - warehouse:/warehouse
+    depends_on:
+      init: {condition: service_completed_successfully}
+      mongodb: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      minio-gamma: {condition: service_healthy}
+    mem_limit: 512m
+
+  controller:
+    <<: *craft
+    hostname: controller
+    command: [controller, --no-ui]
+    environment:
+      <<: *craft-env
+      SI_WAREHOUSE: ${SI_WAREHOUSE:?}
+      SI_WAREHOUSE_URL: postgresql://etl_craft:${WAREHOUSE_PASSWORD:?}@warehouse:5432/warehouse
+      SI_WAREHOUSE_FILE: /warehouse/warehouse.duckdb
+    volumes:
+      - ${SI_STATE:?}/craft-connector.yml:/state/craft-connector.yml:ro
+      - warehouse:/warehouse
+      # The live view reference queries run here: it has the warehouse's driver and the network.
+      - ./tests:/checks/tests:ro
+      - ./project:/checks/project:ro
+    mem_limit: 1g
+
+  ui:
+    <<: *craft
+    image: support-insights-ui:${SI_VERSION:?}
+    hostname: ui
+    command: [ui]
+    ports: ["127.0.0.1:${SI_UI_PORT:-8080}:8730"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8730/health/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+    mem_limit: 768m
+
+  proxy:
+    image: nginx:stable-alpine
+    hostname: proxy
+    depends_on:
+      ui: {condition: service_healthy}
+    volumes:
+      - ./infra/compose/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${SI_STATE:?}/tls:/etc/nginx/tls:ro
+    mem_limit: 64m
+
+  agent-ingestion-01:
+    <<: *agent
+    command: [agent, --pool, ingestion, --python-slots, "1"]
+    hostname: agent-ingestion-01
+    environment: {<<: *agent-env, ETL_CRAFT_TOKEN: "${AGENT_INGESTION_01_TOKEN:-}"}
+  agent-ingestion-02:
+    <<: *agent
+    command: [agent, --pool, ingestion, --python-slots, "1"]
+    hostname: agent-ingestion-02
+    environment: {<<: *agent-env, ETL_CRAFT_TOKEN: "${AGENT_INGESTION_02_TOKEN:-}"}
+  agent-warehouse-01:
+    <<: *agent
+    command: [agent, --pool, warehouse, --warehouse-slots, "1"]
+    hostname: agent-warehouse-01
+    environment: {<<: *agent-env, ETL_CRAFT_TOKEN: "${AGENT_WAREHOUSE_01_TOKEN:-}"}
+  agent-warehouse-02:
+    <<: *agent
+    command: [agent, --pool, warehouse, --warehouse-slots, "1"]
+    hostname: agent-warehouse-02
+    environment: {<<: *agent-env, ETL_CRAFT_TOKEN: "${AGENT_WAREHOUSE_02_TOKEN:-}"}
+  agent-warehouse-03:
+    <<: *agent
+    command: [agent, --pool, warehouse, --warehouse-slots, "1"]
+    hostname: agent-warehouse-03
+    environment: {<<: *agent-env, ETL_CRAFT_TOKEN: "${AGENT_WAREHOUSE_03_TOKEN:-}"}
+
+volumes:
+  engine: {}
+  warehouse-db: {}
+  warehouse: {}
+  lake: {}
+  gamma: {}
+  mongodb: {}
+  generator: {}

@@ -137,11 +137,11 @@ class StewardDMWindows(unittest.TestCase):
     def test_corrections_publish_only_in_the_next_window(self):
         first, following = map(int, os.environ["SI_STEWARD_DM_WINDOWS"].split(","))
         self.assertTrue(0 < first < following)
-        from pipeline_oracle import query_rows, trino_connection
+        from pipeline_oracle import query_rows, warehouse_connection
 
         corrections = json.loads((ROOT / "tests/fixtures/scenarios.json").read_text())["stewardship"]
         keys = ", ".join(f"'{value}'" for value in corrections)
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             windows = query_rows(
                 conn,
                 "SELECT r.pipeline_run_id, r.status AS run_status, t.status AS task_status, "

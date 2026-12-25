@@ -6,7 +6,7 @@ import os
 import unittest
 from pathlib import Path
 
-from pipeline_oracle import eligible, expected, query_rows, trino_connection
+from pipeline_oracle import eligible, expected, query_rows, warehouse_connection
 
 ROOT = Path(__file__).parents[1]
 
@@ -28,7 +28,7 @@ class PipelineRows(unittest.TestCase):
 
     def rows(self, table, columns):
         active = " WHERE ACTIVE_FLAG='Y'" if table.startswith(("dm.", "dwh.")) else ""
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             return query_rows(conn, f"SELECT {','.join(columns)} FROM {table}{active}")
 
     def client(self, name):

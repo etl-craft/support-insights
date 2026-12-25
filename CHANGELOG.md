@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Added `ci/warehouse-run.sh` and `infra/compose/`: one sequential acceptance run on PostgreSQL or
+  DuckDB as the warehouse, on a fresh docker compose stack that is removed afterwards (S8.L). The
+  checks select the runtime and warehouse through `ci/runtime.py`; the Gamma webhook lands files
+  for DuckDB. The PostgreSQL run needs etl-craft 0.9.0a15 or later (etl-craft #667).
+- The S8.H recovery repair is a managed `OVERWRITE_TABLE` task instead of a `SQL_SCRIPT` that
+  updated a managed target, which etl-craft 0.9.0a14 validation refuses.
+
 - Split the `etl-craft-ui` Deployment probes so `livenessProbe` calls `/health/live` and
   `readinessProbe` calls `/health/ready`, matching `etl-craft-controller` and the etl-craft
   deployment docs (S7.CB, etl-craft #592). Both UI probes previously targeted `/health`, which

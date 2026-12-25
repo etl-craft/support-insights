@@ -10,6 +10,6 @@ build_role() {
   docker build -f infra/project.Dockerfile --build-arg "BASE_IMAGE=$base" \
     --build-arg "VERSION=$version" --build-arg "EXTRAS=$extras" -t "$image:$version" .
 }
-build_role support-insights-project '' trino,aws,excel
-build_role support-insights-ui -ui all,trino,aws,excel
+build_role support-insights-project '' trino,duckdb,aws,excel
+build_role support-insights-ui -ui all,trino,duckdb,aws,excel
 sh infra/bootstrap/build-extras.sh "$version"

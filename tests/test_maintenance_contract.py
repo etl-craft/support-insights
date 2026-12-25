@@ -57,8 +57,10 @@ class MaintenanceContract(unittest.TestCase):
                     set(re.findall(r"^VACUUM \(ANALYZE\) ([\w.]+);$", postgres.read_text(), re.M)),
                     tables,
                 )
+                # On DuckDB the signal table is a view over the webhook's event files.
                 self.assertEqual(
-                    set(re.findall(r"^ANALYZE ([\w.]+);$", duckdb.read_text(), re.M)), tables
+                    set(re.findall(r"^ANALYZE ([\w.]+);$", duckdb.read_text(), re.M)),
+                    tables - {"lnd.gamma_object_events"},
                 )
                 self.assertIn("CHECKPOINT;", duckdb.read_text().splitlines())
                 self.assertFalse((scripts / f"{stem}.sql").exists())

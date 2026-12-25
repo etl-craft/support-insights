@@ -432,6 +432,28 @@ never run on `pull_request` and wait for a production reviewer. It mounts this c
 at the same path, so your CLI, tokens and passwords follow a recreated cluster. Merge its
 kubeconfig afterwards with `k3d kubeconfig merge support-insights --kubeconfig-merge-default`.
 
+### One run per warehouse (docker compose)
+
+`ci/warehouse-run.sh` runs the same acceptance once on PostgreSQL or DuckDB as the warehouse,
+then removes everything it started:
+
+```sh
+k3d cluster stop support-insights     # the workstation cannot hold both
+sh ci/warehouse-run.sh postgres       # or duckdb; an optional second argument pins the version
+```
+
+It builds the images for the newest etl-craft on PyPI (or the given version), starts
+`infra/compose/compose.yml` with fresh random credentials, a fresh Engine DB and warehouse, and a
+self-signed TLS proxy for the agents. Then it bootstraps the project as `up.sh` does, delivers the
+fixed batches, and runs `ci/acceptance.py --target disposable`, the coverage and run-control checks
+and the log collection. Results go to `.state/compose-<warehouse>/results`. The stack and its
+volumes are removed at the end; `SI_KEEP=1` leaves them up for inspection. With `SI_EVIDENCE` (an
+https link to the uploaded results) it also writes the release manifest.
+
+The checks pick the runtime and warehouse from `SI_RUNTIME` and `SI_WAREHOUSE` (`ci/runtime.py`).
+On DuckDB the Gamma webhook lands JSON files that a `read_json` view reads. Refusals a run meets
+are listed, with their remedies, in etl-craft's `docs/deploying/troubleshooting.md`.
+
 ## Local checks
 
 The generator image carries its pinned dependencies. Run its tests without installing
