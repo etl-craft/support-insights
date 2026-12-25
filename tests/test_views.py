@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from pipeline_oracle import query_rows, stage_validity, trino_connection
+from pipeline_oracle import query_rows, stage_validity, warehouse_connection
 
 PROJECT = Path(__file__).parents[1] / "project"
 SQL = PROJECT / "sql_scripts"
@@ -306,11 +306,12 @@ class ViewAudit(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.environ.get("SI_TRINO_PORT"), "set SI_TRINO_PORT for live view checks"
+    os.environ.get("SI_TRINO_PORT") or os.environ.get("SI_WAREHOUSE"),
+    "set SI_TRINO_PORT (Trino) or SI_WAREHOUSE (compose stack) for live view checks"
 )
 class LiveViews(unittest.TestCase):
     def test_stage_has_one_row_per_business_key_and_run(self):
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             duplicates = query_rows(
                 conn,
                 """
@@ -325,7 +326,7 @@ class LiveViews(unittest.TestCase):
         )
 
     def test_client_run_metrics_match_base_audit(self):
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             runs = query_rows(
                 conn,
                 """
@@ -417,7 +418,7 @@ class LiveViews(unittest.TestCase):
     def test_validity_survives_preods_replacement(self):
         capture = json.loads(Path(os.environ["SI_VIEW_RUNS"]).read_text())
         first = capture["first"]
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             self.assertTrue(first["rejected"])
             self.assertTrue(first["incomplete_only"])
             self.assertEqual(stage_validity(conn, first["run_id"])["staged"], 0)
@@ -483,7 +484,7 @@ class LiveViews(unittest.TestCase):
         """
         identity = "source_name, source_system_identifier"
         order = f" ORDER BY {identity}"
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             for label, columns in measures.items():
                 with self.subTest(measure=label):
                     projected = ", ".join(columns)
@@ -574,7 +575,7 @@ class LiveViews(unittest.TestCase):
                 )
 
     def test_fact_excludes_a_rejected_key_and_preserves_steward_upload(self):
-        with trino_connection() as conn:
+        with warehouse_connection() as conn:
             rejected = query_rows(
                 conn,
                 """

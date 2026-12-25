@@ -6,7 +6,10 @@ import hmac
 import json
 import os
 import sqlite3
+import tempfile
+import uuid
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import unquote_plus
 
 import trino
@@ -15,19 +18,62 @@ from aiohttp import web
 LOGGER = logging.getLogger(__name__)
 
 
+COLUMNS = ("event_key", "object_key", "etag", "size", "event_time")
+
+
+class Landing:
+    """Lands signal rows in the warehouse's lnd.gamma_object_events, per ``SI_WAREHOUSE``.
+
+    Trino and PostgreSQL take an INSERT from this read-free account. A DuckDB file has one
+    writer, etl-craft; there each signal is a JSON file in ``GAMMA_EVENTS_DIR``, which the
+    DuckDB view lnd.gamma_object_events reads.
+    """
+
+    def __init__(self):
+        self.kind = os.environ.get("SI_WAREHOUSE", "trino_iceberg")
+        if self.kind == "trino_iceberg":
+            self.connection = trino.dbapi.connect(
+                host="trino", port=8080, user="gamma_signal", catalog="warehouse", schema="lnd",
+            )
+        elif self.kind == "postgres":
+            import psycopg
+
+            self.connection = psycopg.connect(os.environ["SI_WAREHOUSE_URL"], autocommit=True)
+        elif self.kind == "duckdb":
+            self.connection = None
+            self.folder = Path(os.environ["GAMMA_EVENTS_DIR"])
+        else:
+            raise ValueError(f"SI_WAREHOUSE={self.kind!r}; expected trino_iceberg, postgres or duckdb")
+
+    def add(self, row):
+        """Land one signal row (``COLUMNS``); return once the warehouse holds it."""
+        if self.kind == "duckdb":
+            with tempfile.NamedTemporaryFile("w", dir=self.folder, suffix=".tmp", delete=False) as out:
+                json.dump(dict(zip(COLUMNS, row, strict=True)), out, default=str)
+            os.replace(out.name, self.folder / f"{uuid.uuid4().hex}.json")
+            return
+        placeholders = ", ".join(["?" if self.kind == "trino_iceberg" else "%s"] * len(COLUMNS))
+        cursor = self.connection.cursor()
+        cursor.execute(
+            f"INSERT INTO {'' if self.kind == 'trino_iceberg' else 'lnd.'}gamma_object_events "
+            f"({', '.join(COLUMNS)}) VALUES ({placeholders})",
+            list(row),
+        )
+        if self.kind == "trino_iceberg":
+            cursor.fetchall()
+
+    def close(self):
+        if self.connection is not None:
+            self.connection.close()
+
+
 def deliver(records):
     with sqlite3.connect(os.environ["SQLITE_DB_FILE"], timeout=30) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS event_receipts(object_key TEXT, etag TEXT, PRIMARY KEY(object_key,etag))"
         )
         db.execute("BEGIN IMMEDIATE")
-        connection = trino.dbapi.connect(
-            host="trino",
-            port=8080,
-            user="gamma_signal",
-            catalog="warehouse",
-            schema="lnd",
-        )
+        landing = Landing()
         try:
             for record in records:
                 if not record["eventName"].startswith("s3:ObjectCreated:"):
@@ -66,24 +112,12 @@ def deliver(records):
                     (key, etag),
                 ).fetchone():
                     continue
-                cursor = connection.cursor()
-                # Read-free INSERT account: receipt is committed only after Trino acknowledges.
-                cursor.execute(
-                    "INSERT INTO gamma_object_events (event_key, object_key, etag, size, event_time) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    [
-                        json.dumps([key, etag], separators=(",", ":")),
-                        key,
-                        etag,
-                        size,
-                        when,
-                    ],
-                )
-                cursor.fetchall()
+                # The receipt is committed only after the warehouse holds the signal.
+                landing.add([json.dumps([key, etag], separators=(",", ":")), key, etag, size, when])
                 db.execute("INSERT INTO event_receipts VALUES (?, ?)", (key, etag))
             db.commit()
         finally:
-            connection.close()
+            landing.close()
 
 
 async def receive(request):

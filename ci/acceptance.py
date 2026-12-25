@@ -3,7 +3,8 @@
     acceptance.py RESULTS --since ISO_UTC [--target prod|disposable] [--check ID ...]
 
 ``--since`` is when the acceptance run started: runs before it are not judged. The command line
-is ``ETL_CRAFT_CLI`` (as in await_run.py); Trino is reached through ``kubectl exec``. A check
+is ``ETL_CRAFT_CLI`` (as in await_run.py); the warehouse and the platform are reached through
+``runtime`` (``SI_RUNTIME``: the k3d demo or a one-shot compose stack per warehouse). A check
 that fails records outcome ``failed`` with its reason, and the command exits 1 after all ran.
 """
 
@@ -20,13 +21,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).parents[1]
+from runtime import ROOT, RUNTIME, WAREHOUSE, CheckFailed, kill_host, memory_peak, run_in, set_mongodb, stack_mib, warehouse
+
+# Agent slots by pool: twelve one-slot agents on k3d; infra/compose runs two and three.
+SLOTS = {"k3d": {"ingestion": 3, "warehouse": 9}, "compose": {"ingestion": 2, "warehouse": 3}}
 CLIENTS = {"alpha": "SI_CLIENT_ALPHA", "beta": "SI_CLIENT_BETA", "gamma": "SI_CLIENT_GAMMA"}
 ENDED_BADLY = {"FAILED", "CANCELLED", "LOST"}
-
-
-class CheckFailed(Exception):
-    """A check found the demo different from what it expects; the message says how."""
 
 
 def cli(*args: str) -> dict:
@@ -37,16 +37,6 @@ def cli(*args: str) -> dict:
         error.exit_code = done.returncode
         raise error
     return json.loads(done.stdout)
-
-
-def trino(sql: str) -> list[dict]:
-    done = subprocess.run(
-        ["kubectl", "exec", "deploy/trino", "--", "trino", "--output-format=JSON", "--execute", sql],
-        capture_output=True, text=True,
-    )
-    if done.returncode:
-        raise CheckFailed(f"Trino refused {sql!r}: {done.stderr.strip()[-400:]}")
-    return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
 
 
 def runs_since(pipeline: str, since: datetime) -> list[dict]:
@@ -112,8 +102,7 @@ def check_incremental(since: datetime) -> dict:
     before = {client: cli("offset", "--pipeline-code", p, "--task-code", f"{client}_source_to_lnd")["offset_value"]
               for client, p in CLIENTS.items() if client != "gamma"}
     for client in CLIENTS:
-        subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
-                        f"generators/client_{client}_data_generator.py", "1000"], check=True, capture_output=True)
+        generate(client)
     # Runs that start once every batch is delivered read them all.
     delivered = datetime.now(UTC)
     counts: dict[str, int] = {}
@@ -133,7 +122,7 @@ def check_incremental(since: datetime) -> dict:
         # Gamma reads new objects by event key, not a stored offset; check 9 proves its key consumption.
         if client != "gamma" and after == before[client]:
             problems.append(f"{client}_source_to_lnd: offset stayed {before[client]!r}; expected it to advance")
-        doubled = trino(
+        doubled = warehouse(
             f"SELECT count(*) AS keys FROM (SELECT source_system_identifier FROM warehouse.prs.client_{client}_cs_data "
             "WHERE active_flag = 'Y' GROUP BY source_system_identifier HAVING count(*) > 1)"
         )[0]["keys"]
@@ -148,12 +137,31 @@ def check_incremental(since: datetime) -> dict:
 def check_views(since: datetime) -> dict:
     """Check 5: both views have every client's rows and match the independent live reference queries."""
     del since
-    rows = {r["source_name"]: int(r["n"]) for r in trino(
+    rows = {r["source_name"]: int(r["n"]) for r in warehouse(
         "SELECT source_name, count(*) AS n FROM warehouse.vw.customer_support_fact_view GROUP BY 1")}
-    metrics = int(trino("SELECT count(*) AS n FROM warehouse.vw.data_metrics_view")[0]["n"])
+    metrics = int(warehouse("SELECT count(*) AS n FROM warehouse.vw.data_metrics_view")[0]["n"])
     missing = [name for name in ("CLIENT_ALPHA", "CLIENT_BETA", "CLIENT_GAMMA") if not rows.get(name)]
     if missing or not metrics:
         raise CheckFailed(f"views: no fact rows for {missing or 'none'}; {metrics} metrics row(s)")
+    if RUNTIME == "compose":
+        done = run_in("controller", ["python", "-m", "unittest", "discover", "-v", "-s", "/checks/tests",
+                                     "-p", "test_views.py", *VIEW_REFERENCES])
+    else:
+        done = trino_reference_queries()
+    ran = done.stderr.count(" ... ")
+    if done.returncode or not ran:
+        raise CheckFailed(f"live view reference queries failed: {done.stderr.strip()[-600:]}")
+    return {**{f"{name.lower()}_fact_rows": count for name, count in rows.items()}, "metrics_rows": metrics,
+            "reference_checks": ran}
+
+
+# The reference queries; comparison with the planted scenario fixture belongs to S8.F check 7.
+VIEW_REFERENCES = ("-k", "test_stage_has_one_row_per_business_key_and_run",
+                   "-k", "test_client_run_metrics_match_base_audit", "-k", "test_fact_measures_match_base_rows")
+
+
+def trino_reference_queries() -> subprocess.CompletedProcess:
+    """Run the live view tests in the generator image against Trino through a port-forward."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -169,19 +177,12 @@ def check_views(since: datetime) -> dict:
             ["docker", "run", "--rm", "--network", "host", "--entrypoint", "python",
              "-e", "SI_TRINO_HOST=127.0.0.1", "-e", f"SI_TRINO_PORT={port}",
              "-v", f"{ROOT / 'tests'}:/app/tests:ro", "-v", f"{ROOT / 'project'}:/app/project:ro",
-             image, "-m", "unittest", "discover", "-v", "-s", "tests", "-p", "test_views.py",
-             # The reference queries; comparison with the planted scenario fixture belongs to S8.F check 7.
-             "-k", "test_stage_has_one_row_per_business_key_and_run",
-             "-k", "test_client_run_metrics_match_base_audit", "-k", "test_fact_measures_match_base_rows"],
+             image, "-m", "unittest", "discover", "-v", "-s", "tests", "-p", "test_views.py", *VIEW_REFERENCES],
             capture_output=True, text=True,
         )
     finally:
         forward.terminate()
-    ran = done.stderr.count(" ... ")
-    if done.returncode or not ran:
-        raise CheckFailed(f"live view reference queries failed: {done.stderr.strip()[-600:]}")
-    return {**{f"{name.lower()}_fact_rows": count for name, count in rows.items()}, "metrics_rows": metrics,
-            "reference_checks": ran}
+    return done
 
 
 def check_catalog(since: datetime) -> dict:
@@ -201,11 +202,8 @@ def check_catalog(since: datetime) -> dict:
               and "deletes" not in l["task"] and l["edges"]]
     if len(copies) != 5:
         problems.append(f"SI_REFERENCE traces {len(copies)} source-to-dwh copies; expected 5: {copies}")
-    built = subprocess.run(
-        ["kubectl", "exec", "deploy/etl-craft-controller", "-c", "controller", "--", "etl-craft",
-         "--project", "support_insights", "generate-docs", "--with-warehouse", "--output", "/tmp/acceptance-catalog"],
-        capture_output=True, text=True,
-    )
+    built = run_in("controller", ["etl-craft", "--project", "support_insights", "generate-docs", "--with-warehouse",
+                                  "--output", "/tmp/acceptance-catalog"])
     pages = next((int(w) for line in built.stdout.splitlines() if "wrote" in line
                   for w in line.split() if w.isdigit()), 0)
     if built.returncode or not pages:
@@ -217,17 +215,14 @@ def check_catalog(since: datetime) -> dict:
 
 def generate(client: str, rows: int = 1000) -> None:
     """Deliver one batch of ``rows`` source records."""
-    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
-                           f"generators/client_{client}_data_generator.py", str(rows)],
-                          capture_output=True, text=True, check=False)
+    done = run_in("generator", ["python", f"generators/client_{client}_data_generator.py", str(rows)])
     if done.returncode:
         raise CheckFailed(f"the {client} generator failed: {done.stderr.strip()[-300:]}")
 
 
 def generator_python(code: str) -> Any:
-    """Run ``code`` in the generator pod, which holds the source credentials; it prints one JSON line."""
-    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python", "-c", code],
-                          capture_output=True, text=True)
+    """Run ``code`` in the generator, which holds the source credentials; it prints one JSON line."""
+    done = run_in("generator", ["python", "-c", code])
     if done.returncode:
         raise CheckFailed(f"generator snippet failed: {done.stderr.strip()[-400:]}")
     return json.loads(done.stdout.strip().splitlines()[-1])
@@ -247,7 +242,7 @@ def await_mirror(sql: str, ready: Callable[[list[dict]], bool], what: str, minut
         raise CheckFailed(f"etl-craft clone exited {done.returncode}: {done.stderr.strip()[-400:]}")
     deadline = time.monotonic() + minutes * 60
     while True:
-        rows = trino(sql)
+        rows = warehouse(sql)
         if ready(rows):
             return rows
         if time.monotonic() > deadline:
@@ -286,7 +281,7 @@ def business_key(client: str) -> str:
 def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]]:
     """Landing against history: read = landed rows, duplicates = extra copies, one active version a key."""
     key = business_key(client)
-    landed = trino(f"SELECT count(*) AS n, count(DISTINCT {key}) AS k "
+    landed = warehouse(f"SELECT count(*) AS n, count(DISTINCT {key}) AS k "
                    f"FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]
     rows, keys = int(landed["n"]), int(landed["k"])
     if not rows:
@@ -299,7 +294,7 @@ def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]
         problems.append(f"{client}_lnd_to_prs dropped {prs.get('duplicate_count')} duplicate(s); landing has {rows - keys}")
     if keys - inserted - updated < 0:
         problems.append(f"{client}_lnd_to_prs inserted {inserted} and updated {updated} of {keys} landed key(s)")
-    not_one = trino(
+    not_one = warehouse(
         f"SELECT count(*) AS n FROM (SELECT l.source_system_identifier FROM "
         f"(SELECT DISTINCT {key} AS source_system_identifier FROM warehouse.lnd.client_{client}_cs_data "
         f"WHERE pipeline_run_id = {run_id}) l "
@@ -315,7 +310,7 @@ def ods_outcome(client: str, run_id: int, rules_run: int, changes: int, set_asid
     """This run's staged changes: REJECT-flagged rows stay out of ODS, every other row is in it."""
     stage = (f"warehouse.pre_ods.customer_support_stage s WHERE s.load_source = '{client.upper()}' "
              f"AND s.source_pipeline_run_id = {run_id}")
-    staged = int(trino(f"SELECT count(*) AS n FROM {stage}")[0]["n"])
+    staged = int(warehouse(f"SELECT count(*) AS n FROM {stage}")[0]["n"])
     flags = await_mirror(
         "SELECT r.status, count(DISTINCT r.business_rule_key) AS keys, count(r.business_rule_key) AS flags "
         "FROM warehouse.aud_mirror.aud_business_rules_run_log l LEFT JOIN warehouse.aud_mirror.aud_business_rules_results r "
@@ -329,7 +324,7 @@ def ods_outcome(client: str, run_id: int, rules_run: int, changes: int, set_asid
     in_ods = ("EXISTS (SELECT 1 FROM warehouse.ods.interactions o WHERE o.source_id = s.source_id "
               "AND o.source_system_identifier = s.source_system_identifier AND o.active_flag = 'Y' "
               f"AND (NOT {UNPROTECTED} OR ({same})))")
-    outcome = trino(f"SELECT sum(CASE WHEN {rejected} THEN 1 ELSE 0 END) AS rejected, "
+    outcome = warehouse(f"SELECT sum(CASE WHEN {rejected} THEN 1 ELSE 0 END) AS rejected, "
                     f"sum(CASE WHEN NOT {rejected} AND NOT {in_ods} THEN 1 ELSE 0 END) AS missing, "
                     f"sum(CASE WHEN {rejected} AND {in_ods} THEN 1 ELSE 0 END) AS leaked FROM {stage}")[0]
     reject_keys = int(outcome["rejected"] or 0)
@@ -351,20 +346,20 @@ def reconcile(client: str, run_id: int) -> dict:
     """Landing -> history -> this run's changes -> stage -> ODS, for one client run."""
     tasks = tasks_of(CLIENTS[client], run_id)
     counts, problems = history_counts(client, run_id, tasks[f"{client}_lnd_to_prs"])
-    changes = int(trino(f"SELECT count(*) AS n FROM warehouse.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
+    changes = int(warehouse(f"SELECT count(*) AS n FROM warehouse.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
     if changes != counts["inserted"] + counts["updated"]:
         problems.append(f"cdc holds {changes} change(s); history inserted {counts['inserted']} and updated {counts['updated']}")
     append = tasks[f"{client}_cdc_to_preods"]
     # The package creates the side table on the first rejected row.
     set_aside = 0
-    if trino("SELECT table_name FROM warehouse.information_schema.tables "
+    if warehouse("SELECT table_name FROM warehouse.information_schema.tables "
              "WHERE table_schema='pre_ods' AND table_name='customer_support_stage__rejects'"):
-        set_aside = int(trino("SELECT count(*) AS n FROM warehouse.pre_ods.customer_support_stage__rejects "
+        set_aside = int(warehouse("SELECT count(*) AS n FROM warehouse.pre_ods.customer_support_stage__rejects "
                               f"WHERE task_run_id={append['task_run_id']}")[0]["n"])
     if set_aside != (append["reject_count"] or 0):
         problems.append(f"{client}_cdc_to_preods recorded {append['reject_count']} rejects; its side table holds {set_aside}")
     outcome, more = ods_outcome(client, run_id, tasks[f"{client}_rules"]["task_run_id"], changes, set_aside)
-    doubled = trino("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM warehouse.ods.interactions "
+    doubled = warehouse("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM warehouse.ods.interactions "
                     "WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"]
     if int(doubled):
         more.append(f"ods.interactions: {doubled} key(s) have two active rows")
@@ -460,7 +455,7 @@ def check_partitions(since: datetime) -> dict:
         raise CheckFailed(f"{pipeline} run {run_id} ended {run['status']} after the reset and recovery")
     final = recovered_items(run_id, first)
     after = json.loads(cli("offset", "--pipeline-code", pipeline, "--task-code", task)["offset_value"])
-    landing = trino(f"SELECT item_key, count(*) AS n, count(DISTINCT source_offset) AS offsets, "
+    landing = warehouse(f"SELECT item_key, count(*) AS n, count(DISTINCT source_offset) AS offsets, "
                     f"min(CASE WHEN source_partition = 2 THEN source_offset END) AS first_offset "
                     f"FROM warehouse.lnd.client_beta_cs_data WHERE pipeline_run_id = {run_id} GROUP BY item_key")
     problems = [f"landing item {row['item_key']!r}: {row['n']} row(s), {row['offsets']} distinct offset(s); "
@@ -500,7 +495,7 @@ def new_signals(before: dict) -> tuple[dict, list[dict], datetime]:
         raise CheckFailed("the Gamma generator uploaded no new object")
     names = ", ".join(f"'{key}'" for key in objects)
     deadline = time.monotonic() + 10 * 60
-    while len(signals := trino("SELECT event_key, object_key, etag, size, event_time FROM warehouse.lnd.gamma_object_events "
+    while len(signals := warehouse("SELECT event_key, object_key, etag, size, event_time FROM warehouse.lnd.gamma_object_events "
                                f"WHERE object_key IN ({names})")) < len(objects):
         if time.monotonic() > deadline:
             raise CheckFailed(f"{len(signals)} signal row(s) for {len(objects)} new object(s) after 10 minutes")
@@ -515,14 +510,33 @@ def new_signals(before: dict) -> tuple[dict, list[dict], datetime]:
     return objects, signals, delivered
 
 
+# The webhook's own writer lands the repeated signal, as MinIO's redelivery would.
+REPLAY = """
+import json
+from datetime import datetime
+import gamma_webhook
+row = json.loads(%r)
+row[4] = datetime.fromisoformat(row[4])
+landing = gamma_webhook.Landing()
+try:
+    landing.add(row)
+finally:
+    landing.close()
+print(1)
+"""
+
+
 def check_events(since: datetime) -> dict:
     """Check 9 (Gamma): a new object signals once; a repeated signal is consumed and loaded once."""
     del since
     objects, signals, delivered = new_signals(generator_python(OBJECTS))
     # The webhook can record a signal and stop before its receipt; MinIO then delivers it again.
     repeated = signals[0]
-    trino("INSERT INTO warehouse.lnd.gamma_object_events SELECT event_key, object_key, etag, size, event_time "
-          f"FROM warehouse.lnd.gamma_object_events WHERE object_key = '{repeated['object_key']}'")
+    if WAREHOUSE == "trino_iceberg":
+        warehouse("INSERT INTO warehouse.lnd.gamma_object_events SELECT event_key, object_key, etag, size, event_time "
+                  f"FROM warehouse.lnd.gamma_object_events WHERE object_key = '{repeated['object_key']}'")
+    else:
+        generator_python(REPLAY % json.dumps([repeated[c] for c in ("event_key", "object_key", "etag", "size", "event_time")]))
     keys = ", ".join("'" + row["event_key"].replace("'", "''") + "'" for row in signals)
     consumed = await_mirror(
         "SELECT event_key, count(*) AS n FROM warehouse.aud_mirror.aud_event_keys "
@@ -534,7 +548,7 @@ def check_events(since: datetime) -> dict:
     if run["status"] != "SUCCESS":
         problems.append(f"{CLIENTS['gamma']} run {run['pipeline_run_id']} that consumed the objects ended {run['status']}")
     names = ", ".join(f"'{key}'" for key in objects)
-    loads = {row["source_object"]: row for row in trino(
+    loads = {row["source_object"]: row for row in warehouse(
         "SELECT source_object, source_etag, count(*) AS n, count(DISTINCT source_row) AS distinct_rows "
         f"FROM warehouse.lnd.client_gamma_cs_data WHERE source_object IN ({names}) GROUP BY 1, 2")}
     # Landing holds only the latest Gamma batch: an object a run consumed before it was replaced is
@@ -573,8 +587,7 @@ def attempts(pipeline: str, run_id: int, task: str) -> list[dict]:
 
 
 def signal(attempt: dict, name: str) -> None:
-    done = subprocess.run(["kubectl", "exec", attempt["host"], "--", "sh", "-c", f"kill -{name} {attempt['pid']}"],
-                          capture_output=True, text=True, check=False)
+    done = run_in(attempt["host"], ["sh", "-c", f"kill -{name} {attempt['pid']}"])
     if done.returncode:
         raise CheckFailed(f"kill -{name} {attempt['pid']} on {attempt['host']}: {done.stderr.strip()[-200:]}; "
                           "the attempt's process ended before it could be signalled")
@@ -600,31 +613,12 @@ def hold(pipeline: str, run_id: int, task: str, admitted: bool = False, minutes:
     raise CheckFailed(f"{pipeline} run {run_id}: {task} did not start within {minutes} minutes")
 
 
-def kill_agent(pod: str) -> None:
-    """``kill -9`` the agent process from its k3d node: a container's PID 1 ignores signals sent from inside it."""
-    spec = json.loads(subprocess.run(["kubectl", "get", "pod", pod, "-o", "json"],
-                                     check=True, capture_output=True, text=True).stdout)
-    node, container = spec["spec"]["nodeName"], spec["status"]["containerStatuses"][0]["containerID"].split("//")[1]
-    pid = subprocess.run(["docker", "exec", node, "crictl", "inspect", "--output", "go-template",
-                          "--template", "{{.info.pid}}", container], check=True, capture_output=True, text=True).stdout.strip()
-    subprocess.run(["docker", "exec", node, "kill", "-9", pid], check=True, capture_output=True)
-
-
 def lost_then_success(pipeline: str, run_id: int, task: str) -> list[str]:
     statuses = [a["status"] for a in attempts(pipeline, run_id, task)]
     if "LOST" not in statuses or statuses[-1] != "SUCCESS":
         raise CheckFailed(f"{pipeline} run {run_id} {task} attempts {statuses}; expected the killed one LOST "
                           "and a retry SUCCESS")
     return statuses
-
-
-def scale_mongodb(replicas: int) -> None:
-    subprocess.run(["kubectl", "scale", "deploy/mongodb", f"--replicas={replicas}"], check=True, capture_output=True)
-    if replicas:
-        subprocess.run(["kubectl", "rollout", "status", "deploy/mongodb", "--timeout=300s"], check=True, capture_output=True)
-        return
-    subprocess.run(["kubectl", "wait", "--for=delete", "pod", "-l", "app=mongodb", "--timeout=300s"],
-                   check=True, capture_output=True)
 
 
 MAIL = """
@@ -658,7 +652,7 @@ def dm_run(key: str, reason: str) -> tuple[int, dict]:
 def dm_matches(where: str) -> tuple[int, int]:
     """ODS interactions matching ``where``: how many, and how many have one active DM row with their values."""
     same = " AND ".join(f"d.{c} IS NOT DISTINCT FROM o.{c}" for c in ODS_VALUES)
-    row = trino(
+    row = warehouse(
         "SELECT count(*) AS keys, coalesce(sum(CASE WHEN n = 1 AND same = 1 THEN 1 ELSE 0 END), 0) AS once FROM ("
         f"SELECT count(d.source_id) AS n, max(CASE WHEN {same} THEN 1 ELSE 0 END) AS same "
         "FROM warehouse.ods.interactions o LEFT JOIN warehouse.dm.customer_support_fact d "
@@ -668,7 +662,7 @@ def dm_matches(where: str) -> tuple[int, int]:
 
 
 def dm_doubled() -> int:
-    return int(trino("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier "
+    return int(warehouse("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier "
                      "FROM warehouse.dm.customer_support_fact WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"])
 
 
@@ -677,13 +671,13 @@ def fail_alpha(before: int) -> tuple[int, dict]:
     pipeline = CLIENTS["alpha"]
     generate("alpha")
     stopped = datetime.now(UTC)
-    scale_mongodb(0)
+    set_mongodb(False)
     try:
         run_id = start_run(pipeline, f"s8f-check4-{stopped:%Y%m%dT%H%M%SZ}", "S8.F check 4: MongoDB is stopped")
         failed = await_end(pipeline, run_id)
         alert = await_alert(f"{pipeline} failed", stopped) if failed["status"] == "FAILED" else {}
     finally:
-        scale_mongodb(1)
+        set_mongodb(True)
     if failed["status"] != "FAILED":
         raise CheckFailed(f"{pipeline} run {run_id} ended {failed['status']} with MongoDB stopped; expected FAILED")
     if f"Run {run_id} failed" not in alert.get("Snippet", ""):
@@ -706,7 +700,7 @@ def check_recovery(since: datetime) -> dict:
     _, passed = dm_run(f"s8f-check4-before-{run_id}", "S8.F check 4: a window before the repair")
     cli("run", "--pipeline-code", pipeline, "--run-id", str(run_id), "--recover", "--request-key",
         f"s8f-check4-{run_id}", "--reason", "S8.F check 4: recover once MongoDB is back")
-    kill_agent(hold(pipeline, run_id, "alpha_lnd_to_prs")["host"])
+    kill_host(hold(pipeline, run_id, "alpha_lnd_to_prs")["host"])
     run = await_end(pipeline, run_id)
     if run["status"] != "SUCCESS":
         raise CheckFailed(f"{pipeline} run {run_id} ended {run['status']} after recovery")
@@ -720,7 +714,7 @@ def check_recovery(since: datetime) -> dict:
     _, window = dm_run(f"s8f-check4-after-{run_id}", "S8.F check 4: the window after the repair")
     low, high = window["watermark_from"], window["watermark_to"]
     keys, once = dm_matches(f"o.source_pipeline_run_id = {run_id}")
-    outside = int(trino(f"SELECT count(*) AS n FROM warehouse.ods.interactions WHERE source_pipeline_run_id = {run_id} "
+    outside = int(warehouse(f"SELECT count(*) AS n FROM warehouse.ods.interactions WHERE source_pipeline_run_id = {run_id} "
                         f"AND NOT (update_date >= {at(low)} AND update_date < {at(high)})")[0]["n"])
     if low != passed["watermark_to"] or not keys or once != keys or outside:
         raise CheckFailed(f"repaired run {run_id}: {keys} ODS key(s), {once} once in the DM, {outside} stamped "
@@ -771,7 +765,7 @@ def check_window(since: datetime) -> dict:
     # The retried DM: kill its agent once the window is frozen; the retry keeps that window.
     dm2 = start_run("SI_DM", f"s8f-check8-second-{alpha}", "S8.F check 8: the next window, retried")
     killed = hold("SI_DM", dm2, "ods_to_dm", admitted=True)
-    kill_agent(killed["host"])
+    kill_host(killed["host"])
     if await_end("SI_DM", dm2)["status"] != "SUCCESS":
         raise CheckFailed("; ".join([*problems, f"SI_DM run {dm2} did not end SUCCESS after its agent was killed"]))
     second = tasks_of("SI_DM", dm2)["ods_to_dm"]
@@ -811,13 +805,12 @@ def capacity(beta: int) -> tuple[dict, list[str]]:
     slots = {pool: sum(a["resources"]["ceilings"][kind] or 0 for a in agents if a["pool"] == pool and a["status"] == "ACTIVE")
              for pool, kind in (("ingestion", "python_slots"), ("warehouse", "warehouse_slots"))}
     host = attempts(CLIENTS["beta"], beta, "beta_source_to_lnd")[-1]["host"]
-    peak = int(subprocess.run(["kubectl", "exec", host, "--", "cat", "/sys/fs/cgroup/memory.peak"],
-                              check=True, capture_output=True, text=True).stdout)
-    top = subprocess.run(["kubectl", "top", "pod", "--no-headers"], check=True, capture_output=True, text=True).stdout
-    used = sum(int(line.split()[2].removesuffix("Mi")) for line in top.splitlines())
+    peak = memory_peak(host)
+    used = stack_mib()
     problems = []
-    if slots != {"ingestion": 3, "warehouse": 9}:
-        problems.append(f"agent slots {slots}; expected 3 ingestion and 9 warehouse")
+    expected = SLOTS[RUNTIME]
+    if slots != expected:
+        problems.append(f"agent slots {slots}; expected {expected['ingestion']} ingestion and {expected['warehouse']} warehouse")
     if peak >= 256 * 2**20:
         problems.append(f"{host} peaked at {peak} bytes running Beta (max_parallel=2, max_items=4); expected under 256 MiB")
     if used > 13 * 1024:

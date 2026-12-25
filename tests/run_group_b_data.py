@@ -12,7 +12,8 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 
-from acceptance import CheckFailed, await_end, cli, dm_run, start_run, tasks_of, trino  # noqa: E402
+from acceptance import CheckFailed, await_end, cli, dm_run, start_run, tasks_of  # noqa: E402
+from runtime import warehouse  # noqa: E402
 from operations_checks import deliver  # noqa: E402
 
 PIPELINE = "SI_S8H_TRANSACTIONS"
@@ -35,7 +36,7 @@ def load(reason):
 def transactions():
     return [
         (row["customer_id"], row["amount_cents"])
-        for row in trino(f"SELECT customer_id, amount_cents FROM {TABLE} ORDER BY amount_cents")
+        for row in warehouse(f"SELECT customer_id, amount_cents FROM {TABLE} ORDER BY amount_cents")
     ]
 
 
@@ -190,7 +191,7 @@ def late_publication(reason):
 
 
 def late_versions():
-    rows = trino(
+    rows = warehouse(
         "SELECT CAST(CAST(interaction_date AS DATE) AS VARCHAR) AS event_day, active_flag "
         "FROM warehouse.dm.customer_support_fact "
         "WHERE source_id = 1 AND source_system_identifier = 'CLIENT_ALPHA-90023' "

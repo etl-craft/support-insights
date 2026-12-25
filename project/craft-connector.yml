@@ -125,15 +125,19 @@ Cloning:
 Docs_site:
   Trusted_proxies:
   - 10.42.0.0/16  # value
-  # Teams may turn code and live definitions off per profile.
+  # Teams may turn task code and live table DDL off per profile.
   dev:
-    Show_definition: true  # value
+    Show_code: true  # value
+    Show_ddl: true  # value
   sit:
-    Show_definition: true  # value
+    Show_code: true  # value
+    Show_ddl: true  # value
   uat:
-    Show_definition: true  # value
+    Show_code: true  # value
+    Show_ddl: true  # value
   prod:
-    Show_definition: true  # value
+    Show_code: true  # value
+    Show_ddl: true  # value
 Object_stores:
   lake-dev:
     Endpoint: http://minio-lake.default.svc.cluster.local:9000  # value

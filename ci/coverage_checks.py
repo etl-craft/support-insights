@@ -3,8 +3,8 @@
     coverage_checks.py RESULTS [--since ISO_UTC] [--check ID ...]
 
 Every check only reads: the CLI's JSON through ``ETL_CRAFT_CLI`` (as in acceptance.py), the
-Engine DB through its ``aud_mirror`` clone in Trino, the warehouse through Trino, and the pods
-through kubectl. They run on PROD and on a disposable deployment alike. Each one proves a row
+Engine DB through its ``aud_mirror`` clone and the warehouse through ``runtime.warehouse``, and
+the platform through ``runtime``. They run on PROD and on a disposable deployment alike. Each one proves a row
 of the README's feature-to-scenario coverage matrix from the demo's own runs and config; a
 check that fails records outcome ``failed`` with its reason, and the command exits 1 after all
 ran. ``--since`` (default: 24 hours ago) bounds the runs judged.
@@ -23,7 +23,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from acceptance import ROOT, CheckFailed, await_mirror, cli, trino
+from acceptance import ROOT, CheckFailed, await_mirror, cli
+from runtime import agent_pools, role_images, warehouse
 
 CONFIG = ROOT / "project" / "config"
 MIRROR = "warehouse.aud_mirror"
@@ -68,7 +69,7 @@ def tasks_of_action() -> dict[str, set[tuple[str, str]]]:
 
 def mirror_tasks() -> dict[int, tuple[str, str]]:
     """Each task id's (pipeline code, task code), from the cloned config history."""
-    found = trino(
+    found = warehouse(
         f"SELECT t.task_id, p.pipeline_code, t.task_code FROM {MIRROR}.aud_cfg_tasks_history t "
         f"JOIN {MIRROR}.aud_cfg_pipelines_history p ON p.pipeline_id = t.pipeline_id "
         "AND p.current_flag = 'Y' WHERE t.current_flag = 'Y'"
@@ -135,7 +136,7 @@ def check_sql_actions(since: datetime) -> dict:
     """SQL actions: every action the project declares has succeeded on each of its tasks' targets."""
     names = mirror_tasks()
     succeeded = Counter()
-    for row in trino(f"SELECT task_id, count(*) AS n FROM {MIRROR}.aud_task_run_log WHERE status = 'SUCCESS' GROUP BY task_id"):
+    for row in warehouse(f"SELECT task_id, count(*) AS n FROM {MIRROR}.aud_task_run_log WHERE status = 'SUCCESS' GROUP BY task_id"):
         task = names.get(int(row["task_id"]))
         if task:
             succeeded[task] += int(row["n"])
@@ -156,7 +157,7 @@ def check_setup_columns(since: datetime) -> dict:
     for row in rows("columns.csv"):
         declared[f"{row['CATALOG_NAME']}.{row['SCHEMA_NAME']}.{row['TABLE_NAME']}"].add(row["COLUMN_NAME"].lower())
     found: dict[str, set[str]] = defaultdict(set)
-    for row in trino("SELECT table_schema, table_name, column_name FROM warehouse.information_schema.columns"):
+    for row in warehouse("SELECT table_schema, table_name, column_name FROM warehouse.information_schema.columns"):
         found[f"warehouse.{row['table_schema']}.{row['table_name']}"].add(row["column_name"].lower())
     targets = targets_by_action()["SETUP_TABLE"]
     short = {target: sorted(declared[target] - found[target]) for target in targets if declared[target] - found[target]}
@@ -167,7 +168,7 @@ def check_setup_columns(since: datetime) -> dict:
 
 def keyed(target: str, key: str, where: str = "") -> int:
     columns = ", ".join(part.strip() for part in key.split("|"))
-    found = trino(
+    found = warehouse(
         f"SELECT count(*) AS n FROM (SELECT {columns} FROM {target} {where} GROUP BY {columns} HAVING count(*) > 1)"
     )
     return int(found[0]["n"])
@@ -248,22 +249,13 @@ def check_tags(since: datetime) -> dict:
     return {"tags": len(declared)}
 
 
-def deployments() -> Counter:
-    found = subprocess.run(["kubectl", "get", "deploy", "-o", "json"], capture_output=True, text=True, check=True)
-    pools = Counter()
-    for item in json.loads(found.stdout)["items"]:
-        if (match := re.fullmatch(r"agent-([a-z]+)-\d+", item["metadata"]["name"])) and item["spec"].get("replicas"):
-            pools[match.group(1)] += 1
-    return pools
-
-
 def check_agents(since: datetime) -> dict:
     """Deployment profiles: each agent deployment reports ACTIVE, recently, with its pool's capacity."""
     agents = [agent for agent in cli("agents")["agents"] if agent["status"] == "ACTIVE"]
     now = datetime.now(UTC)
     stale = [agent["host"] for agent in agents if now - datetime.fromisoformat(agent["heartbeat_at"]) > timedelta(minutes=3)]
     pools = Counter(agent["pool"] for agent in agents)
-    expected = deployments()
+    expected = agent_pools()
     if stale or pools != expected:
         raise CheckFailed(f"agents by pool {dict(pools)}, deployments {dict(expected)}; stale heartbeats {stale}")
     return {f"{pool}_agents": n for pool, n in sorted(pools.items())}
@@ -271,18 +263,7 @@ def check_agents(since: datetime) -> dict:
 
 def check_images(since: datetime) -> dict:
     """Packaging and role images: every project image runs the selected exact version."""
-    pinned = subprocess.check_output(
-        ["kubectl", "get", "deployment", "etl-craft-ui", "-o", "jsonpath={.spec.template.spec.containers[0].image}"],
-        text=True,
-    ).strip().rsplit(":", 1)[1]
-    found = subprocess.run(["kubectl", "get", "pods", "-o", "json"], capture_output=True, text=True, check=True)
-    images = {
-        container["image"]
-        for pod in json.loads(found.stdout)["items"]
-        if pod["status"].get("phase") == "Running"
-        for container in pod["spec"]["containers"]
-        if container["image"].startswith("support-insights-")
-    }
+    pinned, images = role_images()
     other = sorted(image for image in images if not image.endswith(f":{pinned}"))
     if not images or other:
         raise CheckFailed(f"images not at the deployment version {pinned}: {other or 'no project images running'}")
@@ -291,7 +272,7 @@ def check_images(since: datetime) -> dict:
 
 def check_bundles(since: datetime) -> dict:
     """Bundle pinning: every run since the start is pinned to a published bundle of this project."""
-    found = trino(
+    found = warehouse(
         f"SELECT r.pipeline_run_id, r.bundle_id, b.bundle_id AS published FROM {MIRROR}.aud_pipelines_run_log r "
         f"LEFT JOIN {MIRROR}.aud_project_bundles b ON b.bundle_id = r.bundle_id WHERE r.start_date >= {at(since)}"
     )
@@ -305,7 +286,7 @@ def check_config_history(since: datetime) -> dict:
     """Configuration files and history: deploy holds every config task by key, each change with its actor."""
     current = set(mirror_tasks().values())
     declared = {(row["PIPELINE_CODE"], row["TASK_CODE"]) for row in rows("tasks.csv")}
-    unattributed = trino(f"SELECT count(*) AS n FROM {MIRROR}.aud_cfg_tasks_history WHERE actor IS NULL OR actor_kind IS NULL")
+    unattributed = warehouse(f"SELECT count(*) AS n FROM {MIRROR}.aud_cfg_tasks_history WHERE actor IS NULL OR actor_kind IS NULL")
     missing = sorted(declared - current)
     if missing or int(unattributed[0]["n"]):
         raise CheckFailed(f"config tasks missing from the Engine DB: {missing}; unattributed changes: {unattributed[0]['n']}")
@@ -352,11 +333,11 @@ def check_python_offsets(since: datetime) -> dict:
     if not ids:
         raise CheckFailed("no ingestion task in the Engine DB")
     listed = ", ".join(str(task_id) for task_id in ids)
-    uncounted = trino(
+    uncounted = warehouse(
         f"SELECT count(*) AS n FROM {MIRROR}.aud_task_run_log WHERE task_id IN ({listed}) "
         f"AND status = 'SUCCESS' AND start_date >= {at(since)} AND source_count IS NULL"
     )
-    offsets = trino(f"SELECT task_id, offset_type, offset_value FROM {MIRROR}.aud_task_offset_tracker WHERE task_id IN ({listed})")
+    offsets = warehouse(f"SELECT task_id, offset_type, offset_value FROM {MIRROR}.aud_task_offset_tracker WHERE task_id IN ({listed})")
     untyped = [row["task_id"] for row in offsets if not row["offset_type"] or row["offset_value"] is None]
     if int(uncounted[0]["n"]) or not offsets or untyped:
         raise CheckFailed(f"ingestion successes without a count: {uncounted[0]['n']}; offsets {len(offsets)}, untyped {untyped}")

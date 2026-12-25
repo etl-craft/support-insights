@@ -9,7 +9,6 @@ watermark makes extra runs safe. Each check leaves every pause it made resumed.
 
 import argparse
 import json
-import subprocess
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -24,8 +23,8 @@ from acceptance import (
     signal,
     start_run,
     tasks_of,
-    trino,
 )
+from runtime import run_in, warehouse
 
 VIEWS, DM = "SI_VIEWS", "SI_DM"
 HELD_TASK = "data_metrics_view"
@@ -124,9 +123,7 @@ ERASED = ("warehouse.lnd.client_alpha_cs_data", "interaction_id", "90035")
 
 
 def deliver(client: str, scenario: str) -> None:
-    done = subprocess.run(["kubectl", "exec", "deploy/generator", "--", "python",
-                           f"generators/client_{client}_data_generator.py", "--scenario", scenario],
-                          capture_output=True, text=True, check=False)
+    done = run_in("generator", ["python", f"generators/client_{client}_data_generator.py", "--scenario", scenario])
     if done.returncode:
         raise CheckFailed(f"the {client} generator could not deliver {scenario}: {done.stderr.strip()[-300:]}")
 
@@ -166,7 +163,7 @@ def erase(*flags: str) -> dict:
 
 def present(tables: list[str]) -> dict[str, int]:
     column, value = ERASED[1:]
-    return {t: int(trino(f"SELECT count(*) AS n FROM {t} WHERE {column} = '{value}'")[0]["n"]) for t in tables}
+    return {t: int(warehouse(f"SELECT count(*) AS n FROM {t} WHERE {column} = '{value}'")[0]["n"]) for t in tables}
 
 
 def check_erasure() -> dict:

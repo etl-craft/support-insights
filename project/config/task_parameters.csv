@@ -881,6 +881,7 @@ SI_S8H_RECOVERY,check_generated_input,RETRY_ON,NONE,Y
 SI_S8H_RECOVERY,check_generated_input,POOL,warehouse,Y
 SI_S8H_RECOVERY,check_generated_input,MEMORY_REQUEST_MB,128,Y
 SI_S8H_RECOVERY,check_generated_input,CPU_REQUEST,1,Y
+SI_S8H_RECOVERY_REPAIR,repair_generated_input,SQL_ACTION,OVERWRITE_TABLE,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,SCRIPT_FILE,sql_scripts/s8h_recovery_repair.sql,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,RETRY_ON,NONE,Y
 SI_S8H_RECOVERY_REPAIR,repair_generated_input,POOL,warehouse,Y

@@ -135,8 +135,33 @@ def eligible(row):
     )
 
 
-def trino_connection():
-    """Connect to the existing demo warehouse through the local port-forward."""
+def warehouse_connection():
+    """Connect to the demo's warehouse, per ``SI_WAREHOUSE`` (default Trino, through a port-forward).
+
+    The compose stack's PostgreSQL is ``SI_WAREHOUSE_URL``; its DuckDB file is opened read-only,
+    waiting while an etl-craft task holds the file's single writer lock.
+    """
+    kind = os.environ.get("SI_WAREHOUSE", "trino_iceberg")
+    if kind == "postgres":
+        import psycopg
+
+        return psycopg.connect(os.environ["SI_WAREHOUSE_URL"], options="-c search_path=ods")
+    if kind == "duckdb":
+        import time
+
+        import duckdb
+
+        deadline = time.monotonic() + 300
+        while True:
+            try:
+                connection = duckdb.connect(os.environ["SI_WAREHOUSE_FILE"], read_only=True)
+                break
+            except duckdb.IOException as error:
+                if "lock" not in str(error).lower() or time.monotonic() > deadline:
+                    raise
+                time.sleep(1)
+        connection.execute("USE warehouse.ods")
+        return connection
     from trino.dbapi import connect
 
     return connect(
@@ -149,10 +174,12 @@ def trino_connection():
 
 
 def query_rows(connection, sql, parameters=None):
+    if type(connection).__module__.startswith("psycopg"):
+        sql = sql.replace("?", "%s")
     cursor = connection.cursor()
     cursor.execute(sql, parameters)
     columns = [column[0] for column in cursor.description]
-    return [dict(zip(columns, row, strict=True)) for row in cursor]
+    return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
 def stage_validity(connection, run_id):

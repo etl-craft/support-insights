@@ -57,6 +57,20 @@ class GammaDelivery(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0].args[1], calls[1].args[1])
 
+    def test_duckdb_lands_each_signal_as_a_json_file_and_never_opens_the_warehouse(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with patch.dict(os.environ, SI_WAREHOUSE="duckdb", GAMMA_EVENTS_DIR=folder.name):
+            gamma_webhook.deliver([self.record, self.record])
+        files = list(Path(folder.name).glob("*.json"))
+        self.assertEqual(len(files), 1)
+        row = json.loads(files[0].read_text())
+        self.assertEqual(json.loads(row["event_key"]), ["batch's+file.csv.gz", "one"])
+        self.assertEqual((row["object_key"], row["etag"], row["size"]), ("batch's+file.csv.gz", "one", 42))
+        self.assertEqual(row["event_time"], "2026-01-01 00:00:00+00:00")
+        self.assertEqual(list(Path(folder.name).glob("*.tmp")), [])
+        gamma_webhook.trino.dbapi.connect.assert_not_called()
+
     def test_wrong_bucket_is_refused(self):
         self.record["s3"]["bucket"]["name"] = "lake"
         with self.assertRaises(web.HTTPBadRequest) as caught:
