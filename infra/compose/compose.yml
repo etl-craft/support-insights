@@ -99,7 +99,7 @@ services:
     mem_limit: 1g
 
   minio-lake:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     command: [server, /data]
     environment:
       MINIO_ROOT_USER: ${LAKE_ACCESS_KEY_ID:?}
@@ -113,7 +113,7 @@ services:
     mem_limit: 256m
 
   minio-gamma:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     command: [server, /data]
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -131,7 +131,7 @@ services:
     mem_limit: 256m
 
   mongodb:
-    image: mongo:8.0.16
+    image: mongo:8.0.40
     command: [--wiredTigerCacheSizeGB, "0.25"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: generator
@@ -145,7 +145,7 @@ services:
     mem_limit: 768m
 
   kafka:
-    image: apache/kafka:4.1.1
+    image: apache/kafka:4.2.2
     environment:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_NODE_ID: "1"

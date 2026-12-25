@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: minio-gamma
-        image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+        image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
         resources:
           requests:
             cpu: 20m
@@ -97,7 +97,7 @@ spec:
     spec:
       containers:
       - name: minio-lake
-        image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+        image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
         resources:
           requests:
             cpu: 20m
@@ -170,7 +170,7 @@ spec:
     spec:
       containers:
       - name: mongodb
-        image: mongo:8.0.16
+        image: mongo:8.0.40
         resources:
           requests:
             cpu: 20m
@@ -237,7 +237,7 @@ spec:
     spec:
       containers:
       - name: kafka
-        image: apache/kafka:4.1.1
+        image: apache/kafka:4.2.2
         resources:
           requests:
             cpu: 20m

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Security updates. The Trino client is 0.341.0, which no longer installs `orjson` (four open
+  advisories, no fixed release). MongoDB 8.0.40 closes CVE-2025-14847, which lets anyone who can
+  connect read server memory and is being exploited; Kafka 4.2.2 closes CVE-2026-111108 and
+  CVE-2026-111115. MinIO moves from `pgsty/minio`, which stopped getting updates in August, to the
+  same project's new name, `pgsty/silo`, at `RELEASE.2026-12-16T00-00-00Z`. The image builds use
+  uv 0.13.17 and the current `python:3.11-slim-bookworm`, and drop its `pip` and `setuptools`.
+  Existing Kafka, MongoDB and MinIO volumes open unchanged.
 - Acceptance check fixes from the first S8.L PostgreSQL run: the mirror wait clones on every poll
   (the keys commit after the first clone and Cloning is daily); `clone` and `generate-docs` pass
   `--yes` for the PROD profile; the recovery alert matches etl-craft's

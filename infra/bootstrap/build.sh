@@ -7,7 +7,7 @@ build_role() {
   image=$1 suffix=$2 extras=$3
   base="ghcr.io/etl-craft/etl-craft:$version$suffix"
   if ! docker pull "$base"; then
-    base=python:3.11-slim-bookworm@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd
+    base=python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
   fi
   docker build -f infra/project.Dockerfile --build-arg "BASE_IMAGE=$base" \
     --build-arg "VERSION=$version" --build-arg "EXTRAS=$extras" -t "$image:$version" .

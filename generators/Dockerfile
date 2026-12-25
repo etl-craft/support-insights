@@ -1,7 +1,9 @@
-FROM python:3.11-slim-bookworm@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
 WORKDIR /app
 COPY generators/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && \
+    python -m pip uninstall --yes setuptools wheel pip && \
+    rm -rf /usr/local/lib/python3.11/ensurepip/_bundled
 COPY generators/ generators/
 COPY infra/entrypoint/ infra/entrypoint/
 COPY project/seeds/ project/seeds/

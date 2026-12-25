@@ -1,5 +1,5 @@
 ARG BASE_IMAGE
-FROM ghcr.io/astral-sh/uv:0.12.17@sha256:10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc AS uv
+FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv
 
 FROM ${BASE_IMAGE}
 ARG VERSION
@@ -8,7 +8,9 @@ USER root
 COPY --from=uv /uv /tmp/uv
 RUN if [ ! -x /opt/etl-craft/bin/python ]; then \
       /tmp/uv venv /opt/etl-craft && \
-      groupadd --gid 10001 craft && useradd --uid 10001 --gid craft --home-dir /state craft; \
+      groupadd --gid 10001 craft && useradd --uid 10001 --gid craft --home-dir /state craft && \
+      python -m pip uninstall --yes setuptools wheel pip && \
+      rm -rf /usr/local/lib/python3.11/ensurepip/_bundled; \
     fi && \
     /tmp/uv pip install --python /opt/etl-craft/bin/python --no-cache --compile-bytecode \
       --default-index https://pypi.org/simple "etl-craft[${EXTRAS}]==${VERSION}" && \
