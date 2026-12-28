@@ -472,6 +472,17 @@ producer.flush(30)
 print(json.dumps(seen))
 """
 
+PARTITION_HIGH = """
+import json, os
+from confluent_kafka import Consumer, TopicPartition
+consumer = Consumer({"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP_SERVERS"], "group.id": "s8f-check9-probe"})
+try:
+    low, high = consumer.get_watermark_offsets(TopicPartition("client-beta", 2), timeout=30)
+    print(json.dumps({"low": low, "high": high}))
+finally:
+    consumer.close()
+"""
+
 
 def beta_items(run_id: int) -> list[dict]:
     return cli("items", "list", "--pipeline-code", CLIENTS["beta"], "--task-code", "beta_source_to_lnd",
@@ -486,7 +497,12 @@ def poison_partition() -> tuple[dict, int, dict]:
     if poison.get("error") or poison.get("offset") != before.get("2"):
         raise CheckFailed(f"partition 2: the injected record went to {poison}; expected the committed position "
                           f"{before.get('2')} (the reset past it would skip an unread backlog)")
-    generate("beta")
+    for _ in range(5):
+        generate("beta")
+        if generator_python(PARTITION_HIGH)["high"] > poison["offset"] + 1:
+            break
+    else:
+        raise CheckFailed(f"partition 2 received no valid records past injected offset {poison['offset']} after 5 batches")
     failed = await_run(pipeline, datetime.now(UTC))
     items = {i["key"]: i for i in beta_items(failed["pipeline_run_id"])}
     first = {key: item["status"] for key, item in items.items()}
