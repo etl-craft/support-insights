@@ -22,7 +22,7 @@ def initialize():
             conn.execute(
                 f"CREATE TABLE IF NOT EXISTS {table}(source_id INTEGER, {column} TEXT, is_active INTEGER)"
             )
-            path = Path("/app/project/seeds/warehouse/ds") / table / "data.csv"
+            path = Path("/app/project/seeds/support_insights/ds") / table / "data.csv"
             with path.open() as stream:
                 rows = list(csv.DictReader(stream, delimiter="|"))
             conn.execute(f"DELETE FROM {table}")

@@ -24,7 +24,7 @@ class OriginalReferenceRows(unittest.TestCase):
             ).read_text()
             conn.executescript(inserts.replace("\\c support_insights", ""))
             for table in ("sources", "agents", "support_areas", "customer_types"):
-                folder = ROOT / "project/seeds/warehouse/ds" / table
+                folder = ROOT / "project/seeds/support_insights/ds" / table
                 with (folder / "data.csv").open() as stream:
                     reader = csv.DictReader(stream, delimiter="|")
                     fields = [name for name in reader.fieldnames if name != "upload_id"]

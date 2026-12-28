@@ -453,7 +453,7 @@ data:
     -XX:+ExitOnOutOfMemoryError
 
     '
-  warehouse.properties: '# Trino''s Iceberg connector, reading the local REST catalog
+  support_insights.properties: '# Trino''s Iceberg connector, reading the local REST catalog
     and storing data in MinIO.
 
     connector.name=iceberg
@@ -489,11 +489,11 @@ data:
     security.config-file=/etc/trino/rules.json
 
     '
-  rules.json: '{"catalogs": [{"user": "gamma_signal", "catalog": "warehouse", "allow":
+  rules.json: '{"catalogs": [{"user": "gamma_signal", "catalog": "support_insights", "allow":
     "all"}, {"user": ".*", "allow": "all"}], "schemas": [{"user": "gamma_signal",
-    "catalog": "warehouse", "schema": "lnd", "owner": false}, {"user": "gamma_signal",
+    "catalog": "support_insights", "schema": "lnd", "owner": false}, {"user": "gamma_signal",
     "owner": false}, {"user": ".*", "owner": true}], "tables": [{"user": "gamma_signal",
-    "catalog": "warehouse", "schema": "lnd", "table": "gamma_object_events", "privileges":
+    "catalog": "support_insights", "schema": "lnd", "table": "gamma_object_events", "privileges":
     ["INSERT"]}, {"user": "gamma_signal", "privileges": []}, {"user": ".*", "privileges":
     ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]}], "procedures":
     [{"user": "etl_craft", "catalog": "system", "schema": "runtime", "procedure": "kill_query",
@@ -547,8 +547,8 @@ spec:
             path: node.properties
           - key: jvm.config
             path: jvm.config
-          - key: warehouse.properties
-            path: catalog/warehouse.properties
+          - key: support_insights.properties
+            path: catalog/support_insights.properties
           - key: access-control.properties
             path: access-control.properties
           - key: rules.json

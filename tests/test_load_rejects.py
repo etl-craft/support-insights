@@ -23,7 +23,7 @@ ODS = "ods.interactions"
 
 
 def write_local_config(path, *, stewardship=False):
-    """Keep the project's CDC-to-ODS tasks, with local scheduling and DuckDB syntax."""
+    """Keep the project's CDC-to-ODS tasks, with local scheduling."""
     tasks = {"setup_pre_ods_customer_support_stage"}
     for target in ODS_TABLES:
         tasks.add(f"setup_ods_{target}")
@@ -58,8 +58,6 @@ def write_local_config(path, *, stewardship=False):
             writer = csv.DictWriter(out, reader.fieldnames)
             writer.writeheader()
             for row in reader:
-                if row.get("DATA_TYPE") == "TIMESTAMP(6) WITH TIME ZONE":
-                    row["DATA_TYPE"] = "TIMESTAMPTZ"  # DuckDB spelling for microsecond precision.
                 if "TASK_CODE" in row and row["TASK_CODE"] not in tasks:
                     continue
                 if source.stem == "pipelines":
@@ -169,7 +167,7 @@ def local_project(path, *, stewardship=False):
         "offline test",
         bootstrap=True,
     )
-    with duckdb.connect(str(path / "warehouse.duckdb")) as db:
+    with duckdb.connect(str(path / "support_insights.duckdb")) as db:
         db.execute((ROOT / "ci/warehouse.sql").read_text())
         if stewardship:
             shutil.copytree(ROOT / "project/seeds", path / "seeds")
@@ -180,7 +178,7 @@ def local_project(path, *, stewardship=False):
                 ignore=shutil.ignore_patterns("__pycache__"),
             )
         for seed in () if stewardship else ("sources", "agents", "support_areas", "customer_types"):
-            file = ROOT / f"project/seeds/warehouse/ds/{seed}/data.csv"
+            file = ROOT / f"project/seeds/support_insights/ds/{seed}/data.csv"
             db.execute(
                 f"CREATE TABLE ds.{seed} AS SELECT * FROM read_csv(?, delim='|')",
                 [str(file)],
@@ -210,7 +208,7 @@ class Client:
         self.pipeline = "SI_CLIENT_" + client.upper()
 
     def warehouse(self, sql, params=()):
-        with duckdb.connect(str(self.path / "warehouse.duckdb")) as db:
+        with duckdb.connect(str(self.path / "support_insights.duckdb")) as db:
             return db.execute(sql, params).fetchall()
 
     def audit(self, sql, params=()):
@@ -220,7 +218,7 @@ class Client:
     def deliver(self, rows):
         table = f"cdc.client_{self.client}_cs_data"
         fields = [self.spec["key"], *self.spec["base"]]
-        with duckdb.connect(str(self.path / "warehouse.duckdb")) as db:
+        with duckdb.connect(str(self.path / "support_insights.duckdb")) as db:
             db.execute(f"DELETE FROM {table}")
             for idx, row in enumerate(rows, 1):
                 values = [

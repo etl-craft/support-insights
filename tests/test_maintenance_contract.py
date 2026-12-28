@@ -5,6 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).parents[1] / "project"
 
 
@@ -12,14 +14,11 @@ class MaintenanceContract(unittest.TestCase):
     def test_explicit_table_list_covers_the_lake(self):
         with (ROOT / "config/tables.csv").open() as stream:
             rows = [row for row in csv.DictReader(stream) if row["OBJECT_KIND"] != "VIEW"]
-        # Cloning writes aud_mirror; the package expires the registered tables but compacts none.
+        # Only Trino can apply these periods. Anywhere else, one of them fails the daily purge.
+        periods = {row["SNAPSHOT_RETENTION_DAYS"] + row["ORPHAN_RETENTION_DAYS"] for row in rows}
+        self.assertEqual(periods, {""})
         mirrored = [row for row in rows if row["SCHEMA_NAME"] == "aud_mirror"]
         self.assertTrue(mirrored)
-        for row in mirrored:
-            with self.subTest(table=row["TABLE_NAME"]):
-                self.assertEqual(
-                    (row["SNAPSHOT_RETENTION_DAYS"], row["ORPHAN_RETENTION_DAYS"]), ("7", "7")
-                )
         tables = {
             row["SCHEMA_NAME"] + "." + row["TABLE_NAME"]
             for row in rows
@@ -34,8 +33,9 @@ class MaintenanceContract(unittest.TestCase):
                 statements.setdefault(table, []).append(operation)
         mirror = {table for table in statements if table.startswith("aud_mirror.")}
         self.assertEqual(set(statements) - mirror, tables)
+        cloned = yaml.safe_load((ROOT / "craft-connector.yml").read_text())["Cloning"]["Scope"]
+        self.assertEqual(mirror, {f"aud_mirror.{table.lower()}" for table in cloned})
         self.assertLessEqual({"aud_mirror." + row["TABLE_NAME"] for row in mirrored}, mirror)
-        self.assertIn("aud_mirror.aud_agent_request_receipts", mirror)
         for table, operations in statements.items():
             self.assertEqual(
                 operations,
@@ -63,6 +63,17 @@ class MaintenanceContract(unittest.TestCase):
                     tables - {"lnd.gamma_object_events"},
                 )
                 self.assertIn("CHECKPOINT;", duckdb.read_text().splitlines())
+                # A cloud platform shares the Engine DB's audit tables, so there are no copies to maintain.
+                tables = {table for table in tables if not table.startswith("aud_mirror.")}
+                databricks = (scripts / f"{stem}.databricks_iceberg.sql").read_text()
+                for command in ("OPTIMIZE", "VACUUM"):
+                    named = re.findall(rf"^{command} ([\w.]+);$", databricks, re.M)
+                    self.assertEqual(sorted(named), sorted(tables), command)
+                snowflake = (scripts / f"{stem}.snowflake_iceberg.sql").read_text()
+                named = re.findall(
+                    r"^ALTER ICEBERG TABLE ([\w.]+)\s+SET DATA_RETENTION_TIME_IN_DAYS = [01];$", snowflake, re.M
+                )
+                self.assertEqual(sorted(named), sorted(tables))
                 self.assertFalse((scripts / f"{stem}.sql").exists())
 
     def test_nightly_maintenance_has_no_retry(self):

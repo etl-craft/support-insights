@@ -1,0 +1,2 @@
+OPTIMIZE pre_ods.customer_support_stage;
+VACUUM pre_ods.customer_support_stage;

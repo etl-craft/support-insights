@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -34,14 +35,27 @@ Auth:
             connector.write_text(original)
             binary = root / "bin"
             binary.mkdir()
-            for name, body in (("kubectl", "#!/bin/sh\ncat >/dev/null\n"), ("uv", "#!/bin/sh\nprintf 'test-password-hash\\n'\n")):
+            kubectl_stub = (
+                "#!/bin/sh\n"
+                'case " $* " in *" - "*|*" /dev/stdin "*) cat >/dev/null ;; esac\n'
+            )
+            uv_stub = (
+                "#!/bin/sh\n"
+                'case " $* " in *" bcrypt "*) printf \'test-password-hash\\n\'; exit 0 ;; esac\n'
+                'while [ "$#" -gt 0 ]; do\n'
+                '  if [ "$1" = python ]; then shift; exec "' + sys.executable + '" "$@"; fi\n'
+                "  shift\n"
+                "done\n"
+            )
+            for name, body in (("kubectl", kubectl_stub), ("uv", uv_stub)):
                 path = binary / name
                 path.write_text(body)
                 path.chmod(0o700)
             env = {**os.environ, "PATH": str(binary) + os.pathsep + os.environ["PATH"]}
             def bootstrap():
                 subprocess.run(["sh", str(ROOT / "infra/bootstrap/sso.sh")], cwd=root,
-                               env=env, check=True, capture_output=True, timeout=30)
+                               env=env, check=True, stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=30)
             bootstrap()
             dex = yaml.safe_load((state / "dex.yaml").read_text())
             client = dex["staticClients"][0]

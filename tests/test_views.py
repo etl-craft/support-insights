@@ -171,10 +171,14 @@ class Views(unittest.TestCase):
         connector = yaml.safe_load((PROJECT / "craft-connector.yml").read_text())
         cloning = connector["Cloning"]
         self.assertGreater(cloning["Every_minutes"], 0)
+        readers = [path for path in SQL.glob("*.sql") if not path.name.startswith("maintenance")]
+        readers += [*PROJECT.parent.glob("ci/*.py"), Path(__file__).with_name("pipeline_oracle.py")]
+        sql = "\n".join(path.read_text() for path in readers).upper()
+        # The checks name the schema {AUDIT}.
+        self.assertEqual(set(re.findall(r"(?:AUD_MIRROR|\{AUDIT\})\.(AUD_\w+)", sql)), set(cloning["Scope"]))
         for profile in ("dev", "sit", "uat", "prod"):
             with self.subTest(profile=profile):
                 self.assertIs(cloning[profile]["Enabled"], profile in {"sit", "prod"})
-                self.assertEqual(cloning[profile]["Scope"], "AUD")
                 self.assertEqual(connector["Warehouse"][profile]["Schema"], "aud_mirror")
 
 
@@ -262,7 +266,7 @@ class ViewAudit(unittest.TestCase):
                     AS rules(business_rule_run_id, task_run_id);
                 CREATE TABLE aud_mirror.aud_business_rules_results AS
                     SELECT business_rule_run_id, business_rule_key, status,
-                        'warehouse' AS target_catalog_name, 'pre_ods' AS target_schema_name,
+                        'support_insights' AS target_catalog_name, 'pre_ods' AS target_schema_name,
                         'customer_support_stage' AS target_table_name
                     FROM (VALUES (1, '101', 'REJECT'), (1, '102', 'INCOMPLETE'),
                         (1, '103', 'REPORT'), (2, '101', 'REJECT'),
@@ -371,8 +375,9 @@ class LiveViews(unittest.TestCase):
                         """
                         SELECT DISTINCT r.business_rule_key
                         FROM aud_mirror.aud_business_rules_results r
-                        WHERE (r.target_catalog_name, r.target_schema_name, r.target_table_name) =
-                              ('warehouse', 'pre_ods', 'customer_support_stage')
+                        WHERE r.target_catalog_name = 'support_insights'
+                          AND r.target_schema_name = 'pre_ods'
+                          AND r.target_table_name = 'customer_support_stage'
                           AND r.status = 'REJECT'
                           AND r.business_rule_run_id IN (
                             SELECT b.business_rule_run_id
@@ -468,9 +473,10 @@ class LiveViews(unittest.TestCase):
               AND NOT EXISTS (
                 SELECT 1 FROM pre_ods.customer_support_stage st
                 JOIN aud_mirror.aud_business_rules_results r
-                  ON r.business_rule_key = CAST(st.row_id AS VARCHAR)
-                WHERE (st.source_id, st.source_system_identifier, st.pipeline_run_id) =
-                      (f.source_id, f.source_system_identifier, f.source_pipeline_run_id)
+                  ON r.business_rule_key = CAST(st.row_id AS VARCHAR(40))
+                WHERE st.source_id = f.source_id
+                  AND st.source_system_identifier = f.source_system_identifier
+                  AND st.pipeline_run_id = f.source_pipeline_run_id
                   AND r.target_schema_name = 'pre_ods'
                   AND r.target_table_name = 'customer_support_stage'
                   AND r.status = 'REJECT' AND r.active_flag = 'Y' AND r.end_date IS NULL
@@ -504,7 +510,8 @@ class LiveViews(unittest.TestCase):
                             f"SELECT {identity}, {projected} FROM vw.customer_support_fact_view{order}",
                         ),
                     )
-            agent = "(SELECT a.pseudo_code FROM ds.agents a WHERE a.agent_id = f.agent_id)"
+            # Snowflake and Databricks take a correlated value only when an aggregate makes it one row.
+            agent = "(SELECT max(a.pseudo_code) FROM ds.agents a WHERE a.agent_id = f.agent_id)"
             for label, expected, projected in (
                 ("agent breakdown", agent, "pseudo_code"),
                 ("customer breakdown", "f.customer_type_name", "customer_type_name"),
@@ -587,7 +594,7 @@ class LiveViews(unittest.TestCase):
                     JOIN aud_mirror.aud_business_rules_run_log b
                       ON b.business_rule_run_id = r.business_rule_run_id
                     JOIN aud_mirror.aud_task_run_log t ON t.task_run_id = b.task_run_id
-                    WHERE r.business_rule_key = CAST(st.row_id AS VARCHAR)
+                    WHERE r.business_rule_key = CAST(st.row_id AS VARCHAR(40))
                       AND t.pipeline_run_id = st.pipeline_run_id
                       AND r.target_schema_name = 'pre_ods'
                       AND r.target_table_name = 'customer_support_stage'

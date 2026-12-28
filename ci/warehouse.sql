@@ -1,7 +1,7 @@
 -- Local DuckDB counterpart of infra/bootstrap/warehouse.sql and gamma-events.sql for the validate
 -- job.
--- The schemas and the one source table that `validate` probes; the file name `warehouse.duckdb` is
--- the catalog.
+-- The schemas and the one source table that `validate` probes; the catalog is the name of the file,
+-- `support_insights.duckdb`.
 CREATE SCHEMA IF NOT EXISTS lnd;
 CREATE SCHEMA IF NOT EXISTS prs;
 CREATE SCHEMA IF NOT EXISTS cdc;

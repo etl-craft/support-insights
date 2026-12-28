@@ -2,6 +2,51 @@
 
 ## [Unreleased]
 
+- `ci/validate.sh` now runs every offline test file in `tests/` (`pytest -q -n 2 tests/` with
+  `etl-craft[duckdb,ui,excel]`, `httpx2`, and `generators/requirements.txt`) instead of only
+  `test_portable_sql.py`. Fixed `tests/test_sso_bootstrap.py` (stub `kubectl` hung reading
+  stdin under pytest and stub `uv` skipped `PY_CONNECTOR`/`PY_INGRESS`),
+  `tests/test_generator_status.py` (uses a temporary `ORCH_LOG_DIR` instead of `/app/logs`),
+  and `tests/test_steward_scenarios.py` (self-contained `sys.path` setup). Removed the DuckDB
+  `TIMESTAMP(6) WITH TIME ZONE` rewrite from `tests/test_load_rejects.py` now that etl-craft
+  0.9.0a16 translates declared types itself, and extended `tests/test_portable_sql.py` to check
+  `business_rules.csv` and verify Trino-only syntax is rejected. Updated README local test
+  instructions (`httpx2`).
+- `ci/warehouse-run.sh` also runs on Snowflake (managed Iceberg tables) and Databricks (UniForm),
+  with the Engine DB on the platform's own PostgreSQL (S8.L). etl-craft copies no audit tables there:
+  Snowflake mirrors its Postgres, Databricks reads Lakebase through Unity Catalog, and `aud_mirror`
+  holds views on them (`ci/hosted.py`). On Databricks the Engine DB moves to Lakebase for the checks
+  that read audit tables. The run gives its images only the driver it needs, creates its schemas in
+  the cloud databases and drops them at the end. Every maintenance script has a variant for both, and
+  each run on any warehouse now also runs `SI_MAINTENANCE` and `SI_EVENT_MAINTENANCE`.
+- A client run that fails after its history merge no longer loses rows. The next run reads the same
+  source range again, but the merge finds those rows unchanged, so they kept the failed run's id and
+  never reached ODS: 675 of Beta's records in a PostgreSQL run. `*_prs_to_cdc` now read the history
+  of every run since the last successful one (`PIPELINE_RUN_ID_FILTER=SINCE_LAST_SUCCESS`, etl-craft
+  0.9.0a16). New check `s8f-next-run`; `reconcile` counts the rows that failed runs left behind.
+- New check `s8f-outage` (S8.F check 10): the warehouse is away for two minutes while Alpha merges and
+  SI_DM loads, and the mart gets each of Alpha's rows once without an operator. A cloud warehouse
+  cannot be stopped, so there etl-craft's containers lose their route to it. DuckDB is a file inside
+  each task and has no such check.
+- `s8f-reconcile` follows the next run when a newer batch replaced the landing table before it looked,
+  and `s8f-window` waits 15 minutes for Beta instead of 5. A check that waits for a client's next
+  scheduled run waits up to two hours instead of one, because none starts between 02:00 and 03:00
+  UTC. The memory budget for Beta's agent is 384 MiB on Snowflake and Databricks too, whose drivers
+  are larger. Business rules cast texts to `VARCHAR(40)`, because Databricks refuses a `VARCHAR`
+  without a length.
+- Cloning copies only the 11 audit tables that the views and checks read, instead of all 69.
+  It needs etl-craft 0.9.0a16. `tables.csv` and `columns.csv` declare all of them: three were
+  missing, so a deployment after the first copy reported 21 of their columns as schema drift.
+- The warehouse database is named `support_insights` on every warehouse: the Trino, Snowflake or
+  Databricks catalog, the PostgreSQL database, the DuckDB file and the seed folder. It was
+  `warehouse`, after the demo's first Trino catalog. The agent pool, the storage bucket and the
+  compose service keep that name. Build an existing demo again, because every table name it has
+  recorded starts with the old catalog.
+- `project/config/tables.csv` no longer sets snapshot and orphan periods on the `aud_mirror` tables.
+  Only Trino can apply them, so on any other warehouse they failed every daily purge and no history
+  expired. On Trino, `SI_MAINTENANCE` already expires those tables after the same seven days.
+- The acceptance checks also run on DuckDB: they read its one `information_schema` and its column
+  names in any case, and hold a merge before it can end between two looks.
 - Security updates. The Trino client is 0.341.0, which no longer installs `orjson` (four open
   advisories, no fixed release). MongoDB 8.0.40 closes CVE-2025-14847, which lets anyone who can
   connect read server memory and is being exploited; Kafka 4.2.2 closes CVE-2026-111108 and
@@ -37,7 +82,7 @@
 - Made shared project SQL portable and added warehouse variants for the remaining
   dialect-specific statements. Trino keeps its existing parsing and Iceberg maintenance.
   PostgreSQL vacuums and analyzes the named tables. DuckDB analyzes them and checkpoints
-  the database. Snowflake and Databricks maintenance will ship with the cloud slice.
+  the database.
 
 - Cloning runs once a day (`Every_minutes: 1440`) instead of every five minutes. On Trino over
   Iceberg every mirror write is its own commit and its own small file: `aud_protection_events`

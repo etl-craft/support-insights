@@ -23,7 +23,7 @@ Engine:
 Warehouse:
   Name: duckdb  # value
   dev:
-    Jdbc_url: jdbc:duckdb:warehouse.duckdb  # value
+    Jdbc_url: jdbc:duckdb:support_insights.duckdb  # value
     Schema: main  # value
 Artifacts:
   Store: file://__BUNDLES__  # value

@@ -37,15 +37,15 @@ def test_tags_fail_when_a_tag_selects_another_pipeline(monkeypatch):
 
 
 def test_merge_keys_fail_on_a_repeated_business_key(monkeypatch):
-    monkeypatch.setattr(coverage, "trino", lambda sql: [{"n": "2" if "ods.interactions" in sql else "0"}])
-    with pytest.raises(coverage.CheckFailed, match="SCD1_MERGE warehouse.ods.interactions on .*: 2 keys repeated"):
+    monkeypatch.setattr(coverage, "warehouse", lambda sql: [{"n": "2" if "ods.interactions" in sql else "0"}])
+    with pytest.raises(coverage.CheckFailed, match="SCD1_MERGE support_insights.ods.interactions on .*: 2 keys repeated"):
         coverage.check_merge_keys(SINCE)
 
 
 def test_bundles_fail_on_an_unpinned_run(monkeypatch):
     monkeypatch.setattr(
         coverage,
-        "trino",
+        "audit",
         lambda sql: [
             {"pipeline_run_id": "7", "bundle_id": "abc", "published": "abc"},
             {"pipeline_run_id": "8", "bundle_id": None, "published": None},
@@ -57,15 +57,15 @@ def test_bundles_fail_on_an_unpinned_run(monkeypatch):
 
 def test_sql_actions_fail_when_a_declared_action_never_succeeded(monkeypatch):
     names = {1: ("SI_DM", "ods_to_dm")}
-    monkeypatch.setattr(coverage, "mirror_tasks", lambda: names)
-    monkeypatch.setattr(coverage, "trino", lambda sql: [{"task_id": "1", "n": "3"}])
+    monkeypatch.setattr(coverage, "audited_tasks", lambda: names)
+    monkeypatch.setattr(coverage, "audit", lambda sql: [{"task_id": "1", "n": "3"}])
     with pytest.raises(coverage.CheckFailed, match="no successful task run for SQL actions .*SETUP_TABLE"):
         coverage.check_sql_actions(SINCE)
 
 
 def test_config_history_fails_when_a_config_task_is_not_deployed(monkeypatch):
-    monkeypatch.setattr(coverage, "mirror_tasks", lambda: {})
-    monkeypatch.setattr(coverage, "trino", lambda sql: [{"n": "0"}])
+    monkeypatch.setattr(coverage, "audited_tasks", lambda: {})
+    monkeypatch.setattr(coverage, "audit", lambda sql: [{"n": "0"}])
     with pytest.raises(coverage.CheckFailed, match="config tasks missing from the Engine DB: \\[\\('SI_"):
         coverage.check_config_history(SINCE)
 

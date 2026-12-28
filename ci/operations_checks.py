@@ -119,7 +119,7 @@ def check_run_parameters() -> dict:
 
 
 ALPHA = "SI_CLIENT_ALPHA"
-ERASED = ("warehouse.lnd.client_alpha_cs_data", "interaction_id", "90035")
+ERASED = ("support_insights.lnd.client_alpha_cs_data", "interaction_id", "90035")
 
 
 def deliver(client: str, scenario: str) -> None:

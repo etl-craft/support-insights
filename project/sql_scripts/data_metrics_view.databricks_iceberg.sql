@@ -26,7 +26,7 @@ WITH pipelines AS (
         s.source_id,
         s.source_name,
         r.start_date AS run_start_date,
-        TRUNC(DATEDIFF(microsecond, r.start_date, r.end_date) / 1000) / 1000.0 AS run_duration_sec
+        timestampdiff(MILLISECOND, r.start_date, r.end_date) / 1000.0 AS run_duration_sec
     FROM aud_mirror.aud_pipelines_run_log AS r
     JOIN pipelines AS p
         ON p.pipeline_id = r.pipeline_id
@@ -101,7 +101,7 @@ WITH pipelines AS (
     JOIN aud_mirror.aud_task_run_log AS t
         ON t.task_run_id = l.task_run_id
     WHERE r.status = 'REJECT'
-        AND r.target_catalog_name = 'warehouse'
+        AND r.target_catalog_name = 'support_insights'
         AND r.target_schema_name = 'pre_ods'
         AND r.target_table_name = 'customer_support_stage'
     GROUP BY t.pipeline_run_id

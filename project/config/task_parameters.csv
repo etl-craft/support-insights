@@ -153,7 +153,7 @@ SI_CLIENT_ALPHA,alpha_lnd_to_prs,CPU_REQUEST,1,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,SQL_ACTION,OVERWRITE_TABLE,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,SCRIPT_FILE,sql_scripts/alpha_prs_to_cdc.sql,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,PIPELINE_RUN_ID_SUBSTITUTION,false,Y
-SI_CLIENT_ALPHA,alpha_prs_to_cdc,PIPELINE_RUN_ID_FILTER,true,Y
+SI_CLIENT_ALPHA,alpha_prs_to_cdc,PIPELINE_RUN_ID_FILTER,SINCE_LAST_SUCCESS,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,POOL,warehouse,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_ALPHA,alpha_prs_to_cdc,CPU_REQUEST,1,Y
@@ -251,7 +251,7 @@ SI_CLIENT_BETA,beta_lnd_to_prs,CPU_REQUEST,1,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,SQL_ACTION,OVERWRITE_TABLE,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,SCRIPT_FILE,sql_scripts/beta_prs_to_cdc.sql,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,PIPELINE_RUN_ID_SUBSTITUTION,false,Y
-SI_CLIENT_BETA,beta_prs_to_cdc,PIPELINE_RUN_ID_FILTER,true,Y
+SI_CLIENT_BETA,beta_prs_to_cdc,PIPELINE_RUN_ID_FILTER,SINCE_LAST_SUCCESS,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,POOL,warehouse,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_BETA,beta_prs_to_cdc,CPU_REQUEST,1,Y
@@ -361,7 +361,7 @@ SI_CLIENT_GAMMA,gamma_lnd_to_prs,CPU_REQUEST,1,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,SQL_ACTION,OVERWRITE_TABLE,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,SCRIPT_FILE,sql_scripts/gamma_prs_to_cdc.sql,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,PIPELINE_RUN_ID_SUBSTITUTION,false,Y
-SI_CLIENT_GAMMA,gamma_prs_to_cdc,PIPELINE_RUN_ID_FILTER,true,Y
+SI_CLIENT_GAMMA,gamma_prs_to_cdc,PIPELINE_RUN_ID_FILTER,SINCE_LAST_SUCCESS,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,POOL,warehouse,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,MEMORY_REQUEST_MB,128,Y
 SI_CLIENT_GAMMA,gamma_prs_to_cdc,CPU_REQUEST,1,Y

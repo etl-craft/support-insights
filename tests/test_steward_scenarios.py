@@ -1,7 +1,14 @@
 """Exercise project stewardship and its audits on an isolated SQLite/DuckDB deployment."""
 
 import secrets
+import sys
 from dataclasses import replace
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for folder in (ROOT / "tests", ROOT / "generators"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 
 import pytest
 from etl_craft.api.app import create_app

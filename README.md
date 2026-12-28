@@ -164,7 +164,7 @@ The connector keeps the four profiles together. `Profile` selects the environmen
 `Deployment.Topology` selects the sizing shape, and `Object_store` names a store. Schedules and calendars belong to each
 project's metadata. The profile selects the database, Trino catalog, SMTP sender, runtime
 limits, retention, and catalog visibility. Every profile shows task code and definitions.
-A team can disable this per profile with `Docs_site.<profile>.Show_definition: false`.
+A team can disable this per profile with `Docs_site.<profile>.Show_code: false` and `Show_ddl: false`.
 
 | Profile | Use | Audit mirror | Alert recipient |
 | --- | --- | --- | --- |
@@ -198,10 +198,12 @@ business calendar: support runs every day, so `calendars.csv` and `calendar_holi
 hold only their headers.
 
 The package selects artifact and log locations from the same connector that the controller,
-UI and agents load. PROD keeps the existing bundle and log prefixes, Engine DB name and
-warehouse catalog. Lower profiles declare distinct prefixes, PostgreSQL logins and Trino
-catalogs. Set `ENGINE_JDBC_URL` on each Engine DB client. The UI uses PgBouncer and the
-controller uses the direct database service. Inject `ENGINE_PASSWORD`, the selected
+UI and agents load. PROD keeps the existing bundle and log prefixes and Engine DB name. The
+warehouse database is `support_insights` on every warehouse: a Trino, Snowflake or Databricks
+catalog, a PostgreSQL database or a DuckDB file. Lower profiles declare distinct prefixes,
+PostgreSQL logins and Trino catalogs, such as `support_insights_dev`. Set `ENGINE_JDBC_URL` on each
+Engine DB client. The UI uses PgBouncer and the controller uses the direct database service.
+Inject `ENGINE_PASSWORD`, the selected
 `LAKE_<PROFILE>_ACCESS_KEY_ID`, `LAKE_<PROFILE>_SECRET_ACCESS_KEY` and `PRIVACY_HMAC`
 through the Engine DB clients' Kubernetes secrets. API-only agents get their own tokens
 and the warehouse credentials they use. The in-cluster agent API URL goes through Traefik
@@ -404,12 +406,19 @@ approves it, the self-hosted runner:
      MongoDB is back, `run --recover` completes it although its agent is killed (`kill -9`)
      mid-merge, landing each delivered document once, and SI_DM's next window takes the repaired
      run's rows although an earlier window had already closed past its start;
+   - `s8f-next-run`: an Alpha run is stopped right after its history merge. The next run reads the
+     same documents again, finds them merged already, and still takes every one to ODS;
    - `s8f-window`: SI_DM's window stops at the start of Alpha's held merge, so Beta rows written
      meanwhile wait for the next window; that window, retried after its agent is killed, keeps its
      bounds and gives every changed key one active DM row; a waiting Gamma run does not hold it; an
      empty window advances the cursor; the agents offer 3 ingestion and 9 warehouse slots, Beta's
-     agent peaks under 256 MiB and the stack stays near 13 GB.
-   The checks that stop MongoDB or kill an agent start their own runs between schedules, and wait
+     agent peaks under 256 MiB (384 MiB on DuckDB, Snowflake and Databricks) and the stack stays near
+     13 GB;
+   - `s8f-outage`: the warehouse is away for two minutes while Alpha merges and SI_DM opens its window.
+     Without an operator the mart gets each of Alpha's rows once, from the run's retry or from the
+     next scheduled run, and every try that ended is confirmed stopped. An SI_DM window that opens
+     while the warehouse is away stops at Alpha's merge, and its log names that attempt.
+   The checks that stop a server or kill an agent start their own runs between schedules, and wait
    for a quiet slot first. S8.F's check 7, the browser checks and S8.H's scenarios
    (`results/scenarios/<id>.json`) follow;
 5. uploads the run logs, the catalog and the results as the `e2e-evidence` artifact;
@@ -434,13 +443,41 @@ kubeconfig afterwards with `k3d kubeconfig merge support-insights --kubeconfig-m
 
 ### One run per warehouse (docker compose)
 
-`ci/warehouse-run.sh` runs the same acceptance once on PostgreSQL or DuckDB as the warehouse,
-then removes everything it started:
+`ci/warehouse-run.sh` runs the same acceptance once on PostgreSQL, DuckDB, Snowflake or Databricks
+as the warehouse, then removes everything it started:
 
 ```sh
 k3d cluster stop support-insights     # the workstation cannot hold both
 sh ci/warehouse-run.sh postgres       # or duckdb; an optional second argument pins the version
 ```
+
+A cloud run writes Snowflake-managed Iceberg tables, or Databricks Delta tables with UniForm, in the
+database `support_insights`, and uses the platform's own PostgreSQL for the Engine DB. Create both
+databases first, and give the run their addresses, with a token that may create schemas in the
+warehouse. Percent-encode special characters in a user name, password or token:
+
+```sh
+export SI_ENGINE_URL='postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require'
+
+export SI_WAREHOUSE_URL='snowflake://USER:TOKEN@ORG-ACCOUNT/support_insights?warehouse=NAME&role=NAME'
+sh ci/warehouse-run.sh snowflake_iceberg
+
+export SI_WAREHOUSE_URL='databricks://token:TOKEN@HOST/support_insights?http_path=/sql/1.0/warehouses/ID'
+sh ci/warehouse-run.sh databricks_iceberg
+```
+
+The run creates its schemas in both databases, refuses to start when one is already there, and drops
+them at the end. etl-craft copies no audit tables on a cloud platform: `ci/hosted.py` lets the
+platform share the Engine DB's own, and `aud_mirror` holds views on them.
+
+- **Snowflake** mirrors its Postgres. The role must own the instance and have the application role
+  `snowflake.postgres_mirror_admin`, and the instance must be `STANDARD_M` or larger. Create it in the
+  AWS region nearest to this machine: the controller, API and agents still run here, so every Engine DB
+  call crosses the network, and `etl-craft doctor` says how long one takes.
+- **Databricks** reads Lakebase through Unity Catalog, which the run registers as the catalog
+  `etl_craft`. Lakebase is too far from this machine for the whole run, so the run uses an Engine DB in
+  the stack, copies it to Lakebase when the tasks have ended, and runs the six checks that read audit
+  tables there.
 
 It builds the images for the newest etl-craft on PyPI (or the given version), starts
 `infra/compose/compose.yml` with fresh random credentials, a fresh Engine DB and warehouse, and a
@@ -450,13 +487,48 @@ and the log collection. Results go to `.state/compose-<warehouse>/results`. The 
 volumes are removed at the end; `SI_KEEP=1` leaves them up for inspection. With `SI_EVIDENCE` (an
 https link to the uploaded results) it also writes the release manifest.
 
+A cloud platform reports what a run cost only later: Snowflake within
+[three hours](https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history),
+Databricks within [about twelve](https://docs.databricks.com/aws/en/admin/system-tables/billing).
+Add up the run's hours and record them in its manifest:
+
+```sql
+-- Snowflake, as ACCOUNTADMIN; postgres_compute_usage_history has the hosted Engine DB's credits.
+SELECT SUM(credits_used) FROM snowflake.account_usage.warehouse_metering_history
+WHERE warehouse_name = 'NAME' AND start_time >= '2026-12-26 05:00Z';
+
+-- Databricks: DBUs of the SQL warehouse and, for an Engine DB on Lakebase, of the database.
+SELECT billing_origin_product, usage_unit, SUM(usage_quantity) FROM system.billing.usage
+WHERE usage_start_time >= '2026-12-26T05:00:00Z' GROUP BY ALL;
+```
+
+```sh
+manifest=.state/compose-snowflake_iceberg/results/manifest.json
+jq '.cost = {warehouse_credits: 0.8, engine_db_credits: 0.05}' "$manifest" > "$manifest.new" &&
+  mv "$manifest.new" "$manifest"
+```
+
 The checks pick the runtime and warehouse from `SI_RUNTIME` and `SI_WAREHOUSE` (`ci/runtime.py`).
-On DuckDB the Gamma webhook lands JSON files that a `read_json` view reads. Refusals a run meets
+On DuckDB the Gamma webhook lands JSON files that a `read_json` view reads; on Snowflake and
+Databricks it inserts through their SQL API. Refusals a run meets
 are listed, with their remedies, in etl-craft's `docs/deploying/troubleshooting.md`.
 
 ## Local checks
 
-The generator image carries its pinned dependencies. Run its tests without installing
+Run the complete offline test suite (every test file that needs no running service) with
+`etl-craft[duckdb,ui,excel]`, `pytest`, `pytest-xdist`, `httpx2`, and `generators/requirements.txt`:
+
+```sh
+TMPDIR="$HOME/.cache/etl-craft/tests/tmp-codex" ci/validate.sh
+```
+
+Or run `pytest` directly against a scratch venv (at most two workers, one suite at a time):
+
+```sh
+TMPDIR="$HOME/.cache/etl-craft/tests/tmp-codex" pytest -q -n 2 tests/
+```
+
+The generator image carries its pinned dependencies for live checks without installing
 packages into the host environment:
 
 ```sh
@@ -522,9 +594,9 @@ JSON serialization. No demo CI or runner is added here.
 ### Coverage checks
 
 The read-only coverage checks prove matrix rows from the demo's own runs and config. They read
-the API, the Engine DB's `aud_mirror` clone and the warehouse through Trino, and the pods
-through kubectl, and change nothing, so they run against PROD as well as the disposable e2e
-deployment:
+the API, the audit tables (their `aud_mirror` clone, or the Engine DB itself on a cloud platform), the
+warehouse, and the pods through kubectl, and change nothing, so they run against PROD as well as the
+disposable e2e deployment:
 
 ```sh
 PATH="$PWD/.state/cli/venv/bin:$PATH" ETL_CRAFT_TOKEN=$(cat .state/host-token) \
@@ -834,6 +906,8 @@ need separate runs with their provider credentials.
 | Atomic multi-partition reads | [S5.AH][S5.AH-item] | Beta Kafka offsets | [partitions][accept] | Only failed partitions retry; successful positions survive | open for candidate |
 | Signal deduplication | [S5.AI][S5.AI-item] | Gamma object and ETag | [events][accept] | One delivery per object identity | [offline check](tests/test_gamma_duplicate_signal.py); live open |
 | Agent recovery | [S3.D][S3.D-item] | Held Alpha attempt | [recovery][accept] | LOST attempt retries once | open for candidate |
+| Rows a stopped run merged | [S8.F][S8.F-item] | Stopped Alpha run | [next run][accept] | The next run publishes them | open for candidate |
+| Warehouse outage | [S8.F][S8.F-item] | Held Alpha and SI_DM attempts | [outage][accept] | Each row reaches the mart once with no operator action | open for candidate |
 | Audit and run statistics views | [S7.BB][S7.BB-item] | [view configuration](project/config/tasks.csv) | [views][accept] | Visible outcomes reconcile by run | open for candidate |
 | SI_DM publication | [S7.X][S7.X-item] | [window oracle](tests/test_dm_windows.py) | [window][accept] | Committed window publishes once across retry | open for candidate |
 | Same-record stewardship | [S7.M][S7.M-item] | [scenario truth](tests/fixtures/scenarios.json) | [generator keys and corrections](tests/test_steward_scenarios.py) | CSV corrections match the six generated business keys | Offline DuckDB |
@@ -1063,7 +1137,7 @@ etl-craft --api http://localhost:8080 --project support_insights run --pipeline-
   `AUD_BUSINESS_RULES_RESULTS` are excluded.
 - **`vw.data_metrics_view`** returns (`dag_run_id`, `source_name`, `run_start_date`,
   `batch_count`, `insert_count`, `update_count`, `duplicate_count`, `load_reject_count`, `valid_count`, `data_quality_score`,
-  `run_duration_sec`) over the audit tables that cloning mirrors into `aud_mirror`, one row per successful
+  `run_duration_sec`) over the audit tables in `aud_mirror`, one row per successful
   client run. `batch_count` is the ingestion task's `SOURCE_COUNT`; `insert_count` counts new keys
   (`INSERT_COUNT - UPDATE_COUNT`) and `update_count` closed versions of the `lnd_to_prs` task;
   `duplicate_count` is that task's. SI_DM is never a fourth source.
@@ -1075,9 +1149,10 @@ etl-craft --api http://localhost:8080 --project support_insights run --pipeline-
   (`data_quality_score`) is 100 times `valid_count` divided by `checked_count`, or NULL
   when `checked_count` is zero. Dedupe removals appear only in `duplicate_count`.
   The audit counts preserve run history when PRE_ODS is replaced or load rejects expire.
-- **Cloning** is on (`Scope: AUD`, once a day; checks run `etl-craft clone` first) into `aud_mirror` on Trino over Iceberg.
-  The validation cycle copied 65 audit tables. Wait for cloning to finish before checking the views
-  so they can see the corresponding pipeline, task attempt and rule records.
+- **Cloning** copies the audit tables in `Cloning.Scope` into `aud_mirror` once a day, and the checks
+  run `etl-craft clone` first. Wait for it to finish before checking the views, so they can see the
+  corresponding pipeline, task attempt and rule records. It is off on Snowflake and Databricks, where
+  `aud_mirror` holds views on what the platform shares.
 
 In the UI, open **Pipelines**, select **SI_VIEWS**, and open the exact run ID printed by
 the command. Verify both CREATE_VIEW tasks ended successfully. In **Catalog**, look up
@@ -1471,8 +1546,11 @@ signals. Task metadata names the base path and etl-craft selects its warehouse v
 Trino keeps Iceberg optimization and snapshot and orphan expiry. PostgreSQL runs
 `VACUUM (ANALYZE)` on each named table. Native DuckDB has no Iceberg snapshots or orphan files.
 It analyzes each named table and checkpoints the database to reclaim eligible deleted space.
-Snowflake and Databricks maintenance are deferred to the cloud slice. Deploy to either warehouse
-refuses the missing maintenance variant.
+Databricks runs `OPTIMIZE` and `VACUUM` on each named table. Snowflake compacts its managed Iceberg
+tables itself, so there the scripts only keep one day of Time Travel, and none for the signals.
+Cloning copies only the audit tables that the views and checks read (`Cloning.Scope`), and
+`maintenance_aud_mirror` names the same ones. On Snowflake and Databricks there are no copies, so that
+script does nothing.
 
 The tasks use RETRY_ON=NONE: statements commit independently, so inspect a failed statement before
 any explicit retry. Trino's ALTER TABLE EXECUTE is opaque to the generic parser; validate

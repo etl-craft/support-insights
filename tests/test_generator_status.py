@@ -1,11 +1,20 @@
 import asyncio
+import atexit
 import json
+import os
+import shutil
 import sqlite3
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock
+
+if "ORCH_LOG_DIR" not in os.environ:
+    _log_dir = tempfile.mkdtemp(prefix="si-orch-logs-")
+    os.environ["ORCH_LOG_DIR"] = _log_dir
+    atexit.register(shutil.rmtree, _log_dir, ignore_errors=True)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "infra/entrypoint"))
 import data_generator_orchestrator
