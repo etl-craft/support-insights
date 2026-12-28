@@ -6,7 +6,7 @@ an object with ``outcome`` and ``counts``. The uploaded evidence link is added t
     manifest.py RESULTS --wheel-sha256 SHA --started-at ISO --evidence URL [--warehouse KEY] --out FILE
 
 ``--warehouse`` names the warehouse the run used (S8.L): ``trino_iceberg``, the k3d demo's, by
-default; ``postgres`` or ``duckdb`` for a compose run.
+default; for a compose run, the key given to ci/warehouse-run.sh.
 """
 
 import argparse
@@ -39,7 +39,8 @@ def main() -> int:
     parser.add_argument("--wheel-sha256", required=True)
     parser.add_argument("--started-at", required=True)
     parser.add_argument("--evidence", required=True)
-    parser.add_argument("--warehouse", choices=("trino_iceberg", "postgres", "duckdb"), default="trino_iceberg")
+    parser.add_argument("--warehouse", default="trino_iceberg",
+                        choices=("trino_iceberg", "postgres", "duckdb", "snowflake_iceberg", "databricks_iceberg"))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{64}", args.wheel_sha256):

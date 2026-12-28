@@ -1,6 +1,6 @@
 """S8.F acceptance checks against the running demo. Each writes RESULTS/checks/<id>.json.
 
-    acceptance.py RESULTS --since ISO_UTC [--target prod|disposable] [--check ID ...]
+    acceptance.py RESULTS --since ISO_UTC [--target prod|disposable] [--check ID ...] [--audit only|skip]
 
 ``--since`` is when the acceptance run started: runs before it are not judged. The command line
 is ``ETL_CRAFT_CLI`` (as in await_run.py); the warehouse and the platform are reached through
@@ -11,17 +11,37 @@ that fails records outcome ``failed`` with its reason, and the command exits 1 a
 import argparse
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from runtime import ROOT, RUNTIME, WAREHOUSE, CheckFailed, kill_host, memory_peak, run_in, set_mongodb, stack_mib, warehouse
+from runtime import (
+    AUDIT,
+    CLOUD,
+    INFORMATION_SCHEMA,
+    ROOT,
+    RUNTIME,
+    WAREHOUSE,
+    CheckFailed,
+    at,
+    audit,
+    kill_host,
+    memory_peak,
+    run_in,
+    set_service,
+    set_warehouse,
+    stack_mib,
+    warehouse,
+)
 
 # Agent slots by pool: twelve one-slot agents on k3d; infra/compose runs two and three.
 SLOTS = {"k3d": {"ingestion": 3, "warehouse": 9}, "compose": {"ingestion": 2, "warehouse": 3}}
@@ -49,11 +69,12 @@ def runs_since(pipeline: str, since: datetime) -> list[dict]:
     ]
 
 
-def await_run(pipeline: str, since: datetime, minutes: int = 60) -> dict:
+def await_run(pipeline: str, since: datetime, minutes: int = 120) -> dict:
     """The run that reads a delivery made at ``since``, once it has ended.
 
-    A scheduled client's is the first run started after it; Gamma always has a run waiting, so
-    its is the first run that ended after it.
+    A scheduled client's is the first run started after it: up to 75 minutes later, because none
+    starts between 02:00 and 03:00 UTC. Gamma always has a run waiting, so its is the first run
+    that ended after it.
     """
     event = pipeline == CLIENTS["gamma"]
     deadline = time.monotonic() + minutes * 60
@@ -123,7 +144,7 @@ def check_incremental(since: datetime) -> dict:
         if client != "gamma" and after == before[client]:
             problems.append(f"{client}_source_to_lnd: offset stayed {before[client]!r}; expected it to advance")
         doubled = warehouse(
-            f"SELECT count(*) AS keys FROM (SELECT source_system_identifier FROM warehouse.prs.client_{client}_cs_data "
+            f"SELECT count(*) AS keys FROM (SELECT source_system_identifier FROM support_insights.prs.client_{client}_cs_data "
             "WHERE active_flag = 'Y' GROUP BY source_system_identifier HAVING count(*) > 1)"
         )[0]["keys"]
         counts[f"{client}_keys_with_two_active_versions"] = int(doubled)
@@ -138,8 +159,8 @@ def check_views(since: datetime) -> dict:
     """Check 5: both views have every client's rows and match the independent live reference queries."""
     del since
     rows = {r["source_name"]: int(r["n"]) for r in warehouse(
-        "SELECT source_name, count(*) AS n FROM warehouse.vw.customer_support_fact_view GROUP BY 1")}
-    metrics = int(warehouse("SELECT count(*) AS n FROM warehouse.vw.data_metrics_view")[0]["n"])
+        "SELECT source_name, count(*) AS n FROM support_insights.vw.customer_support_fact_view GROUP BY 1")}
+    metrics = int(warehouse("SELECT count(*) AS n FROM support_insights.vw.data_metrics_view")[0]["n"])
     missing = [name for name in ("CLIENT_ALPHA", "CLIENT_BETA", "CLIENT_GAMMA") if not rows.get(name)]
     if missing or not metrics:
         raise CheckFailed(f"views: no fact rows for {missing or 'none'}; {metrics} metrics row(s)")
@@ -231,26 +252,42 @@ def generator_python(code: str) -> Any:
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def tasks_of(pipeline: str, run_id: int) -> dict[str, dict]:
+def tasks_of(pipeline: str, run_id: int, view: dict | None = None) -> dict[str, dict]:
     """Each task's summary in a run: status, counts and task_run_id."""
-    tasks = cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id))["tasks"]
+    tasks = (view or cli("status", "--pipeline-code", pipeline, "--run-id", str(run_id)))["tasks"]
     return {t["task_code"]: (t["explanation"] or {}).get("task") or {"status": t["status"]} for t in tasks}
 
 
-def await_mirror(sql: str, ready: Callable[[list[dict]], bool], what: str, minutes: int = 15) -> list[dict]:
-    """Clone the Engine DB and query aud_mirror until ``ready``; scheduled Cloning is daily, so each
-    poll clones again to take rows committed after the previous clone."""
+def api_status(pipeline: str, run_id: int) -> dict:
+    """``status`` straight from the API: the command line takes a second or two to start, and a task can
+    end in three."""
+    command = shlex.split(os.environ["ETL_CRAFT_CLI"])
+    base, project = (command[command.index(option) + 1] for option in ("--api", "--project"))
+    query = urllib.parse.urlencode({"pipeline_code": pipeline, "run_id": run_id})
+    request = urllib.request.Request(f"{base}/api/v1/projects/{project}/status?{query}",
+                                     headers={"Authorization": f"Bearer {os.environ['ETL_CRAFT_TOKEN']}"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except OSError as error:
+        raise CheckFailed(f"{request.full_url}: {error}") from error
+
+
+def await_audit(sql: str, ready: Callable[[list[dict]], bool], what: str, minutes: int = 15,
+                read: Callable[[str], list[dict]] = audit) -> list[dict]:
+    """Query the audit tables until ``ready``. Where etl-craft copies them, scheduled Cloning is daily,
+    so each poll clones again to take rows committed after the previous clone."""
     command = [*shlex.split(os.environ.get("ETL_CRAFT_CLI", "etl-craft")), "clone", "--yes"]
     deadline = time.monotonic() + minutes * 60
     while True:
-        done = subprocess.run(command, capture_output=True, text=True)
-        if done.returncode:
+        done = None if CLOUD else subprocess.run(command, capture_output=True, text=True)
+        if done and done.returncode:
             raise CheckFailed(f"etl-craft clone exited {done.returncode}: {done.stderr.strip()[-400:]}")
-        rows = warehouse(sql)
+        rows = read(sql)
         if ready(rows):
             return rows
         if time.monotonic() > deadline:
-            raise CheckFailed(f"aud_mirror did not show {what} within {minutes} minutes")
+            raise CheckFailed(f"the audit tables did not show {what} within {minutes} minutes")
         time.sleep(30)
 
 
@@ -282,14 +319,18 @@ def business_key(client: str) -> str:
     return f"'CLIENT_{client.upper()}-' || {NATIVE_ID[client]}"
 
 
+class Replaced(CheckFailed):
+    """A newer batch took the landing table before the run's own rows were counted."""
+
+
 def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]]:
     """Landing against history: read = landed rows, duplicates = extra copies, one active version a key."""
     key = business_key(client)
     landed = warehouse(f"SELECT count(*) AS n, count(DISTINCT {key}) AS k "
-                   f"FROM warehouse.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]
+                   f"FROM support_insights.lnd.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]
     rows, keys = int(landed["n"]), int(landed["k"])
     if not rows:
-        raise CheckFailed(f"lnd.client_{client}_cs_data holds no rows of run {run_id}; a newer batch replaced it")
+        raise Replaced(f"lnd.client_{client}_cs_data holds no rows of run {run_id}; a newer batch replaced it")
     inserted, updated = prs.get("insert_count") or 0, prs.get("update_count") or 0
     problems = []
     if prs.get("source_count") != rows:
@@ -300,9 +341,9 @@ def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]
         problems.append(f"{client}_lnd_to_prs inserted {inserted} and updated {updated} of {keys} landed key(s)")
     not_one = warehouse(
         f"SELECT count(*) AS n FROM (SELECT l.source_system_identifier FROM "
-        f"(SELECT DISTINCT {key} AS source_system_identifier FROM warehouse.lnd.client_{client}_cs_data "
+        f"(SELECT DISTINCT {key} AS source_system_identifier FROM support_insights.lnd.client_{client}_cs_data "
         f"WHERE pipeline_run_id = {run_id}) l "
-        f"LEFT JOIN warehouse.prs.client_{client}_cs_data p ON p.source_system_identifier = l.source_system_identifier "
+        f"LEFT JOIN support_insights.prs.client_{client}_cs_data p ON p.source_system_identifier = l.source_system_identifier "
         "AND p.active_flag = 'Y' GROUP BY l.source_system_identifier HAVING count(p.row_id) <> 1)")[0]["n"]
     if int(not_one):
         problems.append(f"{not_one} landed key(s) do not have exactly one active history version")
@@ -312,20 +353,23 @@ def history_counts(client: str, run_id: int, prs: dict) -> tuple[dict, list[str]
 
 def ods_outcome(client: str, run_id: int, rules_run: int, changes: int, set_aside: int) -> tuple[dict, list[str]]:
     """This run's staged changes: REJECT-flagged rows stay out of ODS, every other row is in it."""
-    stage = (f"warehouse.pre_ods.customer_support_stage s WHERE s.load_source = '{client.upper()}' "
+    stage = (f"support_insights.pre_ods.customer_support_stage s WHERE s.load_source = '{client.upper()}' "
              f"AND s.source_pipeline_run_id = {run_id}")
     staged = int(warehouse(f"SELECT count(*) AS n FROM {stage}")[0]["n"])
-    flags = await_mirror(
-        "SELECT r.status, count(DISTINCT r.business_rule_key) AS keys, count(r.business_rule_key) AS flags "
-        "FROM warehouse.aud_mirror.aud_business_rules_run_log l LEFT JOIN warehouse.aud_mirror.aud_business_rules_results r "
-        f"ON r.business_rule_run_id = l.business_rule_run_id WHERE l.task_run_id = {rules_run} GROUP BY r.status",
+    flags = await_audit(
+        "SELECT r.status, r.business_rule_key, count(*) AS flags "
+        f"FROM {AUDIT}.aud_business_rules_run_log l LEFT JOIN {AUDIT}.aud_business_rules_results r "
+        f"ON r.business_rule_run_id = l.business_rule_run_id WHERE l.task_run_id = {rules_run} GROUP BY 1, 2",
         bool, f"the rule results of {client}_rules (task run {rules_run})")
-    by_status = {row["status"]: (int(row["keys"]), int(row["flags"])) for row in flags if row["status"]}
-    rejected = ("CAST(s.row_id AS VARCHAR) IN (SELECT r.business_rule_key FROM warehouse.aud_mirror.aud_business_rules_results r "
-                "JOIN warehouse.aud_mirror.aud_business_rules_run_log l ON l.business_rule_run_id = r.business_rule_run_id "
-                f"WHERE l.task_run_id = {rules_run} AND r.status = 'REJECT')")
+    by_status: dict[str, tuple[int, int]] = {}
+    for row in flags:
+        if row["status"]:
+            keys, total = by_status.get(row["status"], (0, 0))
+            by_status[row["status"]] = keys + 1, total + int(row["flags"])
+    reject_list = ", ".join(f"'{row['business_rule_key']}'" for row in flags if row["status"] == "REJECT")
+    rejected = f"CAST(s.row_id AS VARCHAR(40)) IN ({reject_list})" if reject_list else "1 = 0"
     same = " AND ".join(f"o.{c} IS NOT DISTINCT FROM s.{c}" for c in ODS_VALUES)
-    in_ods = ("EXISTS (SELECT 1 FROM warehouse.ods.interactions o WHERE o.source_id = s.source_id "
+    in_ods = ("EXISTS (SELECT 1 FROM support_insights.ods.interactions o WHERE o.source_id = s.source_id "
               "AND o.source_system_identifier = s.source_system_identifier AND o.active_flag = 'Y' "
               f"AND (NOT {UNPROTECTED} OR ({same})))")
     outcome = warehouse(f"SELECT sum(CASE WHEN {rejected} THEN 1 ELSE 0 END) AS rejected, "
@@ -346,30 +390,55 @@ def ods_outcome(client: str, run_id: int, rules_run: int, changes: int, set_asid
             **{f"{s.lower()}_flags": f for s, (_, f) in by_status.items()}}, problems
 
 
+def left_behind(client: str, run_id: int) -> int:
+    """Changes that runs since the last successful one merged into the history and did not publish."""
+    runs = cli("history", "--pipeline-code", CLIENTS[client], "--all", "--limit", "100")["entries"]
+    last = max((r["pipeline_run_id"] for r in runs if r["status"] == "SUCCESS" and r["pipeline_run_id"] < run_id), default=0)
+    return int(warehouse(f"SELECT count(*) AS n FROM support_insights.prs.client_{client}_cs_data WHERE active_flag = 'Y' "
+                         f"AND pipeline_run_id > {last} AND pipeline_run_id < {run_id}")[0]["n"])
+
+
 def reconcile(client: str, run_id: int) -> dict:
-    """Landing -> history -> this run's changes -> stage -> ODS, for one client run."""
+    """Landing -> history -> the changes since the last successful run -> stage -> ODS, for one client run."""
     tasks = tasks_of(CLIENTS[client], run_id)
     counts, problems = history_counts(client, run_id, tasks[f"{client}_lnd_to_prs"])
-    changes = int(warehouse(f"SELECT count(*) AS n FROM warehouse.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
-    if changes != counts["inserted"] + counts["updated"]:
-        problems.append(f"cdc holds {changes} change(s); history inserted {counts['inserted']} and updated {counts['updated']}")
+    counts["left_behind"] = left_behind(client, run_id)
+    changes = int(warehouse(f"SELECT count(*) AS n FROM support_insights.cdc.client_{client}_cs_data WHERE pipeline_run_id = {run_id}")[0]["n"])
+    if changes != counts["inserted"] + counts["updated"] + counts["left_behind"]:
+        problems.append(f"cdc holds {changes} change(s); history inserted {counts['inserted']} and updated {counts['updated']}, "
+                        f"and runs that did not succeed left {counts['left_behind']}")
     append = tasks[f"{client}_cdc_to_preods"]
     # The package creates the side table on the first rejected row.
     set_aside = 0
-    if warehouse("SELECT table_name FROM warehouse.information_schema.tables "
-             "WHERE table_schema='pre_ods' AND table_name='customer_support_stage__rejects'"):
-        set_aside = int(warehouse("SELECT count(*) AS n FROM warehouse.pre_ods.customer_support_stage__rejects "
+    if warehouse(f"SELECT table_name FROM {INFORMATION_SCHEMA}.tables "
+             "WHERE lower(table_schema) = 'pre_ods' AND lower(table_name) = 'customer_support_stage__rejects'"):
+        set_aside = int(warehouse("SELECT count(*) AS n FROM support_insights.pre_ods.customer_support_stage__rejects "
                               f"WHERE task_run_id={append['task_run_id']}")[0]["n"])
     if set_aside != (append["reject_count"] or 0):
         problems.append(f"{client}_cdc_to_preods recorded {append['reject_count']} rejects; its side table holds {set_aside}")
     outcome, more = ods_outcome(client, run_id, tasks[f"{client}_rules"]["task_run_id"], changes, set_aside)
-    doubled = warehouse("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM warehouse.ods.interactions "
+    doubled = warehouse("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier FROM support_insights.ods.interactions "
                     "WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"]
     if int(doubled):
         more.append(f"ods.interactions: {doubled} key(s) have two active rows")
     if problems + more:
         raise CheckFailed(f"{CLIENTS[client]} run {run_id}: " + "; ".join(problems + more))
     return {"run": run_id, **counts, "changes": changes, **outcome}
+
+
+def reconcile_delivery(client: str, delivered: datetime) -> dict:
+    """Reconcile the run that read the delivery, or a later one when that replaced its landing."""
+    pipeline, moment = CLIENTS[client], "end_date" if client == "gamma" else "start_date"
+    for _ in range(5):
+        run = await_run(pipeline, delivered)
+        if run["status"] != "SUCCESS":
+            raise CheckFailed(f"{pipeline} run {run['pipeline_run_id']} ended {run['status']}")
+        try:
+            return reconcile(client, run["pipeline_run_id"])
+        except Replaced as error:
+            replaced = error
+            delivered = datetime.fromisoformat(run[moment]) + timedelta(microseconds=1)
+    raise replaced
 
 
 def check_reconcile(since: datetime) -> dict:
@@ -379,14 +448,14 @@ def check_reconcile(since: datetime) -> dict:
         generate(client)
     delivered = datetime.now(UTC)
     counts, problems = {}, []
-    for client, pipeline in CLIENTS.items():
-        run = await_run(pipeline, delivered)
+    # Gamma first: its runs follow one another, and each replaces the landing of the one before.
+    for client in ("gamma", "alpha", "beta"):
         try:
-            if run["status"] != "SUCCESS":
-                raise CheckFailed(f"{pipeline} run {run['pipeline_run_id']} ended {run['status']}")
-            counts |= {f"{client}_{name}": value for name, value in reconcile(client, run["pipeline_run_id"]).items()}
+            found = reconcile_delivery(client, delivered)
         except CheckFailed as error:
             problems.append(str(error))
+            continue
+        counts |= {f"{client}_{name}": value for name, value in found.items()}
     if problems:
         raise CheckFailed("; ".join(problems))
     return counts
@@ -403,6 +472,17 @@ producer.flush(30)
 print(json.dumps(seen))
 """
 
+PARTITION_HIGH = """
+import json, os
+from confluent_kafka import Consumer, TopicPartition
+consumer = Consumer({"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP_SERVERS"], "group.id": "s8f-check9-probe"})
+try:
+    low, high = consumer.get_watermark_offsets(TopicPartition("client-beta", 2), timeout=30)
+    print(json.dumps({"low": low, "high": high}))
+finally:
+    consumer.close()
+"""
+
 
 def beta_items(run_id: int) -> list[dict]:
     return cli("items", "list", "--pipeline-code", CLIENTS["beta"], "--task-code", "beta_source_to_lnd",
@@ -417,7 +497,12 @@ def poison_partition() -> tuple[dict, int, dict]:
     if poison.get("error") or poison.get("offset") != before.get("2"):
         raise CheckFailed(f"partition 2: the injected record went to {poison}; expected the committed position "
                           f"{before.get('2')} (the reset past it would skip an unread backlog)")
-    generate("beta")
+    for _ in range(5):
+        generate("beta")
+        if generator_python(PARTITION_HIGH)["high"] > poison["offset"] + 1:
+            break
+    else:
+        raise CheckFailed(f"partition 2 received no valid records past injected offset {poison['offset']} after 5 batches")
     failed = await_run(pipeline, datetime.now(UTC))
     items = {i["key"]: i for i in beta_items(failed["pipeline_run_id"])}
     first = {key: item["status"] for key, item in items.items()}
@@ -461,7 +546,7 @@ def check_partitions(since: datetime) -> dict:
     after = json.loads(cli("offset", "--pipeline-code", pipeline, "--task-code", task)["offset_value"])
     landing = warehouse(f"SELECT item_key, count(*) AS n, count(DISTINCT source_offset) AS offsets, "
                     f"min(CASE WHEN source_partition = 2 THEN source_offset END) AS first_offset "
-                    f"FROM warehouse.lnd.client_beta_cs_data WHERE pipeline_run_id = {run_id} GROUP BY item_key")
+                    f"FROM support_insights.lnd.client_beta_cs_data WHERE pipeline_run_id = {run_id} GROUP BY item_key")
     problems = [f"landing item {row['item_key']!r}: {row['n']} row(s), {row['offsets']} distinct offset(s); "
                 f"expected {final.get(row['item_key'], {}).get('row_count')} distinct"
                 for row in landing
@@ -499,7 +584,7 @@ def new_signals(before: dict) -> tuple[dict, list[dict], datetime]:
         raise CheckFailed("the Gamma generator uploaded no new object")
     names = ", ".join(f"'{key}'" for key in objects)
     deadline = time.monotonic() + 10 * 60
-    while len(signals := warehouse("SELECT event_key, object_key, etag, size, event_time FROM warehouse.lnd.gamma_object_events "
+    while len(signals := warehouse("SELECT event_key, object_key, etag, size, event_time FROM support_insights.lnd.gamma_object_events "
                                f"WHERE object_key IN ({names})")) < len(objects):
         if time.monotonic() > deadline:
             raise CheckFailed(f"{len(signals)} signal row(s) for {len(objects)} new object(s) after 10 minutes")
@@ -537,13 +622,13 @@ def check_events(since: datetime) -> dict:
     # The webhook can record a signal and stop before its receipt; MinIO then delivers it again.
     repeated = signals[0]
     if WAREHOUSE == "trino_iceberg":
-        warehouse("INSERT INTO warehouse.lnd.gamma_object_events SELECT event_key, object_key, etag, size, event_time "
-                  f"FROM warehouse.lnd.gamma_object_events WHERE object_key = '{repeated['object_key']}'")
+        warehouse("INSERT INTO support_insights.lnd.gamma_object_events SELECT event_key, object_key, etag, size, event_time "
+                  f"FROM support_insights.lnd.gamma_object_events WHERE object_key = '{repeated['object_key']}'")
     else:
         generator_python(REPLAY % json.dumps([repeated[c] for c in ("event_key", "object_key", "etag", "size", "event_time")]))
     keys = ", ".join("'" + row["event_key"].replace("'", "''") + "'" for row in signals)
-    consumed = await_mirror(
-        "SELECT event_key, count(*) AS n FROM warehouse.aud_mirror.aud_event_keys "
+    consumed = await_audit(
+        f"SELECT event_key, count(*) AS n FROM {AUDIT}.aud_event_keys "
         f"WHERE event_key IN ({keys}) GROUP BY event_key",
         lambda rows: len(rows) == len(signals), f"the {len(signals)} new Gamma event key(s) consumed")
     problems = [f"event key {row['event_key']} consumed {row['n']} times" for row in consumed if int(row["n"]) != 1]
@@ -554,7 +639,7 @@ def check_events(since: datetime) -> dict:
     names = ", ".join(f"'{key}'" for key in objects)
     loads = {row["source_object"]: row for row in warehouse(
         "SELECT source_object, source_etag, count(*) AS n, count(DISTINCT source_row) AS distinct_rows "
-        f"FROM warehouse.lnd.client_gamma_cs_data WHERE source_object IN ({names}) GROUP BY 1, 2")}
+        f"FROM support_insights.lnd.client_gamma_cs_data WHERE source_object IN ({names}) GROUP BY 1, 2")}
     # Landing holds only the latest Gamma batch: an object a run consumed before it was replaced is
     # proven by its single consumed key alone.
     if not loads:
@@ -590,10 +675,12 @@ def attempts(pipeline: str, run_id: int, task: str) -> list[dict]:
     return tasks_of(pipeline, run_id)[task].get("attempts") or []
 
 
-def signal(attempt: dict, name: str) -> None:
-    done = run_in(attempt["host"], ["sh", "-c", f"kill -{name} {attempt['pid']}"])
+def signal(attempt: dict, *names: str) -> None:
+    """Send each signal to the attempt's process in turn, a fifth of a second apart."""
+    script = "; sleep 0.2; ".join(f"kill -{name} {attempt['pid']}" for name in names)
+    done = run_in(attempt["host"], ["sh", "-c", script])
     if done.returncode:
-        raise CheckFailed(f"kill -{name} {attempt['pid']} on {attempt['host']}: {done.stderr.strip()[-200:]}; "
+        raise CheckFailed(f"{script} on {attempt['host']}: {done.stderr.strip()[-200:]}; "
                           "the attempt's process ended before it could be signalled")
 
 
@@ -601,20 +688,39 @@ def hold(pipeline: str, run_id: int, task: str, admitted: bool = False, minutes:
     """Stop (SIGSTOP) ``task``'s process while its attempt runs; with ``admitted``, once its window is frozen.
 
     The agent keeps renewing the attempt's lease, so the attempt stays RUNNING and holds its place.
+    Until its window is frozen the process only runs in short steps: DuckDB ends a merge between two
+    looks at a running one. An attempt is held once a look after the stop still finds it RUNNING.
     """
     deadline = time.monotonic() + minutes * 60
+    stopped = None
     while time.monotonic() < deadline:
-        summary = tasks_of(pipeline, run_id).get(task, {})
+        summary = tasks_of(pipeline, run_id, api_status(pipeline, run_id)).get(task, {})
         live = [a for a in summary.get("attempts") or [] if a["status"] == "RUNNING" and a["pid"]]
-        if live:
-            signal(live[-1], "STOP")
-            if not admitted or tasks_of(pipeline, run_id)[task].get("watermark_to"):
+        if live and live[-1]["attempt_id"] == stopped:
+            if not admitted or summary.get("watermark_to"):
                 return live[-1]
-            signal(live[-1], "CONT")
+            signal(live[-1], "CONT", "STOP")
+        elif live:
+            signal(live[-1], "STOP")
+            stopped = live[-1]["attempt_id"]
         elif summary.get("status") in ("SUCCESS", "SKIPPED", *ENDED_BADLY):
             raise CheckFailed(f"{pipeline} run {run_id}: {task} ended {summary['status']} before it could be held")
-        time.sleep(0.5)
+        else:
+            time.sleep(0.1)
     raise CheckFailed(f"{pipeline} run {run_id}: {task} did not start within {minutes} minutes")
+
+
+def reach(attempt: dict, line: str) -> None:
+    """Let a held process run, a twentieth of a second at a time, until its log holds ``line``.
+
+    The process writes to a pipe; the log is the copy its agent keeps until the attempt ends.
+    """
+    pid, log = attempt["pid"], f"/tmp/etl-craft-agent-{attempt['attempt_id']}-*/output"
+    done = run_in(attempt["host"], ["sh", "-c", f"until grep -q '{line}' {log}; do "
+                                    f"kill -CONT {pid} && sleep 0.05 && kill -STOP {pid} || exit 1; done"])
+    if done.returncode:
+        raise CheckFailed(f"attempt {attempt['attempt_id']} on {attempt['host']} ended before its log held "
+                          f"{line!r}: {done.stderr.strip()[-200:]}")
 
 
 def lost_then_success(pipeline: str, run_id: int, task: str) -> list[str]:
@@ -641,11 +747,6 @@ def await_alert(subject: str, since: datetime, minutes: int = 10) -> dict:
     raise CheckFailed(f"no Mailpit message with {subject!r} since {since:%H:%M:%SZ} within {minutes} minutes")
 
 
-def at(iso: str) -> str:
-    """A UTC timestamp literal every warehouse reads, as coverage_checks.at writes it."""
-    return f"TIMESTAMP '{datetime.fromisoformat(iso).astimezone(UTC):%Y-%m-%d %H:%M:%S.%f} UTC'"
-
-
 def dm_run(key: str, reason: str) -> tuple[int, dict]:
     run_id = start_run("SI_DM", key, reason)
     run = await_end("SI_DM", run_id)
@@ -660,7 +761,7 @@ def dm_matches(where: str) -> tuple[int, int]:
     row = warehouse(
         "SELECT count(*) AS keys, coalesce(sum(CASE WHEN n = 1 AND same = 1 THEN 1 ELSE 0 END), 0) AS once FROM ("
         f"SELECT count(d.source_id) AS n, max(CASE WHEN {same} THEN 1 ELSE 0 END) AS same "
-        "FROM warehouse.ods.interactions o LEFT JOIN warehouse.dm.customer_support_fact d "
+        "FROM support_insights.ods.interactions o LEFT JOIN support_insights.dm.customer_support_fact d "
         "ON d.source_id = o.source_id AND d.source_system_identifier = o.source_system_identifier "
         f"AND d.active_flag = 'Y' WHERE {where} GROUP BY o.source_id, o.source_system_identifier)")[0]
     return int(row["keys"]), int(row["once"])
@@ -668,7 +769,7 @@ def dm_matches(where: str) -> tuple[int, int]:
 
 def dm_doubled() -> int:
     return int(warehouse("SELECT count(*) AS n FROM (SELECT source_id, source_system_identifier "
-                     "FROM warehouse.dm.customer_support_fact WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"])
+                     "FROM support_insights.dm.customer_support_fact WHERE active_flag = 'Y' GROUP BY 1, 2 HAVING count(*) > 1)")[0]["n"])
 
 
 def fail_alpha(before: int) -> tuple[int, dict]:
@@ -676,13 +777,13 @@ def fail_alpha(before: int) -> tuple[int, dict]:
     pipeline = CLIENTS["alpha"]
     generate("alpha")
     stopped = datetime.now(UTC)
-    set_mongodb(False)
+    set_service("mongodb", False)
     try:
         run_id = start_run(pipeline, f"s8f-check4-{stopped:%Y%m%dT%H%M%SZ}", "S8.F check 4: MongoDB is stopped")
         failed = await_end(pipeline, run_id)
         alert = await_alert(f"{pipeline}: FAILURE · run {run_id}", stopped) if failed["status"] == "FAILED" else {}
     finally:
-        set_mongodb(True)
+        set_service("mongodb", True)
     if failed["status"] != "FAILED":
         raise CheckFailed(f"{pipeline} run {run_id} ended {failed['status']} with MongoDB stopped; expected FAILED")
     offset = int(cli("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")["offset_value"])
@@ -703,7 +804,9 @@ def check_recovery(since: datetime) -> dict:
     _, passed = dm_run(f"s8f-check4-before-{run_id}", "S8.F check 4: a window before the repair")
     cli("run", "--pipeline-code", pipeline, "--run-id", str(run_id), "--recover", "--request-key",
         f"s8f-check4-{run_id}", "--reason", "S8.F check 4: recover once MongoDB is back")
-    kill_host(hold(pipeline, run_id, "alpha_lnd_to_prs")["host"])
+    held = hold(pipeline, run_id, "alpha_lnd_to_prs")
+    reach(held, "merge closed and new versions")
+    kill_host(held["host"])
     run = await_end(pipeline, run_id)
     if run["status"] != "SUCCESS":
         raise CheckFailed(f"{pipeline} run {run_id} ended {run['status']} after recovery")
@@ -717,7 +820,7 @@ def check_recovery(since: datetime) -> dict:
     _, window = dm_run(f"s8f-check4-after-{run_id}", "S8.F check 4: the window after the repair")
     low, high = window["watermark_from"], window["watermark_to"]
     keys, once = dm_matches(f"o.source_pipeline_run_id = {run_id}")
-    outside = int(warehouse(f"SELECT count(*) AS n FROM warehouse.ods.interactions WHERE source_pipeline_run_id = {run_id} "
+    outside = int(warehouse(f"SELECT count(*) AS n FROM support_insights.ods.interactions WHERE source_pipeline_run_id = {run_id} "
                         f"AND NOT (update_date >= {at(low)} AND update_date < {at(high)})")[0]["n"])
     if low != passed["watermark_to"] or not keys or once != keys or outside:
         raise CheckFailed(f"repaired run {run_id}: {keys} ODS key(s), {once} once in the DM, {outside} stamped "
@@ -736,8 +839,9 @@ def hold_alpha_merge() -> tuple[int, dict, int]:
     try:
         generate("beta")
         beta = start_run(CLIENTS["beta"], f"s8f-check8-{stamp}", "S8.F check 8: Beta finishes while Alpha is held")
-        # Hold briefly: Trino abandons a query whose client stops polling for long.
-        if await_end(CLIENTS["beta"], beta, minutes=5)["status"] != "SUCCESS":
+        # Beta takes a minute or two, and over five on Databricks' smallest warehouse. Trino abandons
+        # a query whose client stops polling for long.
+        if await_end(CLIENTS["beta"], beta, minutes=15)["status"] != "SUCCESS":
             raise CheckFailed(f"{CLIENTS['beta']} run {beta} did not end SUCCESS")
     except BaseException:
         signal(held, "CONT")
@@ -814,11 +918,120 @@ def capacity(beta: int) -> tuple[dict, list[str]]:
     expected = SLOTS[RUNTIME]
     if slots != expected:
         problems.append(f"agent slots {slots}; expected {expected['ingestion']} ingestion and {expected['warehouse']} warehouse")
-    if peak >= 256 * 2**20:
-        problems.append(f"{host} peaked at {peak} bytes running Beta (max_parallel=2, max_items=4); expected under 256 MiB")
+    # DuckDB runs inside each task's process, and the clouds' drivers are large: with those of Trino and
+    # PostgreSQL this agent peaks at 150 to 190 MiB, with Snowflake's at 250 and Databricks' at 320.
+    budget = 256 if WAREHOUSE in ("trino_iceberg", "postgres") else 384
+    if peak >= budget * 2**20:
+        problems.append(f"{host} peaked at {peak} bytes running Beta (max_parallel=2, max_items=4); expected under {budget} MiB")
     if used > 13 * 1024:
         problems.append(f"the stack uses {used} MiB; expected about 13 GB or less")
     return {**{f"{pool}_slots": n for pool, n in slots.items()}, "beta_agent_peak_bytes": peak, "stack_mib": used}, problems
+
+
+def check_outage(since: datetime) -> dict:
+    """Check 10: the warehouse is away for two minutes, longer than a lease, while Alpha merges. Nobody steps
+    in, and the mart still gets each of Alpha's rows once. SI_DM runs too and opens its window meanwhile: the
+    window stops at the writer that is not yet confirmed stopped, and SI_DM's log names it."""
+    del since
+    pipeline, task, stamp = CLIENTS["alpha"], "alpha_lnd_to_prs", f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    reason = "S8.F check 10: the warehouse goes away"
+    offset = ("offset", "--pipeline-code", pipeline, "--task-code", "alpha_source_to_lnd")
+    quiet(clients=13, dm=45)
+    # An attempt that an earlier outage ended keeps its lock until the next one confirms that it stopped.
+    dm_run(f"s8f-check10-before-{stamp}", reason)
+    before = int(cli(*offset)["offset_value"])
+    generate("alpha")
+    alpha = start_run(pipeline, f"s8f-check10-{stamp}", reason)
+    held = [hold(pipeline, alpha, task)]
+
+    def bounds() -> str | None:
+        return tasks_of("SI_DM", dm, api_status("SI_DM", dm))["ods_to_dm"].get("watermark_to")
+
+    try:
+        # No run starts without its warehouse, so SI_DM's starts first; its process stops before it opens its window.
+        for turn in range(1, 6):
+            dm = start_run("SI_DM", f"s8f-check10-{turn}-{stamp}", reason)
+            held.append(hold("SI_DM", dm, "ods_to_dm"))
+            time.sleep(2)  # A window it asked for just before the stop is there by then.
+            if not bounds():
+                break
+            signal(held.pop(), "CONT")
+            await_end("SI_DM", dm)
+        else:
+            raise CheckFailed("SI_DM opened its window before its process could be stopped, five times")
+        set_warehouse(False)
+        signal(held.pop(0), "CONT")
+        time.sleep(120)
+        # A driver may also just wait for its warehouse: then the writer still runs.
+        ended = [a["attempt_id"] for a in attempts(pipeline, alpha, task) if a["status"] in ENDED_BADLY]
+        signal(held.pop(), "CONT")
+        deadline = time.monotonic() + 300
+        while not bounds() and time.monotonic() < deadline:
+            time.sleep(1)
+    finally:
+        set_warehouse(True)
+        for attempt in held:
+            signal(attempt, "CONT")
+    problems = []
+    status = await_end("SI_DM", dm)["status"]
+    logs = [subprocess.run([*shlex.split(os.environ["ETL_CRAFT_CLI"]), "logs", "--attempt-id", str(a["attempt_id"])],
+                           capture_output=True, text=True).stdout for a in attempts("SI_DM", dm, "ods_to_dm")]
+    named = {int(a) for a in re.findall(r"held back by ended source attempt (\d+)", "".join(logs))}
+    # Alpha's own run loads the batch if it rode the outage out, and otherwise its next scheduled one.
+    run = await_end(pipeline, alpha)
+    first, tries = run["status"], attempts(pipeline, alpha, task)
+    writers = {a["attempt_id"] for a in tries if a["status"] in ENDED_BADLY}
+    if status != "SUCCESS" or (ended and not named) or not named.issubset(writers):
+        problems.append(f"SI_DM run {dm} ended {status} and named {sorted(named) or 'no attempt'} as holding its window; "
+                        f"expected SUCCESS, and one of {ended} if any")
+    for _ in range(2):
+        if run["status"] != "SUCCESS":
+            run = await_run(pipeline, datetime.fromisoformat(run["end_date"]))
+    if run["status"] != "SUCCESS":
+        raise CheckFailed("; ".join([*problems, f"{pipeline} run {run['pipeline_run_id']} ended {run['status']}; "
+                                     "expected the warehouse's return to be enough"]))
+    loaded = run["pipeline_run_id"]
+    counts = reconcile("alpha", loaded)
+    expected = int(cli(*offset)["offset_value"]) - before
+    if counts["landed"] != expected:
+        problems.append(f"{pipeline} run {loaded} landed {counts['landed']} row(s) of {expected}; expected all")
+    dm_run(f"s8f-check10-after-{stamp}", reason)
+    keys, once = dm_matches(f"o.source_pipeline_run_id = {loaded}")
+    if not keys or once != keys:
+        problems.append(f"{once} of the {keys} ODS key(s) of run {loaded} have one active DM row with their values; expected all")
+    loose = [a["attempt_id"] for a in attempts(pipeline, alpha, task) if a["status"] in ENDED_BADLY
+             and not (a["process_evidence_kind"] and a["query_evidence_kind"])]
+    if loose:
+        problems.append(f"attempts {loose} of {pipeline} run {alpha} are not confirmed stopped, process and queries")
+    if problems:
+        raise CheckFailed("; ".join(problems))
+    return {"run": alpha, "ended": first, "tries": len(tries), "loaded_by_run": loaded, **counts, "dm_keys": keys,
+            "window_held_by": len(named)}
+
+
+def check_next_run(since: datetime) -> dict:
+    """Check 4, with the next run instead of a recovery: Alpha's run is stopped right after its history merge.
+    The next one reads the same documents, finds them merged already, and still takes every one to ODS."""
+    del since
+    pipeline, stamp = CLIENTS["alpha"], f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    reason = "S8.F check 4: a run that ends after its history merge"
+    quiet(clients=13, dm=0)
+    generate("alpha")
+    stopped = start_run(pipeline, f"s8f-check4-stopped-{stamp}", reason)
+    hold(pipeline, stopped, "alpha_prs_to_cdc")
+    cli("stop", "--pipeline-code", pipeline, "--run-id", str(stopped), "--reason", reason)
+    ended = await_end(pipeline, stopped)["status"]
+    merge = tasks_of(pipeline, stopped)["alpha_lnd_to_prs"]
+    merged = (merge["insert_count"] or 0) + (merge["update_count"] or 0)
+    run_id = start_run(pipeline, f"s8f-check4-next-{stamp}", reason)
+    if (status := await_end(pipeline, run_id)["status"]) != "SUCCESS":
+        raise CheckFailed(f"{pipeline} run {run_id} ended {status} after run {stopped} was stopped")
+    counts = reconcile("alpha", run_id)
+    if ended not in ENDED_BADLY or not merged or counts["left_behind"] != merged or counts["inserted"] + counts["updated"]:
+        raise CheckFailed(f"{pipeline} run {stopped} ended {ended} after it merged {merged} key(s); run {run_id} merged "
+                          f"{counts['inserted'] + counts['updated']} and found {counts['left_behind']} that were left behind; "
+                          "expected a stopped run, and all its keys left to the next one")
+    return {"stopped_run": stopped, **counts}
 
 
 CHECKS: dict[str, Callable[[datetime], dict]] = {
@@ -830,11 +1043,17 @@ CHECKS: dict[str, Callable[[datetime], dict]] = {
     "s8f-partitions": check_partitions,
     "s8f-events": check_events,
     "s8f-recovery": check_recovery,
+    "s8f-next-run": check_next_run,
     "s8f-window": check_window,
+    # DuckDB is a file inside each task's process: it cannot go away.
+    **({} if WAREHOUSE == "duckdb" else {"s8f-outage": check_outage}),
 }
 
 
 PROD_CHECKS = ("s8f-runs", "s8f-views")
+# This reads the audit tables inside the warehouse: ci/warehouse-run.sh runs it last on Databricks,
+# once the Engine DB is on its Lakebase.
+AUDIT_CHECKS = {"s8f-views"}
 
 
 def main() -> int:
@@ -843,8 +1062,11 @@ def main() -> int:
     parser.add_argument("--since", required=True, type=datetime.fromisoformat)
     parser.add_argument("--target", choices=("prod", "disposable"), default="prod")
     parser.add_argument("--check", action="append", choices=sorted(CHECKS))
+    parser.add_argument("--audit", choices=("only", "skip"))
     args = parser.parse_args()
     checks = args.check or (PROD_CHECKS if args.target == "prod" else list(CHECKS))
+    if args.audit:
+        checks = [name for name in checks if (name in AUDIT_CHECKS) == (args.audit == "only")]
     refused = [name for name in checks if name not in PROD_CHECKS]
     if args.target == "prod" and refused:
         parser.error(

@@ -1,10 +1,12 @@
-FROM ghcr.io/astral-sh/uv:0.12.17@sha256:10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc AS uv
-FROM python:3.11-slim-bookworm@sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd
+FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
 COPY --from=uv /uv /tmp/uv
 COPY --from=candidate / /tmp/candidate/
 ARG EXTRAS
 RUN /tmp/uv venv /opt/etl-craft && set -- /tmp/candidate/*.whl && test "$#" -eq 1 && \
     /tmp/uv pip install --python /opt/etl-craft/bin/python --no-cache "etl-craft[${EXTRAS}] @ file://$1" && \
+    python -m pip uninstall --yes setuptools wheel pip && \
+    rm -rf /usr/local/lib/python3.11/ensurepip/_bundled && \
     rm -rf /tmp/uv /tmp/candidate && groupadd --gid 10001 craft && \
     useradd --uid 10001 --gid craft --home-dir /state craft && \
     install -d -o 10001 -g 10001 /project /state

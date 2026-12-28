@@ -1,5 +1,5 @@
 PIPELINE_CODE,TASK_CODE,BUSINESS_RULE_NAME,SEQUENCE_NUMBER,BUSINESS_RULE_TYPE,BUSINESS_RULE_LEVEL,BUSINESS_RULE_KEY_COLUMN,CATALOG_NAME,SCHEMA_NAME,TABLE_NAME,BUSINESS_RULE_SQL,ACTIVE_FLAG
-SI_CLIENT_ALPHA,alpha_rules,alpha invalid_identity,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_ALPHA,alpha_rules,alpha invalid_identity,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -17,12 +17,12 @@ WHERE
                 is_active
         )
     )",Y
-SI_CLIENT_ALPHA,alpha_rules,alpha negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_ALPHA,alpha_rules,alpha negative_duration,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     t.load_source = 'ALPHA' AND (t.handle_time < 0 OR t.work_time < 0)",Y
-SI_CLIENT_ALPHA,alpha_rules,alpha invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_ALPHA,alpha_rules,alpha invalid_rating,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 LEFT JOIN cdc.client_alpha_cs_data AS c
@@ -35,7 +35,7 @@ WHERE
             TRIM(c.rating) <> '' AND t.customer_rating IS NULL
         )
     )",Y
-SI_CLIENT_ALPHA,alpha_rules,alpha missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_ALPHA,alpha_rules,alpha missing_fields,1,INCOMPLETE,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -54,14 +54,14 @@ WHERE
         OR solution_type IS NULL
         OR customer_rating IS NULL
     )",Y
-SI_CLIENT_ALPHA,alpha_rules,alpha transferred,1,REPORT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_ALPHA,alpha_rules,alpha transferred,1,REPORT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     load_source = 'ALPHA' AND (
         interaction_status = 'TRANSFERRED'
     )",Y
-SI_CLIENT_BETA,beta_rules,beta invalid_identity,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta invalid_identity,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -79,17 +79,17 @@ WHERE
                 is_active
         )
     )",Y
-SI_CLIENT_BETA,beta_rules,beta negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta negative_duration,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     t.load_source = 'BETA' AND (t.handle_time < 0 OR t.work_time < 0)",Y
-SI_CLIENT_BETA,beta_rules,beta invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta invalid_rating,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     t.load_source = 'BETA' AND t.customer_rating NOT BETWEEN 1 AND 5",Y
-SI_CLIENT_BETA,beta_rules,beta missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta missing_fields,1,INCOMPLETE,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -108,14 +108,14 @@ WHERE
         OR solution_type IS NULL
         OR customer_rating IS NULL
     )",Y
-SI_CLIENT_BETA,beta_rules,beta transferred,1,REPORT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta transferred,1,REPORT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     load_source = 'BETA' AND (
         interaction_status = 'TRANSFERRED'
     )",Y
-SI_CLIENT_GAMMA,gamma_rules,gamma invalid_identity,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_GAMMA,gamma_rules,gamma invalid_identity,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -133,12 +133,12 @@ WHERE
                 is_active
         )
     )",Y
-SI_CLIENT_GAMMA,gamma_rules,gamma negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_GAMMA,gamma_rules,gamma negative_duration,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     t.load_source = 'GAMMA' AND (t.handle_time < 0 OR t.work_time < 0)",Y
-SI_CLIENT_GAMMA,gamma_rules,gamma invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_GAMMA,gamma_rules,gamma invalid_rating,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 LEFT JOIN cdc.client_gamma_cs_data AS c
@@ -152,7 +152,7 @@ WHERE
             AND c.rating NOT IN ('WORST', 'BAD', 'NEUTRAL', 'GOOD', 'BEST')
         )
     )",Y
-SI_CLIENT_GAMMA,gamma_rules,gamma missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_GAMMA,gamma_rules,gamma missing_fields,1,INCOMPLETE,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -171,14 +171,14 @@ WHERE
         OR solution_type IS NULL
         OR customer_rating IS NULL
     )",Y
-SI_CLIENT_GAMMA,gamma_rules,gamma transferred,1,REPORT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_GAMMA,gamma_rules,gamma transferred,1,REPORT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     load_source = 'GAMMA' AND (
         interaction_status = 'TRANSFERRED'
     )",Y
-SI_STEWARD_BUSINESS,steward_rules,steward invalid_identity,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_STEWARD_BUSINESS,steward_rules,steward invalid_identity,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -195,14 +195,14 @@ WHERE
                 is_active
         )
     )",Y
-SI_STEWARD_BUSINESS,steward_rules,steward negative_duration,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_STEWARD_BUSINESS,steward_rules,steward negative_duration,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     load_source = 'STEWARD' AND (
         handle_time < 0 OR work_time < 0
     )",Y
-SI_STEWARD_BUSINESS,steward_rules,steward invalid_rating,1,REJECT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_STEWARD_BUSINESS,steward_rules,steward invalid_rating,1,REJECT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -210,7 +210,7 @@ WHERE
     AND (
         NOT customer_rating IS NULL AND NOT customer_rating BETWEEN 1 AND 5
     )",Y
-SI_STEWARD_BUSINESS,steward_rules,steward missing_fields,1,INCOMPLETE,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_STEWARD_BUSINESS,steward_rules,steward missing_fields,1,INCOMPLETE,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
@@ -229,34 +229,34 @@ WHERE
         OR solution_type IS NULL
         OR customer_rating IS NULL
     )",Y
-SI_STEWARD_BUSINESS,steward_rules,steward transferred,1,REPORT,ROW,row_id,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_STEWARD_BUSINESS,steward_rules,steward transferred,1,REPORT,ROW,row_id,support_insights,pre_ods,customer_support_stage,"SELECT
     t.row_id
 FROM $$rows_in_scope AS t
 WHERE
     load_source = 'STEWARD' AND (
         interaction_status = 'TRANSFERRED'
     )",Y
-SI_CLIENT_BETA,beta_rules,beta negative_spike,2,REJECT,TABLE,,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta negative_spike,2,REJECT,TABLE,,support_insights,pre_ods,customer_support_stage,"SELECT
     CASE
         WHEN COUNT(*) >= 5
         AND 2 * SUM(CASE WHEN t.handle_time < 0 OR t.work_time < 0 THEN 1 ELSE 0 END) > COUNT(*)
         THEN 'N'
         ELSE 'Y'
     END AS PASSED,
-    CAST(SUM(CASE WHEN t.handle_time < 0 OR t.work_time < 0 THEN 1 ELSE 0 END) AS VARCHAR)
-    || ' of ' || CAST(COUNT(*) AS VARCHAR) AS OBSERVED,
+    CAST(SUM(CASE WHEN t.handle_time < 0 OR t.work_time < 0 THEN 1 ELSE 0 END) AS VARCHAR(40))
+    || ' of ' || CAST(COUNT(*) AS VARCHAR(40)) AS OBSERVED,
     'Rows with a negative duration; a batch of five or more rows fails when over half have one' AS DETAIL
 FROM $$rows_in_scope AS t
 WHERE
     t.load_source = 'BETA'",Y
-SI_CLIENT_BETA,beta_rules,beta transferred_share,2,REPORT,TABLE,,warehouse,pre_ods,customer_support_stage,"SELECT
+SI_CLIENT_BETA,beta_rules,beta transferred_share,2,REPORT,TABLE,,support_insights,pre_ods,customer_support_stage,"SELECT
     CASE
         WHEN 4 * SUM(CASE WHEN i.interaction_status = 'TRANSFERRED' THEN 1 ELSE 0 END) <= COUNT(*)
         THEN 'Y'
         ELSE 'N'
     END AS PASSED,
-    CAST(SUM(CASE WHEN i.interaction_status = 'TRANSFERRED' THEN 1 ELSE 0 END) AS VARCHAR)
-    || ' of ' || CAST(COUNT(*) AS VARCHAR) AS OBSERVED,
+    CAST(SUM(CASE WHEN i.interaction_status = 'TRANSFERRED' THEN 1 ELSE 0 END) AS VARCHAR(40))
+    || ' of ' || CAST(COUNT(*) AS VARCHAR(40)) AS OBSERVED,
     'Transferred Beta interactions in ODS; reported when over a quarter' AS DETAIL
 FROM ods.interactions AS i
 WHERE

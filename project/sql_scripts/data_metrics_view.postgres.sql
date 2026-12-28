@@ -103,7 +103,7 @@ WITH pipelines AS (
     JOIN aud_mirror.aud_task_run_log AS t
         ON t.task_run_id = l.task_run_id
     WHERE r.status = 'REJECT'
-        AND r.target_catalog_name = 'warehouse'
+        AND r.target_catalog_name = 'support_insights'
         AND r.target_schema_name = 'pre_ods'
         AND r.target_table_name = 'customer_support_stage'
     GROUP BY t.pipeline_run_id

@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: minio-gamma
-        image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+        image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
         resources:
           requests:
             cpu: 20m
@@ -97,7 +97,7 @@ spec:
     spec:
       containers:
       - name: minio-lake
-        image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+        image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
         resources:
           requests:
             cpu: 20m
@@ -170,7 +170,7 @@ spec:
     spec:
       containers:
       - name: mongodb
-        image: mongo:8.0.16
+        image: mongo:8.0.40
         resources:
           requests:
             cpu: 20m
@@ -237,7 +237,7 @@ spec:
     spec:
       containers:
       - name: kafka
-        image: apache/kafka:4.1.1
+        image: apache/kafka:4.2.2
         resources:
           requests:
             cpu: 20m
@@ -453,7 +453,7 @@ data:
     -XX:+ExitOnOutOfMemoryError
 
     '
-  warehouse.properties: '# Trino''s Iceberg connector, reading the local REST catalog
+  support_insights.properties: '# Trino''s Iceberg connector, reading the local REST catalog
     and storing data in MinIO.
 
     connector.name=iceberg
@@ -489,11 +489,11 @@ data:
     security.config-file=/etc/trino/rules.json
 
     '
-  rules.json: '{"catalogs": [{"user": "gamma_signal", "catalog": "warehouse", "allow":
+  rules.json: '{"catalogs": [{"user": "gamma_signal", "catalog": "support_insights", "allow":
     "all"}, {"user": ".*", "allow": "all"}], "schemas": [{"user": "gamma_signal",
-    "catalog": "warehouse", "schema": "lnd", "owner": false}, {"user": "gamma_signal",
+    "catalog": "support_insights", "schema": "lnd", "owner": false}, {"user": "gamma_signal",
     "owner": false}, {"user": ".*", "owner": true}], "tables": [{"user": "gamma_signal",
-    "catalog": "warehouse", "schema": "lnd", "table": "gamma_object_events", "privileges":
+    "catalog": "support_insights", "schema": "lnd", "table": "gamma_object_events", "privileges":
     ["INSERT"]}, {"user": "gamma_signal", "privileges": []}, {"user": ".*", "privileges":
     ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]}], "procedures":
     [{"user": "etl_craft", "catalog": "system", "schema": "runtime", "procedure": "kill_query",
@@ -547,8 +547,8 @@ spec:
             path: node.properties
           - key: jvm.config
             path: jvm.config
-          - key: warehouse.properties
-            path: catalog/warehouse.properties
+          - key: support_insights.properties
+            path: catalog/support_insights.properties
           - key: access-control.properties
             path: access-control.properties
           - key: rules.json

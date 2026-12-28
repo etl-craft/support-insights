@@ -1,0 +1,10 @@
+OPTIMIZE dwh.ds_agents;
+VACUUM dwh.ds_agents;
+OPTIMIZE dwh.ds_customer_types;
+VACUUM dwh.ds_customer_types;
+OPTIMIZE dwh.ds_support_areas;
+VACUUM dwh.ds_support_areas;
+OPTIMIZE dwh.ds_sources;
+VACUUM dwh.ds_sources;
+OPTIMIZE dwh.info_data_dictionary;
+VACUUM dwh.info_data_dictionary;

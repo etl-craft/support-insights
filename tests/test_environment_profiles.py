@@ -46,7 +46,7 @@ def test_connector_refuses_invalid_selection(monkeypatch, capsys, role, value, p
 def test_selected_profile_resolves_connections_stores_and_catalog(monkeypatch, profile):
     monkeypatch.setenv("ETL_CRAFT_PROFILE", profile)
     db = "etl_craft" if profile == "prod" else f"etl_craft_{profile}"
-    catalog = "warehouse" if profile == "prod" else f"warehouse_{profile}"
+    catalog = "support_insights" if profile == "prod" else f"support_insights_{profile}"
     suffix = "" if profile == "prod" else f"-{profile}"
     monkeypatch.setenv("ENGINE_JDBC_URL", "jdbc:postgresql://engine.example.test/fallback")
     monkeypatch.setenv(
@@ -75,7 +75,7 @@ def test_selected_profile_resolves_connections_stores_and_catalog(monkeypatch, p
     assert store.access_key_id == f"LAKE_{profile.upper()}_ACCESS_KEY_ID"
     assert store.secret_access_key == f"LAKE_{profile.upper()}_SECRET_ACCESS_KEY"
     assert config.email.from_address == f"etl-craft-{profile}@example.test"
-    assert config.docs_site.show_definition
+    assert config.docs_site.show_code and config.docs_site.show_ddl
     assert config.cloning.enabled == (profile in {"sit", "prod"})
     assert config.retention.run_history_days == dict(zip(PROFILES, (3, 7, 14, 90)))[profile]
     assert (

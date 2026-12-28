@@ -19,7 +19,7 @@ class DMRows(unittest.TestCase):
         inputs = json.loads(Path(os.environ["SI_DM_INPUTS"]).read_text())
         seeds = {}
         for table in ("agents", "support_areas", "customer_types"):
-            with (ROOT / "project/seeds/warehouse/ds" / table / "data.csv").open() as stream:
+            with (ROOT / "project/seeds/support_insights/ds" / table / "data.csv").open() as stream:
                 seeds[table] = list(csv.DictReader(stream, delimiter="|"))
         for table, paths in inputs.get("reference_overrides", {}).items():
             key = {

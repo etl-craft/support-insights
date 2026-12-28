@@ -42,7 +42,10 @@ class FullRefreshSql(unittest.TestCase):
         self.assertTrue(filtered)
         for path in filtered:
             task = scripts[path.name]
-            self.assertEqual(parameters.get((*task, "PIPELINE_RUN_ID_FILTER")), "true", path.name)
+            # A client's failed run leaves its rows in the history, so the next run reads them there.
+            history = re.fullmatch(r"(alpha|beta|gamma)_prs_to_cdc", task[1])
+            expected = "SINCE_LAST_SUCCESS" if history else "true"
+            self.assertEqual(parameters.get((*task, "PIPELINE_RUN_ID_FILTER")), expected, path.name)
             if not PLAIN_TOKEN.search(path.read_text()):
                 substitution = parameters.get((*task, "PIPELINE_RUN_ID_SUBSTITUTION"), "false")
                 self.assertEqual(substitution, "false", path.name)

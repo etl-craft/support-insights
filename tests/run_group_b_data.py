@@ -17,7 +17,7 @@ from runtime import warehouse  # noqa: E402
 from operations_checks import deliver  # noqa: E402
 
 PIPELINE = "SI_S8H_TRANSACTIONS"
-TABLE = "warehouse.lnd.transactions"
+TABLE = "support_insights.lnd.transactions"
 TASK = "load_transactions"
 
 
@@ -193,7 +193,7 @@ def late_publication(reason):
 def late_versions():
     rows = warehouse(
         "SELECT CAST(CAST(interaction_date AS DATE) AS VARCHAR) AS event_day, active_flag "
-        "FROM warehouse.dm.customer_support_fact "
+        "FROM support_insights.dm.customer_support_fact "
         "WHERE source_id = 1 AND source_system_identifier = 'CLIENT_ALPHA-90023' "
         "ORDER BY event_day, active_flag"
     )

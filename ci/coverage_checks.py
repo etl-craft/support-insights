@@ -1,10 +1,10 @@
 """S8.H read-only coverage checks against the running demo. Each writes RESULTS/scenarios/<id>.json.
 
-    coverage_checks.py RESULTS [--since ISO_UTC] [--check ID ...]
+    coverage_checks.py RESULTS [--since ISO_UTC] [--check ID ...] [--audit only|skip]
 
 Every check only reads: the CLI's JSON through ``ETL_CRAFT_CLI`` (as in acceptance.py), the
-Engine DB through its ``aud_mirror`` clone and the warehouse through ``runtime.warehouse``, and
-the platform through ``runtime``. They run on PROD and on a disposable deployment alike. Each one proves a row
+audit tables through ``runtime.audit``, the warehouse through ``runtime.warehouse``, and the
+platform through ``runtime``. They run on PROD and on a disposable deployment alike. Each one proves a row
 of the README's feature-to-scenario coverage matrix from the demo's own runs and config; a
 check that fails records outcome ``failed`` with its reason, and the command exits 1 after all
 ran. ``--since`` (default: 24 hours ago) bounds the runs judged.
@@ -23,11 +23,10 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from acceptance import ROOT, CheckFailed, await_mirror, cli
-from runtime import agent_pools, role_images, warehouse
+from acceptance import ROOT, CheckFailed, await_audit, cli
+from runtime import AUDIT, INFORMATION_SCHEMA, agent_pools, at, audit, role_images, warehouse
 
 CONFIG = ROOT / "project" / "config"
-MIRROR = "warehouse.aud_mirror"
 OUTCOMES = "SUCCESS|FAILURE|FAILED|COMPLETED|HAS_DATA|SKIPPED|NO_DATA"
 CONDITION = re.compile(rf"(?<![\w.])(\w+)\.({OUTCOMES})(?![\w.])")
 
@@ -67,18 +66,14 @@ def tasks_of_action() -> dict[str, set[tuple[str, str]]]:
     return found
 
 
-def mirror_tasks() -> dict[int, tuple[str, str]]:
-    """Each task id's (pipeline code, task code), from the cloned config history."""
-    found = warehouse(
-        f"SELECT t.task_id, p.pipeline_code, t.task_code FROM {MIRROR}.aud_cfg_tasks_history t "
-        f"JOIN {MIRROR}.aud_cfg_pipelines_history p ON p.pipeline_id = t.pipeline_id "
+def audited_tasks() -> dict[int, tuple[str, str]]:
+    """Each task id's (pipeline code, task code), from the config history."""
+    found = audit(
+        f"SELECT t.task_id, p.pipeline_code, t.task_code FROM {AUDIT}.aud_cfg_tasks_history t "
+        f"JOIN {AUDIT}.aud_cfg_pipelines_history p ON p.pipeline_id = t.pipeline_id "
         "AND p.current_flag = 'Y' WHERE t.current_flag = 'Y'"
     )
     return {int(row["task_id"]): (row["pipeline_code"], row["task_code"]) for row in found}
-
-
-def at(moment: datetime) -> str:
-    return f"TIMESTAMP '{moment.astimezone(UTC):%Y-%m-%d %H:%M:%S} UTC'"
 
 
 def history(pipeline: str, limit: int = 100) -> list[dict]:
@@ -134,9 +129,9 @@ def check_bearer(since: datetime) -> dict:
 
 def check_sql_actions(since: datetime) -> dict:
     """SQL actions: every action the project declares has succeeded on each of its tasks' targets."""
-    names = mirror_tasks()
+    names = audited_tasks()
     succeeded = Counter()
-    for row in warehouse(f"SELECT task_id, count(*) AS n FROM {MIRROR}.aud_task_run_log WHERE status = 'SUCCESS' GROUP BY task_id"):
+    for row in audit(f"SELECT task_id, count(*) AS n FROM {AUDIT}.aud_task_run_log WHERE status = 'SUCCESS' GROUP BY task_id"):
         task = names.get(int(row["task_id"]))
         if task:
             succeeded[task] += int(row["n"])
@@ -157,8 +152,8 @@ def check_setup_columns(since: datetime) -> dict:
     for row in rows("columns.csv"):
         declared[f"{row['CATALOG_NAME']}.{row['SCHEMA_NAME']}.{row['TABLE_NAME']}"].add(row["COLUMN_NAME"].lower())
     found: dict[str, set[str]] = defaultdict(set)
-    for row in warehouse("SELECT table_schema, table_name, column_name FROM warehouse.information_schema.columns"):
-        found[f"warehouse.{row['table_schema']}.{row['table_name']}"].add(row["column_name"].lower())
+    for row in warehouse(f"SELECT table_schema, table_name, column_name FROM {INFORMATION_SCHEMA}.columns"):
+        found[f"support_insights.{row['table_schema']}.{row['table_name']}".lower()].add(row["column_name"].lower())
     targets = targets_by_action()["SETUP_TABLE"]
     short = {target: sorted(declared[target] - found[target]) for target in targets if declared[target] - found[target]}
     if short:
@@ -272,9 +267,10 @@ def check_images(since: datetime) -> dict:
 
 def check_bundles(since: datetime) -> dict:
     """Bundle pinning: every run since the start is pinned to a published bundle of this project."""
-    found = warehouse(
-        f"SELECT r.pipeline_run_id, r.bundle_id, b.bundle_id AS published FROM {MIRROR}.aud_pipelines_run_log r "
-        f"LEFT JOIN {MIRROR}.aud_project_bundles b ON b.bundle_id = r.bundle_id WHERE r.start_date >= {at(since)}"
+    found = audit(
+        f"SELECT r.pipeline_run_id, r.bundle_id, b.bundle_id AS published FROM {AUDIT}.aud_pipelines_run_log r "
+        f"LEFT JOIN {AUDIT}.aud_project_bundles b ON b.bundle_id = r.bundle_id "
+        f"WHERE r.start_date >= {at(since, in_audit=True)}"
     )
     unpinned = [row["pipeline_run_id"] for row in found if not row["published"]]
     if not found or unpinned:
@@ -284,9 +280,9 @@ def check_bundles(since: datetime) -> dict:
 
 def check_config_history(since: datetime) -> dict:
     """Configuration files and history: deploy holds every config task by key, each change with its actor."""
-    current = set(mirror_tasks().values())
+    current = set(audited_tasks().values())
     declared = {(row["PIPELINE_CODE"], row["TASK_CODE"]) for row in rows("tasks.csv")}
-    unattributed = warehouse(f"SELECT count(*) AS n FROM {MIRROR}.aud_cfg_tasks_history WHERE actor IS NULL OR actor_kind IS NULL")
+    unattributed = audit(f"SELECT count(*) AS n FROM {AUDIT}.aud_cfg_tasks_history WHERE actor IS NULL OR actor_kind IS NULL")
     missing = sorted(declared - current)
     if missing or int(unattributed[0]["n"]):
         raise CheckFailed(f"config tasks missing from the Engine DB: {missing}; unattributed changes: {unattributed[0]['n']}")
@@ -294,14 +290,16 @@ def check_config_history(since: datetime) -> dict:
 
 
 def check_mirror(since: datetime) -> dict:
-    """Audit cloning: the newest ended SI_DM run reaches the mirror with the status the API reports."""
+    """Audit tables in the warehouse, cloned or shared by the platform: the newest ended SI_DM run is
+    there with the status the API reports."""
     run = next((run for run in history("SI_DM") if run["end_date"]), None)
     if run is None:
-        raise CheckFailed("SI_DM: no ended run to compare with the mirror")
-    copied = await_mirror(
-        f"SELECT status FROM {MIRROR}.aud_pipelines_run_log WHERE pipeline_run_id = {int(run['pipeline_run_id'])}",
+        raise CheckFailed("SI_DM: no ended run to compare with the warehouse")
+    copied = await_audit(
+        f"SELECT status FROM support_insights.aud_mirror.aud_pipelines_run_log WHERE pipeline_run_id = {int(run['pipeline_run_id'])}",
         lambda found: len(found) == 1 and found[0]["status"] == run["status"],
         f"SI_DM run {run['pipeline_run_id']} as {run['status']}",
+        read=warehouse,
     )
     return {"runs_compared": len(copied)}
 
@@ -328,16 +326,16 @@ def check_python_offsets(since: datetime) -> dict:
     """Python task contracts and offsets: ingestion successes report counts and keep a typed offset."""
     params = parameters()
     ingestion = {key for key, values in params.items() if values.get("SCRIPT_KIND") == "INGESTION"}
-    names = mirror_tasks()
+    names = audited_tasks()
     ids = [task_id for task_id, key in names.items() if key in ingestion]
     if not ids:
         raise CheckFailed("no ingestion task in the Engine DB")
     listed = ", ".join(str(task_id) for task_id in ids)
-    uncounted = warehouse(
-        f"SELECT count(*) AS n FROM {MIRROR}.aud_task_run_log WHERE task_id IN ({listed}) "
-        f"AND status = 'SUCCESS' AND start_date >= {at(since)} AND source_count IS NULL"
+    uncounted = audit(
+        f"SELECT count(*) AS n FROM {AUDIT}.aud_task_run_log WHERE task_id IN ({listed}) "
+        f"AND status = 'SUCCESS' AND start_date >= {at(since, in_audit=True)} AND source_count IS NULL"
     )
-    offsets = warehouse(f"SELECT task_id, offset_type, offset_value FROM {MIRROR}.aud_task_offset_tracker WHERE task_id IN ({listed})")
+    offsets = audit(f"SELECT task_id, offset_type, offset_value FROM {AUDIT}.aud_task_offset_tracker WHERE task_id IN ({listed})")
     untyped = [row["task_id"] for row in offsets if not row["offset_type"] or row["offset_value"] is None]
     if int(uncounted[0]["n"]) or not offsets or untyped:
         raise CheckFailed(f"ingestion successes without a count: {uncounted[0]['n']}; offsets {len(offsets)}, untyped {untyped}")
@@ -364,16 +362,25 @@ CHECKS: dict[str, Callable[[datetime], dict]] = {
 }
 
 
+# These read the audit tables and nothing that changes: ci/warehouse-run.sh runs them last on
+# Databricks, once the Engine DB is on its Lakebase.
+AUDIT_CHECKS = {"s8h-sql-actions", "s8h-bundles", "s8h-config-history", "s8h-mirror", "s8h-python-offsets"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("results", type=Path)
     parser.add_argument("--since", type=datetime.fromisoformat, default=datetime.now(UTC) - timedelta(hours=24))
     parser.add_argument("--check", action="append", choices=sorted(CHECKS))
+    parser.add_argument("--audit", choices=("only", "skip"))
     args = parser.parse_args()
     folder = args.results / "scenarios"
     folder.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for name in args.check or list(CHECKS):
+    checks = args.check or list(CHECKS)
+    if args.audit:
+        checks = [name for name in checks if (name in AUDIT_CHECKS) == (args.audit == "only")]
+    for name in checks:
         try:
             result = {"outcome": "passed", "counts": CHECKS[name](args.since)}
         except CheckFailed as error:

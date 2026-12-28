@@ -14,9 +14,11 @@ fi
 mkdir -p "$work"
 # Every SQL line fits in 100 characters; only a lone string literal may run longer.
 (cd "$root" && python3 ci/sql_layout.py check)
-EXTRAS=duckdb "$root/ci/install.sh" "$work"
+EXTRAS=duckdb,ui,excel "$root/ci/install.sh" "$work"
+uv pip install --quiet --python "$work/venv/bin/python" pytest pytest-xdist httpx2 \
+  -r "$root/generators/requirements.txt"
 PATH="$work/venv/bin:$PATH"
-(cd "$root" && python -m unittest discover -s tests -p test_portable_sql.py)
+(cd "$root" && pytest -q -n 2 tests/)
 
 # A scratch copy: the project's own files, with this job's connector in place of the deployment's.
 rm -rf "$work/project"
@@ -53,7 +55,7 @@ import sys
 
 import duckdb
 
-connection = duckdb.connect("warehouse.duckdb")
+connection = duckdb.connect("support_insights.duckdb")
 connection.execute(open(sys.argv[1]).read())
 connection.close()
 PY

@@ -5,5 +5,5 @@ SELECT event_key AS event_key,
     etag AS etag,
     max(size) AS size,
     max(event_time) AS event_time
-FROM warehouse.lnd.gamma_object_events
+FROM support_insights.lnd.gamma_object_events
 GROUP BY event_key, object_key, etag;

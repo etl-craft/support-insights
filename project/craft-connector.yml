@@ -85,43 +85,52 @@ Warehouse:
   Name: Trino  # value
   Table_format: ICEBERG  # value
   dev:
-    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_dev/aud_mirror?http_scheme=https  # value
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/support_insights_dev/aud_mirror?http_scheme=https  # value
     Schema: aud_mirror  # value
     User: si_dev  # value
     Auth_mode: PASSWORD  # value
     Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_DEV_SECRET
   sit:
-    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_sit/aud_mirror?http_scheme=https  # value
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/support_insights_sit/aud_mirror?http_scheme=https  # value
     Schema: aud_mirror  # value
     User: si_sit  # value
     Auth_mode: PASSWORD  # value
     Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_SIT_SECRET
   uat:
-    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/warehouse_uat/aud_mirror?http_scheme=https  # value
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8443/support_insights_uat/aud_mirror?http_scheme=https  # value
     Schema: aud_mirror  # value
     User: si_uat  # value
     Auth_mode: PASSWORD  # value
     Secret: WAREHOUSE_SECRET  # variable — set WAREHOUSE_UAT_SECRET
   prod:
     # The resident demo keeps its current service until the separately approved TLS/PASSWORD cutover.
-    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8080/warehouse/aud_mirror  # value
+    Jdbc_url: jdbc:trino://trino.default.svc.cluster.local:8080/support_insights/aud_mirror  # value
     Schema: aud_mirror  # value
     User: etl_craft  # value
     Auth_mode: NONE  # value
 Cloning:
   Every_minutes: 1440  # value
+  # Only what the views and the acceptance checks read.
+  Scope:
+  - AUD_BUSINESS_RULES_RESULTS  # value
+  - AUD_BUSINESS_RULES_RUN_LOG  # value
+  - AUD_CFG_PIPELINES_HISTORY  # value
+  - AUD_CFG_TASKS_HISTORY  # value
+  - AUD_EVENT_KEYS  # value
+  - AUD_PIPELINES_RUN_LOG  # value
+  - AUD_PROJECT_BUNDLES  # value
+  - AUD_TASK_ATTEMPTS  # value
+  - AUD_TASK_OFFSET_TRACKER  # value
+  - AUD_TASK_RUN_LOG  # value
+  - AUD_UPLOADS  # value
   dev:
     Enabled: false  # value
-    Scope: AUD  # value
   sit:
     Enabled: true  # value
-    Scope: AUD  # value
   uat:
     Enabled: false  # value
-    Scope: AUD  # value
   prod:
     Enabled: true  # value
-    Scope: AUD  # value
 Docs_site:
   Trusted_proxies:
   - 10.42.0.0/16  # value

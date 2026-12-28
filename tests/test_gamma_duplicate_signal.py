@@ -19,7 +19,7 @@ class GammaDuplicateSignal(unittest.TestCase):
             host=os.environ.get("SI_TRINO_HOST", "localhost"),
             port=int(os.environ.get("SI_TRINO_PORT", "8080")),
             user="etl_craft",
-            catalog="warehouse",
+            catalog="support_insights",
             schema="lnd",
         ) as conn:
             cursor = conn.cursor()

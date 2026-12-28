@@ -1,6 +1,6 @@
--- The compose DuckDB warehouse (/warehouse/warehouse.duckdb, catalog `warehouse`). etl-craft is
--- the file's only writer, so the Gamma webhook lands each object signal as a JSON file in
--- /warehouse/gamma-events and lnd.gamma_object_events is a view over them.
+-- The compose DuckDB warehouse (/warehouse/support_insights.duckdb, catalog `support_insights`).
+-- etl-craft is the file's only writer, so the Gamma webhook lands each object signal as a JSON file
+-- in /warehouse/gamma-events and lnd.gamma_object_events is a view over them.
 CREATE SCHEMA IF NOT EXISTS lnd;
 CREATE SCHEMA IF NOT EXISTS prs;
 CREATE SCHEMA IF NOT EXISTS cdc;

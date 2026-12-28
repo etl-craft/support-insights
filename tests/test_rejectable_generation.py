@@ -7,6 +7,7 @@ import json
 import os
 import sys
 from contextlib import ExitStack
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree
@@ -88,9 +89,9 @@ def test_generator_writes_fixture(client, tmp_path):
             def bulk(operations, ordered):
                 for operation in operations:
                     doc = operation._doc["$set"].copy()
-                    assert (
-                        doc.pop("created_at").isoformat() == "2026-01-02T12:00:00+00:00"
-                    )
+                    # MongoDB expires a document two days after this stamp.
+                    age = datetime.now(UTC) - doc.pop("created_at")
+                    assert timedelta(0) <= age < timedelta(minutes=5)
                     assert doc.pop("record_id") == doc["INTERACTION_ID"]
                     assert (
                         doc.pop("_id")
@@ -215,7 +216,7 @@ def test_source_fields_reach_the_named_rules(client):
         db.execute("CREATE SCHEMA cdc")
         db.execute("CREATE SCHEMA ds")
         for seed in ("sources", "agents", "support_areas", "customer_types"):
-            path = ROOT / f"project/seeds/warehouse/ds/{seed}/data.csv"
+            path = ROOT / f"project/seeds/support_insights/ds/{seed}/data.csv"
             db.execute(
                 f"CREATE TABLE ds.{seed} AS SELECT * FROM read_csv(?, delim='|')",
                 [str(path)],

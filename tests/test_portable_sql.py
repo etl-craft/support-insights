@@ -1,5 +1,6 @@
 """Shared project scripts parse on each supported warehouse."""
 
+import csv
 import re
 import unittest
 from pathlib import Path
@@ -8,16 +9,17 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from etl_craft.config.project import WAREHOUSE_KEYS, script_variant
-from etl_craft.core.errors import MetadataError
+from etl_craft.config.project import WAREHOUSE_KEYS
 
-SQL = Path(__file__).parents[1] / "project/sql_scripts"
+ROOT = Path(__file__).parents[1]
+SQL = ROOT / "project/sql_scripts"
+RULES = ROOT / "project/config/business_rules.csv"
 DIALECTS = {
     "trino_iceberg": "trino",
     "postgres": "postgres",
     "duckdb": "duckdb",
-    "snowflake": "snowflake",
-    "databricks": "databricks",
+    "snowflake_iceberg": "snowflake",
+    "databricks_iceberg": "databricks",
 }
 DIALECT_FUNCTIONS = (
     exp.DateDiff,
@@ -35,7 +37,31 @@ def render_macros(sql):
     """Substitute values of the same syntactic kind as the engine's macro expansions."""
     sql = re.sub(r"\$\$rule_flags\([^)]*\)", "'sample_key'", sql)
     sql = sql.replace("$$pipeline_run_id_filter", "TRUE")
+    sql = sql.replace("$$rows_in_scope", "pre_ods.customer_support_stage")
     return re.sub(r"\$\$watermark(?:_max)?\b", "TIMESTAMP '2026-01-01 00:00:00'", sql)
+
+
+def portable_violations(sql_text, dialect):
+    """Return portability violations for SQL that must run on every warehouse."""
+    try:
+        statements = sqlglot.parse(render_macros(sql_text), read=dialect)
+    except SqlglotError as error:
+        return [str(error)]
+    if not statements or any(not s or isinstance(s, exp.Command) for s in statements):
+        return ["script used syntax SQLGlot could not parse"]
+    issues = []
+    for statement in statements:
+        found = statement.find(*DIALECT_FUNCTIONS)
+        if found is not None:
+            issues.append(f"dialect-specific function: {found.sql(dialect=dialect)}")
+        if any(
+            table.catalog.lower() == "support_insights"
+            for table in statement.find_all(exp.Table)
+        ):
+            issues.append("hardcoded support_insights catalog qualifier")
+        if statement.find(exp.Execute) is not None:
+            issues.append("Trino ALTER TABLE ... EXECUTE syntax")
+    return issues
 
 
 class PortableSQL(unittest.TestCase):
@@ -65,16 +91,31 @@ class PortableSQL(unittest.TestCase):
         for path in bases:
             for warehouse, dialect in DIALECTS.items():
                 with self.subTest(file=path.name, warehouse=warehouse):
-                    statements = self.parse_script(path, dialect)
-                    for statement in statements:
-                        self.assertIsNone(statement.find(*DIALECT_FUNCTIONS))
-                        self.assertFalse(
-                            any(
-                                table.catalog.lower() == "warehouse"
-                                for table in statement.find_all(exp.Table)
-                            )
-                        )
-                        self.assertIsNone(statement.find(exp.Execute))
+                    self.assertEqual(portable_violations(path.read_text(), dialect), [])
+
+    def test_business_rule_sql_is_portable(self):
+        with RULES.open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertTrue(rows)
+        for row in rows:
+            sql_text = row["BUSINESS_RULE_SQL"]
+            for warehouse, dialect in DIALECTS.items():
+                with self.subTest(rule=row["BUSINESS_RULE_NAME"], warehouse=warehouse):
+                    self.assertEqual(portable_violations(sql_text, dialect), [])
+
+    def test_portable_check_rejects_trino_only_syntax(self):
+        for bad_sql in (
+            "SELECT from_iso8601_timestamp('2026-01-01T00:00:00Z')",
+            "SELECT TRY_CAST(x AS BIGINT) FROM t",
+            "ALTER TABLE ods.interactions EXECUTE optimize(file_size_threshold => '128MB')",
+            "SELECT date_diff('second', a, b) FROM t",
+            "SELECT * FROM support_insights.ods.interactions",
+        ):
+            with self.subTest(sql=bad_sql):
+                self.assertTrue(
+                    any(portable_violations(bad_sql, d) for d in DIALECTS.values()),
+                    f"expected portability check to reject: {bad_sql}",
+                )
 
     def test_managed_select_variants_parse_in_their_dialects(self):
         for path in sorted(SQL.glob("*.*.sql")):
@@ -86,19 +127,14 @@ class PortableSQL(unittest.TestCase):
                 self.assertEqual(len(statements), 1)
                 self.assertIsInstance(statements[0], exp.Select)
 
-    def test_cloud_maintenance_uses_the_missing_variant_refusal(self):
-        files = [f"sql_scripts/{path.name}" for path in SQL.glob("*.sql")]
-        for file in sorted(SQL.glob("*.trino_iceberg.sql")):
-            stem = file.name.removesuffix(".trino_iceberg.sql")
-            if (
-                not stem.startswith("maintenance_")
-                and stem != "expire_object_event_snapshots"
-            ):
-                continue
-            base = f"sql_scripts/{stem}.sql"
-            for warehouse in ("snowflake", "databricks"):
-                with self.subTest(file=base, warehouse=warehouse):
-                    with self.assertRaisesRegex(
-                        MetadataError, f"no SQL for warehouse {warehouse}"
-                    ):
-                        script_variant(base, files, lambda: warehouse)
+    def test_every_variant_exists_for_every_warehouse(self):
+        variants = {}
+        for path in SQL.glob("*.*.sql"):
+            stem, warehouse = path.stem.rsplit(".", 1)
+            variants.setdefault(stem, set()).add(warehouse)
+        self.assertTrue(variants)
+        for stem, warehouses in sorted(variants.items()):
+            with self.subTest(script=stem):
+                missing = set() if (SQL / f"{stem}.sql").exists() else DIALECTS.keys() - warehouses
+                self.assertEqual(missing, set())
+                self.assertLessEqual(warehouses, DIALECTS.keys())

@@ -5,8 +5,9 @@ import math
 import os
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlsplit
 
-SEEDS = Path(__file__).parents[1] / "project/seeds/warehouse/ds"
+SEEDS = Path(__file__).parents[1] / "project/seeds/support_insights/ds"
 
 
 def lookup(table, source, key, source_id):
@@ -138,8 +139,8 @@ def eligible(row):
 def warehouse_connection():
     """Connect to the demo's warehouse, per ``SI_WAREHOUSE`` (default Trino, through a port-forward).
 
-    The compose stack's PostgreSQL is ``SI_WAREHOUSE_URL``; its DuckDB file is opened read-only,
-    waiting while an etl-craft task holds the file's single writer lock.
+    The compose stack's PostgreSQL and the cloud warehouses are ``SI_WAREHOUSE_URL``; the DuckDB
+    file is opened read-only, waiting while an etl-craft task holds its single writer lock.
     """
     kind = os.environ.get("SI_WAREHOUSE", "trino_iceberg")
     if kind == "postgres":
@@ -160,16 +161,47 @@ def warehouse_connection():
                 if "lock" not in str(error).lower() or time.monotonic() > deadline:
                     raise
                 time.sleep(1)
-        connection.execute("USE warehouse.ods")
+        connection.execute("USE support_insights.ods")
         return connection
+    if kind != "trino_iceberg":
+        return cloud_connection(kind)
     from trino.dbapi import connect
 
     return connect(
         host=os.environ.get("SI_TRINO_HOST", "localhost"),
         port=int(os.environ.get("SI_TRINO_PORT", "8080")),
         user="etl_craft",
-        catalog="warehouse",
+        catalog="support_insights",
         schema="ods",
+    )
+
+
+def cloud_connection(kind):
+    """Connect to Snowflake or Databricks at ``SI_WAREHOUSE_URL`` with its token, in UTC."""
+    url = urlsplit(os.environ["SI_WAREHOUSE_URL"])
+    settings = dict(parse_qsl(url.query))
+    if kind == "snowflake_iceberg":
+        import snowflake.connector
+
+        return snowflake.connector.connect(
+            account=url.hostname,
+            user=unquote(url.username),
+            token=unquote(url.password),
+            authenticator="PROGRAMMATIC_ACCESS_TOKEN",
+            database="support_insights",
+            warehouse=settings["warehouse"],
+            role=settings["role"],
+            session_parameters={"TIMEZONE": "UTC"},
+            paramstyle="qmark",
+        )
+    from databricks import sql
+
+    return sql.connect(
+        server_hostname=url.hostname,
+        http_path=settings["http_path"],
+        access_token=unquote(url.password),
+        catalog="support_insights",
+        session_configuration={"timezone": "UTC"},
     )
 
 
@@ -178,7 +210,8 @@ def query_rows(connection, sql, parameters=None):
         sql = sql.replace("?", "%s")
     cursor = connection.cursor()
     cursor.execute(sql, parameters)
-    columns = [column[0] for column in cursor.description]
+    # DuckDB names a column as its table declares it, so in upper case for the audit mirror.
+    columns = [column[0].lower() for column in cursor.description]
     return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
@@ -187,7 +220,7 @@ def stage_validity(connection, run_id):
     stage = query_rows(
         connection,
         """
-        SELECT source_id, source_system_identifier, CAST(row_id AS VARCHAR) AS row_key
+        SELECT source_id, source_system_identifier, CAST(row_id AS VARCHAR(40)) AS row_key
         FROM pre_ods.customer_support_stage WHERE pipeline_run_id = ?
     """,
         [run_id],
@@ -200,7 +233,7 @@ def stage_validity(connection, run_id):
         """
         SELECT r.business_rule_key, r.status
         FROM aud_mirror.aud_business_rules_results r
-        WHERE r.target_catalog_name = 'warehouse' AND r.target_schema_name = 'pre_ods'
+        WHERE r.target_catalog_name = 'support_insights' AND r.target_schema_name = 'pre_ods'
           AND r.target_table_name = 'customer_support_stage'
           AND EXISTS (
             SELECT 1 FROM aud_mirror.aud_business_rules_run_log b

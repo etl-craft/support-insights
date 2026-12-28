@@ -114,7 +114,7 @@ class ConfigurationCi(unittest.TestCase):
         })
 
     def test_the_local_warehouse_creates_every_schema_the_deployment_does(self):
-        schemas = lambda path: set(re.findall(r"CREATE SCHEMA IF NOT EXISTS (?:warehouse\.)?(\w+)", path.read_text()))
+        schemas = lambda path: set(re.findall(r"CREATE SCHEMA IF NOT EXISTS (?:support_insights\.)?(\w+)", path.read_text()))
         self.assertEqual(
             schemas(ROOT / "ci" / "warehouse.sql"), schemas(ROOT / "infra" / "bootstrap" / "warehouse.sql")
         )

@@ -10,7 +10,7 @@ ROOT = Path(__file__).parents[1]
 
 
 @pytest.mark.parametrize("target", [[], ["--target", "prod"]])
-@pytest.mark.parametrize("check", ["s8f-recovery", "s8f-window", "s8f-incremental"])
+@pytest.mark.parametrize("check", ["s8f-recovery", "s8f-window", "s8f-outage", "s8f-next-run", "s8f-incremental"])
 def test_prod_refuses_mutating_checks(tmp_path, target, check):
     results = tmp_path / "results"
     response = subprocess.run(

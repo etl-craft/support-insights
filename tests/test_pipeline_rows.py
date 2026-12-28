@@ -75,7 +75,7 @@ class PipelineRows(unittest.TestCase):
         ):
             keys = {row[key] for row in wanted if row[key] is not None}
             with (
-                ROOT / "project/seeds/warehouse/ds" / table / "data.csv"
+                ROOT / "project/seeds/support_insights/ds" / table / "data.csv"
             ).open() as stream:
                 expected_rows = [
                     row
@@ -122,7 +122,7 @@ class PipelineRows(unittest.TestCase):
             for table in ["agents", "customer_types", "support_areas", "sources"]
         ] + [("info", "data_dictionary")]:
             with (
-                ROOT / "project/seeds/warehouse" / schema / table / "data.csv"
+                ROOT / "project/seeds/support_insights" / schema / table / "data.csv"
             ).open() as stream:
                 wanted = [
                     {key: value for key, value in row.items() if key != "upload_id"}
